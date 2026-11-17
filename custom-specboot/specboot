@@ -1,0 +1,602 @@
+#!/usr/bin/env bash
+# specboot — adopt and propagate the custom-specboot harness.
+#
+#   specboot init [target-dir]     Adopt the harness into a project (additive copy + setup.sh).
+#   specboot update [harness-dir]  Propagate upstream harness-layer changes (git pull + overwrite
+#                                  ONLY files classified `harness` in specboot.manifest; project
+#                                  files are never touched). On an installed project it also
+#                                  backfills the recommended .gitignore block and re-runs setup.sh
+#                                  when skills changed. Run against a seed checkout (git repo
+#                                  without .specboot.source), it refuses and points to `git pull`.
+#   specboot verify [skill [args]] Run the verifiers a skill declares in its SKILL.md frontmatter
+#                                  (`verifiers:`). With no arguments it lists every declared
+#                                  verifier and runs nothing. Exit: 0 all passed, 1 a verifier
+#                                  failed, 2 the verb could not do its job.
+#
+# Transport is git. Source repo resolution order for `update`:
+#   1. $SPECBOOT_REPO   2. <harness-dir>/.specboot.source   3. git remote of the harness dir
+# Cache dir: $SPECBOOT_CACHE (default ~/.cache/custom-specboot)
+
+set -euo pipefail
+
+DEFAULT_REPO="git@gitlab.com:simbiotica-coop/asistencia-ia/custom-specboot.git"
+CACHE="${SPECBOOT_CACHE:-$HOME/.cache/custom-specboot}"
+HARNESS_SUBDIR="custom-specboot"   # name of the harness directory created inside a project
+
+# Seed-only paths: live in the seed repo but are NEVER installed into projects.
+# `init` skips them here, and `update` skips them too as a safety net (they are
+# also absent from the manifest's harness: block). This lets the seed dogfood
+# its own SDD flow: its OpenSpec changes/specs stay in the seed's history while
+# projects receive a pristine, empty openspec/ (the .gitkeep files still ship).
+SEED_ONLY_PATTERNS=("DEVELOPMENT.md" "openspec/changes/**" "openspec/specs/**")
+
+is_seed_only() {
+    local rel="$1" pat prefix
+    [[ "$(basename "$rel")" == ".gitkeep" ]] && return 1   # structure always ships
+    for pat in "${SEED_ONLY_PATTERNS[@]}"; do
+        if [[ "$pat" == *"/**" ]]; then
+            prefix="${pat%/**}"
+            [[ "$rel" == "$prefix/"* ]] && return 0
+        else
+            [[ "$rel" == "$pat" ]] && return 0
+        fi
+    done
+    return 1
+}
+
+# Local working files that must never ship to a project: regenerables that
+# setup.sh recreates (installed deps, capture output, lockfile) and filled-in
+# secrets. They exist in a source checkout precisely because setup.sh ran
+# there, so `init` from a local checkout must filter them out.
+LOCAL_ONLY_PATTERNS=("playwright/node_modules/**" "playwright/out/**" "playwright/.env" "playwright/package-lock.json")
+
+is_local_only() {
+    local rel="$1" pat prefix
+    for pat in "${LOCAL_ONLY_PATTERNS[@]}"; do
+        if [[ "$pat" == *"/**" ]]; then
+            prefix="${pat%/**}"
+            [[ "$rel" == "$prefix/"* ]] && return 0
+        else
+            [[ "$rel" == "$pat" ]] && return 0
+        fi
+    done
+    return 1
+}
+
+SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+die() { echo "specboot: $*" >&2; exit 1; }
+
+usage() {
+    cat >&2 <<'EOF'
+Usage:
+  specboot init [target-dir]      Adopt the harness into a project (default: current dir)
+  specboot update [harness-dir]   Refresh the harness layer from upstream (default: autodetect)
+  specboot verify [skill [args]]  Run a skill's declared verifiers (no args: list them, run nothing)
+
+Env: SPECBOOT_REPO, SPECBOOT_CACHE
+EOF
+    exit "${1:-1}"
+}
+
+# ── Manifest: list of harness-layer glob patterns ────────────────────────────
+# Parses the `harness:` block of <root>/specboot.manifest into HARNESS_PATTERNS[].
+parse_harness_patterns() {
+    local manifest="$1"
+    [ -f "$manifest" ] || die "manifest not found: $manifest"
+    HARNESS_PATTERNS=()
+    local in_block=0 line
+    while IFS= read -r line; do
+        case "$line" in
+            harness:*) in_block=1; continue ;;
+            project:*) in_block=0; continue ;;
+        esac
+        if [ "$in_block" -eq 1 ]; then
+            # match lines like "  - some/pattern/**" (ignore comments/blanks)
+            if [[ "$line" =~ ^[[:space:]]*-[[:space:]]+(.+)$ ]]; then
+                HARNESS_PATTERNS+=("${BASH_REMATCH[1]}")
+            fi
+        fi
+    done < "$manifest"
+}
+
+# Return 0 if relative path is harness-layer, per HARNESS_PATTERNS.
+is_harness() {
+    local rel="$1" pat prefix
+    for pat in "${HARNESS_PATTERNS[@]}"; do
+        if [[ "$pat" == *"/**" ]]; then
+            prefix="${pat%/**}"
+            [[ "$rel" == "$prefix" || "$rel" == "$prefix/"* ]] && return 0
+        else
+            [[ "$rel" == "$pat" ]] && return 0
+        fi
+    done
+    return 1
+}
+
+# ── Source resolution (git) ──────────────────────────────────────────────────
+resolve_repo_url() {
+    local harness_dir="$1"
+    if [ -n "${SPECBOOT_REPO:-}" ]; then echo "$SPECBOOT_REPO"; return; fi
+    if [ -f "$harness_dir/.specboot.source" ]; then cat "$harness_dir/.specboot.source"; return; fi
+    if git -C "$harness_dir" remote get-url origin >/dev/null 2>&1; then
+        git -C "$harness_dir" remote get-url origin; return
+    fi
+    echo "$DEFAULT_REPO"
+}
+
+# Clone or update the cache to the latest main; echo the cache path.
+sync_cache() {
+    local url="$1"
+    if [ -d "$CACHE/.git" ]; then
+        git -C "$CACHE" remote set-url origin "$url"
+        git -C "$CACHE" fetch --quiet origin
+        git -C "$CACHE" reset --quiet --hard origin/main
+    else
+        mkdir -p "$(dirname "$CACHE")"
+        git clone --quiet "$url" "$CACHE"
+    fi
+    echo "$CACHE"
+}
+
+# The regenerable paths, in the order they are written. Kept as one list so a
+# new agent tool is added in a single place and reaches existing installations
+# through the backfill below.
+GITIGNORE_PATHS=(
+    "/openspec"
+    "/.claude/"
+    "/.cursor/"
+    "/.opencode/"
+    "/.kilocode/"
+    # Retired in 0.15.0 (see setup.sh) but still listed: a project that keeps
+    # other files under .agent/ keeps the directory, and it must stay ignored.
+    "/.agent/"
+    "/.agents/"
+)
+
+# Append the recommended .gitignore block to the project (idempotent).
+# Detects greenfield (CLAUDE.md is the generated symlink → ignore it) vs
+# brownfield (real CLAUDE.md → keep it tracked).
+ensure_gitignore_block() {
+    local target="$1"
+    local gitignore="$target/.gitignore"
+    local marker="# ── custom-specboot: regenerable integration layer (setup.sh + openspec init) ──"
+    local path
+
+    # Block already there → backfill only the paths added by later versions
+    # (e.g. /.agents/ in 0.14.0). A path the user deliberately deleted comes
+    # back; that is the intended trade — these directories are regenerable and
+    # committing them is always a mistake.
+    if [ -f "$gitignore" ] && grep -qF "$marker" "$gitignore"; then
+        local missing=()
+        for path in "${GITIGNORE_PATHS[@]}"; do
+            grep -qxF "$path" "$gitignore" || missing+=("$path")
+        done
+
+        if [ "${#missing[@]}" -eq 0 ]; then
+            echo "  ✓  .gitignore already has the custom-specboot block"
+            return
+        fi
+
+        {
+            echo ""
+            echo "# custom-specboot: paths added by a later version (appended by specboot update)"
+            printf '%s\n' "${missing[@]}"
+        } >> "$gitignore"
+        echo "  +  .gitignore backfilled: ${missing[*]}"
+        return
+    fi
+
+    {
+        echo ""
+        echo "$marker"
+        echo "# Commit custom-specboot/ — your customizations and OpenSpec specs live there."
+        echo "# The paths below are regenerated locally; do not commit them."
+        printf '%s\n' "${GITIGNORE_PATHS[@]}"
+        if [ -L "$target/CLAUDE.md" ]; then
+            echo "/CLAUDE.md"
+        else
+            echo "# brownfield: you have your own CLAUDE.md — keep it tracked (do NOT ignore it)"
+            echo "#/CLAUDE.md"
+        fi
+    } >> "$gitignore"
+    echo "  +  wrote custom-specboot block to .gitignore"
+}
+
+# Copy $1 → $2 atomically (write a sibling temp, then rename). rename() gives the
+# destination a fresh inode, so overwriting a file that is currently being read —
+# e.g. `specboot` updating itself mid-run — never corrupts the running process.
+copy_atomic() {
+    local src="$1" dst="$2" tmp="$2.tmp.$$"
+    cp "$src" "$tmp" && mv -f "$tmp" "$dst"
+}
+
+# ── init ─────────────────────────────────────────────────────────────────────
+cmd_init() {
+    local target="${1:-$PWD}"
+    target="$(cd "$target" && pwd)" || die "target dir does not exist: $target"
+    local dest="$target/$HARNESS_SUBDIR"
+
+    # Source: this checkout if it is a harness; otherwise clone from remote.
+    local src url
+    if [ -f "$SELF_DIR/specboot.manifest" ]; then
+        src="$SELF_DIR"
+        url="$(resolve_repo_url "$src")"
+    else
+        url="${SPECBOOT_REPO:-$DEFAULT_REPO}"
+        src="$(sync_cache "$url")"
+    fi
+
+    echo "── specboot init"
+    echo "  source: $src"
+    echo "  dest:   $dest"
+
+    mkdir -p "$dest"
+    local copied=0 skipped=0 rel parent
+    while IFS= read -r -d '' f; do
+        rel="${f#"$src"/}"
+        case "$rel" in .git/*|.git) continue ;; esac
+        is_seed_only "$rel" && continue
+        is_local_only "$rel" && continue
+        parent="$dest/$(dirname "$rel")"
+        if [ -e "$dest/$rel" ]; then
+            skipped=$((skipped+1))
+        else
+            mkdir -p "$parent"
+            cp "$f" "$dest/$rel"
+            copied=$((copied+1))
+        fi
+    done < <(find "$src" -type f -not -path '*/.git/*' -print0)
+
+    echo "$url" > "$dest/.specboot.source"
+    echo "  copied: $copied  |  skipped (existing): $skipped"
+
+    echo ""
+    echo "── running setup.sh"
+    ( cd "$target" && bash "$HARNESS_SUBDIR/setup.sh" ) || die "setup.sh failed"
+
+    echo ""
+    echo "── .gitignore"
+    ensure_gitignore_block "$target"
+
+    echo ""
+    echo "Next: openspec init  &&  /init-custom-specboot  (adapt the harness to your stack)"
+}
+
+# ── update ───────────────────────────────────────────────────────────────────
+cmd_update() {
+    # Resolve the harness dir to update.
+    local dest="${1:-}"
+    if [ -z "$dest" ]; then
+        if [ -f "$PWD/specboot.manifest" ]; then dest="$PWD"
+        elif [ -f "$PWD/$HARNESS_SUBDIR/specboot.manifest" ]; then dest="$PWD/$HARNESS_SUBDIR"
+        else die "no harness dir found (pass one, or run from a project/harness root)"; fi
+    fi
+    dest="$(cd "$dest" && pwd)"
+    [ -f "$dest/specboot.manifest" ] || die "not a harness dir (no specboot.manifest): $dest"
+
+    # A git checkout of the seed itself (repo without the install marker) must
+    # be updated with `git pull`, not with this command: the copy pass writes
+    # straight over the working tree and would clobber any uncommitted
+    # harness-file edits.
+    if [ -d "$dest/.git" ] && [ ! -f "$dest/.specboot.source" ]; then
+        echo "── specboot update"
+        echo "  $dest"
+        echo "  is a seed checkout (git repo without .specboot.source) — nothing to do here."
+        echo "  Update it with:      git -C \"$dest\" pull"
+        echo "  Then, if skills or entry points changed:  bash \"$dest/setup.sh\""
+        exit 0
+    fi
+
+    local url src old_ver new_ver
+    url="$(resolve_repo_url "$dest")"
+    echo "── specboot update"
+    echo "  harness: $dest"
+    echo "  source:  $url"
+    src="$(sync_cache "$url")"
+
+    # Classify using the UPSTREAM manifest (so newly-added harness paths are honored).
+    parse_harness_patterns "$src/specboot.manifest"
+
+    old_ver="$(cat "$dest/VERSION" 2>/dev/null || echo "unknown")"
+    new_ver="$(cat "$src/VERSION" 2>/dev/null || echo "unknown")"
+
+    local updated=0 unchanged=0 added=0 rel
+    while IFS= read -r -d '' f; do
+        rel="${f#"$src"/}"
+        case "$rel" in .git/*|.git|.specboot.source) continue ;; esac
+        is_seed_only "$rel" && continue        # seed-only: never reaches projects
+        is_harness "$rel" || continue          # project files: never touched
+        if [ ! -e "$dest/$rel" ]; then
+            mkdir -p "$dest/$(dirname "$rel")"
+            copy_atomic "$f" "$dest/$rel"; added=$((added+1))
+        elif ! cmp -s "$f" "$dest/$rel"; then
+            copy_atomic "$f" "$dest/$rel"; updated=$((updated+1))
+        else
+            unchanged=$((unchanged+1))
+        fi
+    done < <(find "$src" -type f -not -path '*/.git/*' -print0)
+
+    echo "  version: $old_ver → $new_ver"
+    echo "  harness files — updated: $updated  added: $added  unchanged: $unchanged"
+    echo "  project files: untouched"
+
+    # Installed harness (has .specboot.source, sits at <project>/custom-specboot)
+    # vs the seed checkout (no .specboot.source). Only touch the project layer for
+    # a real install — never rewrite a project's .gitignore or symlinks in the seed.
+    if [ -f "$dest/.specboot.source" ] && [ "$(basename "$dest")" = "$HARNESS_SUBDIR" ]; then
+        local project_root
+        project_root="$(dirname "$dest")"
+
+        # Item: backfill the .gitignore block on projects installed before v0.5.0.
+        echo ""
+        echo "── .gitignore"
+        ensure_gitignore_block "$project_root"
+
+        # Item: always re-run setup.sh, so new/removed skill symlinks are reconciled
+        # without a manual step. It is idempotent, and gating it on "did this run copy
+        # a skill?" loses the only chance to wire skills that arrived in an earlier run
+        # (e.g. the first pass of a pre-0.7.0 self-update, which had no reconcile step).
+        echo ""
+        echo "── setup.sh — reconciling the integration layer"
+        ( cd "$project_root" && bash "$HARNESS_SUBDIR/setup.sh" ) \
+            || die "setup.sh failed"
+    else
+        echo ""
+        echo "Re-run 'bash $HARNESS_SUBDIR/setup.sh' from the workspace root if skills were added."
+    fi
+}
+
+# ── verify ───────────────────────────────────────────────────────────────────
+# Skills declare their verifiers as data in their SKILL.md frontmatter:
+#
+#   ---
+#   name: okf-bundle
+#   verifiers:
+#     - scripts/check_conformance.sh
+#   ---
+#
+# The declaration is the whole contract: only listed scripts ever run, no naming
+# convention confers anything, and a new capability plugs in without editing this
+# script. Inline form (`verifiers: [a, b]`) is accepted too; anything that is not
+# a flat list of plain relative paths is rejected rather than guessed at.
+SKILLS_SUBDIR="ai-specs/skills"
+
+# Directory verifiers run from: the project root for an installed harness
+# (<project>/custom-specboot), the harness dir itself otherwise (seed checkout
+# or standalone). Arguments are therefore interpreted relative to that root.
+verify_root() {
+    if [ -f "$SELF_DIR/.specboot.source" ] && [ "$(basename "$SELF_DIR")" = "$HARNESS_SUBDIR" ]; then
+        dirname "$SELF_DIR"
+    else
+        echo "$SELF_DIR"
+    fi
+}
+
+# Parse the `verifiers:` declaration of a SKILL.md into VERIFIER_PATHS[].
+# Returns 0 with the (possibly empty) list, or 1 with VERIFIER_PARSE_ERROR set
+# when the declaration violates the contract. No YAML dependency: the contract
+# is constrained precisely so awk can read it.
+parse_verifiers() {
+    local skill_md="$1" line
+    VERIFIER_PATHS=()
+    VERIFIER_PARSE_ERROR=""
+    while IFS= read -r line; do
+        case "$line" in
+            "ERR "*)  VERIFIER_PARSE_ERROR="${line#ERR }"; return 1 ;;
+            "PATH "*) VERIFIER_PATHS+=("${line#PATH }") ;;
+        esac
+    done < <(awk '
+        function fail(msg) { print "ERR " msg; failed = 1; exit }
+        function emit(item,   p, first, last) {
+            p = item
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", p)
+            first = substr(p, 1, 1); last = substr(p, length(p), 1)
+            if (length(p) > 1 && (first == "\"" || first == sq) && first == last)
+                p = substr(p, 2, length(p) - 2)
+            if (p == "" || p ~ /[[:space:]]/ || p ~ /^\// || p ~ /(^|\/)\.\.(\/|$)/)
+                fail("`verifiers:` entries must be plain relative script paths inside the skill folder; got: " item)
+            print "PATH " p
+        }
+        BEGIN { sq = sprintf("%c", 39) }
+        { sub(/\r$/, "") }   # a CRLF-authored SKILL.md must not silently declare nothing
+        NR == 1 { if ($0 != "---") exit; infm = 1; next }
+        infm && $0 == "---" { infm = 0; closed = 1; exit }
+        infm == 0 { next }
+        {
+            if (state == 1) {
+                if ($0 ~ /^[[:space:]]*$/ || $0 ~ /^[[:space:]]*#/) next
+                if ($0 ~ /^[[:space:]]*-[[:space:]]*/) {
+                    item = $0
+                    sub(/^[[:space:]]*-[[:space:]]*/, "", item)
+                    emit(item)
+                    next
+                }
+                if ($0 ~ /^[[:space:]]/)
+                    fail("`verifiers:` must be a flat list of relative script paths, not a nested value: " $0)
+                state = 0
+            }
+            if ($0 ~ /^verifiers:[[:space:]]*$/) { state = 1; next }
+            if ($0 ~ /^verifiers:[[:space:]]*\[/) {
+                body = $0
+                sub(/^verifiers:[[:space:]]*\[/, "", body)
+                if (body !~ /\]/) fail("inline `verifiers:` list must close with `]` on the same line")
+                sub(/\].*$/, "", body)
+                n = split(body, arr, ",")
+                for (i = 1; i <= n; i++) {
+                    it = arr[i]
+                    gsub(/^[[:space:]]+|[[:space:]]+$/, "", it)
+                    if (it == "" && n == 1) break
+                    emit(it)
+                }
+                next
+            }
+            if ($0 ~ /^verifiers:/)
+                fail("`verifiers:` must be a flat YAML list of relative script paths (block `- path` or inline `[path, ...]`)")
+        }
+        END {
+            if (failed) exit
+            if (infm == 1 && closed == 0) print "ERR frontmatter block is not terminated by a closing ---"
+        }
+    ' "$skill_md")
+    return 0
+}
+
+# Print "<skill>" lines for every installed skill that declares verifiers.
+# Used by the unknown-skill error so the message is actionable.
+verify_declaring_skills() {
+    local skills_dir="$1" md name
+    for md in "$skills_dir"/*/SKILL.md; do
+        [ -f "$md" ] || continue
+        name="$(basename "$(dirname "$md")")"
+        parse_verifiers "$md" || continue
+        [ "${#VERIFIER_PATHS[@]}" -gt 0 ] && echo "$name"
+    done
+    return 0
+}
+
+# Run one verifier: .sh via bash, .py via python3, anything else must carry a
+# shebang and the executable bit. A verifier that cannot start returns non-zero
+# like any other failure — unverified is not verified.
+run_verifier() {
+    local script="$1"; shift
+    case "$script" in
+        *.sh) bash "$script" "$@" ;;
+        *.py) python3 "$script" "$@" ;;
+        *)
+            if [ ! -x "$script" ]; then
+                echo "specboot: verifier is neither .sh nor .py and is not executable: $script" >&2
+                return 126
+            fi
+            "$script" "$@"
+            ;;
+    esac
+}
+
+cmd_verify() {
+    local skills_dir="$SELF_DIR/$SKILLS_SUBDIR"
+    [ -d "$skills_dir" ] || die "no skills directory found: $skills_dir"
+
+    local md name p root skill skill_dir
+
+    # No arguments: list what could be verified, run nothing.
+    if [ $# -eq 0 ]; then
+        echo "── specboot verify — declared verifiers"
+        echo "  skills: $skills_dir"
+        local found=0 broken=0
+        for md in "$skills_dir"/*/SKILL.md; do
+            [ -f "$md" ] || continue
+            name="$(basename "$(dirname "$md")")"
+            # A skill with a broken declaration does not silence the rest of the
+            # listing, but it does make the whole run exit 2: unreadable is not
+            # the same as "declares nothing".
+            if ! parse_verifiers "$md"; then
+                echo "specboot: $name: $VERIFIER_PARSE_ERROR" >&2
+                broken=1
+                continue
+            fi
+            [ "${#VERIFIER_PATHS[@]}" -eq 0 ] && continue
+            found=1
+            echo ""
+            echo "  $name"
+            for p in "${VERIFIER_PATHS[@]}"; do
+                if [ -f "$skills_dir/$name/$p" ]; then
+                    echo "    - $p"
+                else
+                    echo "    - $p   (MISSING on disk)"
+                fi
+            done
+        done
+        echo ""
+        if [ "$found" -eq 0 ]; then
+            echo "  none found — no installed skill declares a 'verifiers:' list"
+        else
+            echo "Run them with: specboot verify <skill> [args...]   (nothing was run now)"
+        fi
+        [ "$broken" -eq 0 ] || exit 2
+        exit 0
+    fi
+
+    case "$1" in
+        -h|--help|help) usage 0 ;;
+    esac
+
+    skill="$1"; shift
+    # A skill name is a directory name under ai-specs/skills — never a path. A
+    # caller interpolating a variable must not be able to reach a SKILL.md
+    # outside the skills folder and have its scripts run.
+    case "$skill" in
+        */*|.|..) echo "specboot: invalid skill name: $skill (expected a directory name under $SKILLS_SUBDIR, no path separators)" >&2; exit 2 ;;
+    esac
+    skill_dir="$skills_dir/$skill"
+    if [ ! -f "$skill_dir/SKILL.md" ]; then
+        echo "specboot: unknown skill: $skill" >&2
+        local declaring
+        declaring="$(verify_declaring_skills "$skills_dir")"
+        if [ -n "$declaring" ]; then
+            echo "specboot: skills declaring verifiers: $(echo "$declaring" | tr '\n' ' ' | sed 's/[[:space:]]*$//')" >&2
+        else
+            echo "specboot: no installed skill declares verifiers" >&2
+        fi
+        exit 2
+    fi
+
+    if ! parse_verifiers "$skill_dir/SKILL.md"; then
+        echo "specboot: $skill: $VERIFIER_PARSE_ERROR" >&2
+        exit 2
+    fi
+    if [ "${#VERIFIER_PATHS[@]}" -eq 0 ]; then
+        echo "specboot: skill '$skill' declares no verifiers (no 'verifiers:' list in its SKILL.md frontmatter)" >&2
+        exit 2
+    fi
+
+    # A declared path that is not on disk is a broken declaration, not a skip:
+    # report every missing one and run nothing, so a half-run is never mistaken
+    # for a verification.
+    local missing=0
+    for p in "${VERIFIER_PATHS[@]}"; do
+        if [ ! -f "$skill_dir/$p" ]; then
+            echo "specboot: $skill: declared verifier not found on disk: $p" >&2
+            missing=1
+        fi
+    done
+    [ "$missing" -eq 0 ] || exit 2
+
+    root="$(verify_root)"
+    echo "── specboot verify: $skill"
+    echo "  root: $root"
+    [ $# -gt 0 ] && echo "  args: $*"
+
+    local failed=0 passed=0 rc
+    for p in "${VERIFIER_PATHS[@]}"; do
+        echo ""
+        echo "── $skill/$p"
+        rc=0
+        ( cd "$root" && run_verifier "$skill_dir/$p" "$@" ) || rc=$?
+        if [ "$rc" -eq 0 ]; then
+            echo "PASS  $skill/$p"
+            passed=$((passed+1))
+        else
+            echo "FAIL  $skill/$p (exit $rc)"
+            failed=$((failed+1))
+        fi
+    done
+
+    echo ""
+    if [ "$failed" -eq 0 ]; then
+        echo "verify: $skill — $passed/$passed passed"
+        exit 0
+    fi
+    echo "verify: $skill — $failed failed, $passed passed"
+    exit 1
+}
+
+# ── dispatch ─────────────────────────────────────────────────────────────────
+[ $# -ge 1 ] || usage 1
+case "$1" in
+    init)   shift; cmd_init "${1:-}" ;;
+    update) shift; cmd_update "${1:-}" ;;
+    verify) shift; cmd_verify "$@" ;;
+    -h|--help|help) usage 0 ;;
+    *) die "unknown command: $1 (try: init, update, verify)" ;;
+esac

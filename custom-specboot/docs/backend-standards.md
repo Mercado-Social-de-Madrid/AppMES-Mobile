@@ -1,0 +1,116 @@
+# Backend Standards — `:shared` data & domain layers
+
+MES Mobile App has **no backend of its own**. It is a client of the Mercado Social
+REST API (Django, `/api/v2/`) and of each node's Mastodon-compatible Fediverse server.
+In this harness "backend" means the **data and domain layers inside `:shared`**:
+networking, persistence, repositories, use cases, DI and platform services.
+
+> **Binding source:** `docs/architecture/` (project root). This file summarises it and adds
+> MES-specific facts; when they disagree, `docs/architecture/` wins and this file must be fixed.
+> Read `02-data-layer.md`, `03-domain-layer.md`, `05-di-and-platform.md` and `06-conventions.md`
+> before writing data/domain code. Copy `07-golden-feature.md` when creating a feature.
+
+## Stack
+
+- Language: Kotlin 2.4 (Kotlin Multiplatform), targets `android`, `iosArm64`, `iosSimulatorArm64`
+- Build: Gradle + AGP 9 (`com.android.kotlin.multiplatform.library`), versions only in `gradle/libs.versions.toml`
+- HTTP: Ktor client (`okhttp` engine on Android, `darwin` on iOS) + `kotlinx-serialization-json`
+- Persistence: Room 3 (`androidx.room3`) + `sqlite-bundled`, KSP for every target; `multiplatform-settings` (+ serialization) for key-value data
+- DI: Koin (constructor injection, `singleOf` / `factoryOf` / `viewModelOf`)
+- Async: coroutines + `Flow` (no callbacks, no Rx in shared code)
+- Date/time: `kotlinx-datetime`. Logging: Napier
+- Library catalog: only the **core** and **approved-when-needed** tables in
+  `docs/architecture/01-project-structure.md`. Anything else must be discussed first.
+
+## Package layout
+
+`net.mercadosocial.moneda.features.<feature>.{data,domain,ui}` — package name == folder path.
+Shared infrastructure: `api/` (`ApiEndpoint`, `ApiWrapper`), `database/` (`AppDatabase`, `BaseDao`,
+`converters.kt`), `di.kt`, `util/` (platform-service interfaces).
+
+## API Layer
+
+- Remote API: Mercado Social REST, base URL + `api/v2/`, built only by `ApiEndpoint`. Base URLs
+  (production/debug) and the user-guide URL come from a git-ignored instance config
+  (doc 08 #14) — the legacy equivalent is `ApiConfig.java`. Never hardcode or commit them.
+- Almost every content endpoint is **node-scoped**: `nodes/{idNode}/providers/`, `.../categories/`,
+  `.../news/`, `.../offers/`. The node id comes from the current-node storage, never a constant.
+- Account endpoints: `login/`, `register/`, `reset_password/`, `consumer/`, `provider/`,
+  `profile_image/`, `invite/`, `member_status/` (see `data-model.md`).
+- Fediverse: Mastodon-compatible `api/v1/timelines/public?local=true` on the node's
+  `takahe_server`. It gets its own RemoteDS and builds absolute URLs from the node, not from `ApiEndpoint`.
+- One `HttpClient` (`expectSuccess = false`, `ignoreUnknownKeys = true`, Napier logging) with a
+  `DynamicHeaders` plugin that sets `Accept-Language` (current app language, default `es`) and
+  `Authorization` from the injected `SessionHolder`.
+- Every call goes through `safeRequest { }` → `ApiResult<T>` (`Success` / `Error` / `NetworkError`).
+- DTOs (`<X>Response` / `<X>Request`) live in their RemoteDS file, are `@Serializable`, annotate
+  **every** field with `@SerialName` (API snake_case) and make anything the API may omit nullable.
+  Legacy Gson models are the contract reference: check every field name against them.
+
+## Data Layer
+
+- **Single source of truth is local storage.** Network results are synced into Room or Settings;
+  the UI observes them via `Flow`.
+- Room: entity declared in its DAO file, DAOs extend `BaseDao<T>`, `observeX()` (Flow) vs
+  `getX()` (suspend), full-list syncs via `@Transaction deleteAndInsertAll`. Local-only user state
+  (favourites, read flags) in separate entities so syncs don't wipe it.
+- **Schema changes**: bump `AppDatabase.version`, add an `AutoMigration(from, to)` with a one-line
+  comment, commit the exported `shared/schemas/` JSON. **Destructive migration is forbidden.**
+- Settings: `<X>CacheDS` (server data) / `<X>LocalDS` (local-only), keys as `const val` in the
+  companion, nullable property == "absent → remove key".
+- Repositories are concrete classes exposing `Flow`s, `suspend get*`, `sync*(): ApiResult<Unit>`,
+  mutations `ApiResult<Domain>` and `deleteAll()`. **They never throw on API errors** and never
+  hide failures with `runCatching`.
+- Mappers are pure top-level extensions in `data_mappers.kt` (`toDbX`, `toDomainX`, `toCacheX`,
+  `toRequest`) using named arguments.
+- Use cases only for multi-repository flows (`RefreshAllDataUseCase`, `ChangeNodeUseCase`…).
+
+## Auth Pattern
+
+- `login/` returns `{ success, data: { api_key, username, entity | person } }`.
+- The session is persisted in a `SessionCacheDS` (Settings) and mirrored into `SessionHolder`
+  (`StateFlow<String?>`), which the HTTP client reads. No global mutable token, no DI cycle.
+- Header formats observed in the legacy app (verify per endpoint when porting):
+  `Authorization: Token <api_key>` (consumer/provider/profile_image) and
+  `ApiKey <username>:<api_key>` (`Data.getApiKeyFull()`).
+- A session is either a **consumer** (`Person`) or a **provider** (`Entity`); features branch on it.
+- Never log tokens or personal data (Napier, release builds).
+
+## Platform Services
+
+Anything needing an Android `Context` or iOS API is an `interface` in `commonMain/util/`, with
+`Android<X>` / `Ios<X>` implementations in `X.android.kt` / `X.ios.kt`, bound in `platformModule`.
+Expected for MES: `ConnectivityChecker`, `LinkOpener` (browser / custom tabs), `AppInfo`, push
+topics (FCM), QR scanning, maps, image picking. `expect/actual` only for Room's constructor,
+`platformModule`, `getPlatform()` and composables. No `android.*`/`java.*`/`platform.*` in `commonMain`.
+
+## Testing
+
+- `commonTest` with `kotlin-test`, run on JVM via `./gradlew :shared:testAndroidHostTest` and on
+  iOS via `./gradlew :shared:iosSimulatorArm64Test`.
+- Required coverage for every ported feature: mappers, `ApiWrapper` error parsing, repositories
+  (sync success / `Error` / `NetworkError`), use cases and ViewModels.
+- Hand-written fakes for data sources (no mocking library in the catalog). Use JSON fixtures captured
+  from the real API (or the legacy app's `assets/data/*.json`) for DTO deserialization tests.
+- **Characterization tests**: legacy behavior being ported (filters, sort order, date formats,
+  node/language fallbacks) is pinned by tests before or with the Kotlin code.
+
+## Git Workflow
+
+- Platform, CLI, base branch and branch-naming formula: see `project-standards.md § Git & Platform` (single source of truth)
+- Commits in English, imperative, max 72 chars subject line
+- Small focused branches — one concern per branch
+
+## Error Handling
+
+| Layer | Contract |
+|---|---|
+| RemoteDS | `safeRequest` → `ApiResult<T>`; never throws |
+| DAO / CacheDS | throws only on programming errors |
+| Repository | `ApiResult`; logs failures with `Napier.e` |
+| Use case | propagates or aggregates `ApiResult`s |
+| ViewModel | `result.toUiError()` → `UiState.error`; no exception escapes `viewModelScope.launch` |
+
+Django form errors (`{"field": ["msg"]}`) are turned into a readable message by
+`JsonObject.toLegibleMessage()` inside `safeRequest`. Check connectivity with the injected
+`ConnectivityChecker` before syncs.

@@ -1,0 +1,32 @@
+*.iml
+.kotlin
+.gradle
+**/build/
+xcuserdata
+!src/**/build/
+local.properties
+.idea
+.DS_Store
+captures
+.externalNativeBuild
+.cxx
+*.xcodeproj/*
+!*.xcodeproj/project.pbxproj
+!*.xcodeproj/xcshareddata/
+!*.xcodeproj/project.xcworkspace/
+!*.xcworkspace/contents.xcworkspacedata
+**/xcshareddata/WorkspaceSettings.xcsettings
+node_modules/
+
+# ── custom-specboot: regenerable integration layer (setup.sh + openspec init) ──
+# Commit custom-specboot/ — your customizations and OpenSpec specs live there.
+# The paths below are regenerated locally; do not commit them.
+/openspec
+/.claude/
+/.cursor/
+/.opencode/
+/.kilocode/
+/.agent/
+/.agents/
+# brownfield: you have your own CLAUDE.md — keep it tracked (do NOT ignore it)
+#/CLAUDE.md

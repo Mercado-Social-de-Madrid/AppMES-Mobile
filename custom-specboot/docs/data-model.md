@@ -1,0 +1,182 @@
+# Data Model
+
+The domain is the **Mercado Social** (Social Market) network of the Social and Solidarity
+Economy (ESS): territorial **nodes** (e.g. Madrid, Euskadi), the **entities** (providers) that
+belong to them, the **members/consumers**, and the **offers** and **news** they publish.
+
+Source of truth for the contract: the Mercado Social REST API (`/api/v2/`) as consumed by the
+legacy app's Gson models (`MES_Android/app/src/main/java/net/mercadosocial/moneda/model/` and
+`api/`). The legacy app keeps **no SQLite database** — only JSON blobs in SharedPreferences.
+In the KMP app each entity below becomes DTO (`<X>Response`) → storage (Room `<X>Entity` or
+Settings) → domain model (`<X>`), per `docs/architecture/02-data-layer.md`.
+
+> Names below are the **domain** names. Room types carry the `Entity` suffix, so the provider
+> entity's Room type is `EntityEntity` unless a feature chooses a clearer domain name — decide it
+> once in the `entities` feature and record it here.
+
+## Core Entities
+
+| Entity | API source | KMP storage (target) | Description |
+|--------|-----------|----------------------|-------------|
+| Node | `nodes/`, `nodes/{id}` | Settings (`current_node`) + list in memory/Room | A territorial Social Market; scopes all content |
+| Entity (provider) | `nodes/{n}/providers/`, `.../{id}`, `provider/` | Room | ESS business/organisation with location, categories, gallery, benefit |
+| Category | `nodes/{n}/categories/` | Room | Entity category (with colour); default set bundled in `assets/data/categories_default.json` |
+| Offer | `nodes/{n}/offers/?limit=100`, `.../{id}` | Room | Discount/offer published by an entity ("novelty") |
+| News | `nodes/{n}/news/?limit=100`, `.../{id}` | Room | News item published by the node ("novelty") |
+| Person (consumer) | `consumer/` | Settings (session) | Member consumer account |
+| Session | `login/` → `data` | Settings | `api_key` + `username` + `entity` **or** `person` |
+| MemberStatus | `member_status/?city=&member_id=` | none (on demand) | Member-card validation result |
+| FediversePost | node `takahe_server` `api/v1/timelines/public` | none / Room cache | Public post from the node's Mastodon-compatible server |
+| Device | (FCM registration) | — | Push device registration (`registration_id`, `type`) |
+
+## Node
+
+```json
+{
+  "id": "long",
+  "name": "string",
+  "shortname": "string — used in FCM topics (<shortname>_news_<lang>)",
+  "visible": "bool",
+  "latitude": "double", "longitude": "double",
+  "contact_email": "string",
+  "self_register_allowed": "bool",
+  "register_provider_url": "string", "register_consumer_url": "string",
+  "preferred_locale": "string",
+  "banner_image": "string (url)",
+  "info_page_url": "string", "webpage_link": "string",
+  "member_card_enabled": "bool (default true)",
+  "social_profiles": "[SocialProfile]",
+  "takahe_server": "string — Fediverse server base URL",
+  "takahe_invite_url": "string",
+  "balance_badge": "string (url) — social-balance badge image",
+  "enabled_langs": "[string] — e.g. [\"es\", \"eu\"]"
+}
+```
+
+## Account (base of Entity and Person)
+
+```json
+{
+  "id": "string",
+  "is_active": "bool",
+  "member_id": "string",
+  "is_intercoop": "bool?",
+  "registered": "string (date)",
+  "profile_image": "string (url)"
+}
+```
+
+## Entity (provider) — extends Account
+
+```json
+{
+  "name": "string", "email": "string", "cif": "string",
+  "description": "string", "short_description": "string", "services": "string",
+  "city": "string", "address": "string", "phone_number": "string",
+  "num_workers": "int?", "legal_form": "string",
+  "categories": "[string] — category ids, resolved to Category in the domain model",
+  "latitude": "double?", "longitude": "double?",
+  "gallery": "{ photos: [{ photo: url, order: int }] }",
+  "webpage_link": "string",
+  "social_profiles": "[{ name, url, logo }]",
+  "benefit": "Benefit?",
+  "balance_url": "string? — social balance/audit; presence means 'guarantee badge'",
+  "offers": "[Offer]",
+  "fav_entities": "[string] — only on the logged-in provider",
+  "exact_match": "bool?", "similarity_level": "string?", "similarity": "float?  — semantic search"
+}
+```
+
+## Benefit
+
+```json
+{
+  "id": "string", "active": "bool",
+  "benefit_for_entities": "string", "benefit_for_members": "string",
+  "discount_code": "string",
+  "discount_link_entities": "string", "discount_link_members": "string", "discount_link_text": "string",
+  "in_person": "bool", "online": "bool", "includes_intercoop_members": "bool"
+}
+```
+
+## Person (consumer) — extends Account
+
+```json
+{
+  "nif": "string", "name": "string", "surname": "string", "email": "string",
+  "address": "string", "city": "string",
+  "profile_thumbnail": "string (url)",
+  "fav_entities": "[string] — favourite entity ids",
+  "is_guest_account": "bool?",
+  "expiration_date": "string (date)?"
+}
+```
+
+## Offer / News ("novelties")
+
+```json
+// Offer
+{ "id": "string", "active": "bool", "title": "string", "description": "string",
+  "banner_image": "url", "banner_thumbnail": "url",
+  "discount_percent": "float?", "discounted_price": "float?",
+  "begin_date": "date", "end_date": "date", "published_date": "datetime",
+  "provider": "Entity" }
+// News
+{ "id": "string", "title": "string", "short_description": "string", "description": "string",
+  "banner_image": "url", "more_info_text": "string", "more_info_url": "url",
+  "published_date": "datetime" }
+```
+
+Legacy date formats: API date `yyyy-MM-dd`, API datetime `yyyy-MM-dd'T'HH:mm:ss.SSS`
+(microseconds in practice), user date `dd/MM/yyyy`, user datetime `dd/MM/yyyy - HH:mm`.
+Use `kotlinx-datetime`; pin parsing with characterization tests.
+
+## Category, MemberStatus, Session
+
+```json
+// Category
+{ "id": "string", "name": "string", "description": "string", "color": "string (hex)" }
+// MemberStatus
+{ "city": "string", "is_active": "bool", "is_guest_account": "bool", "is_intercoop": "bool", "member_type": "string" }
+// Session (login response `data`)
+{ "api_key": "string", "username": "string", "entity": "Entity?", "person": "Person?" }
+```
+
+## Relationships
+
+```mermaid
+erDiagram
+    NODE ||--o{ ENTITY : "has providers"
+    NODE ||--o{ CATEGORY : "defines"
+    NODE ||--o{ NEWS : "publishes"
+    NODE ||--o{ OFFER : "lists"
+    ENTITY }o--o{ CATEGORY : "categories (ids)"
+    ENTITY ||--o{ OFFER : "provider"
+    ENTITY ||--o| BENEFIT : "offers"
+    ENTITY ||--o{ PHOTO : "gallery"
+    SESSION ||--o| PERSON : "consumer"
+    SESSION ||--o| ENTITY : "provider"
+    PERSON }o--o{ ENTITY : "fav_entities"
+```
+
+- Categories are referenced by id from entities and resolved in the repository/mapper.
+- Offers embed their provider entity; when stored, keep the provider id and resolve on read.
+- Favourites (`fav_entities`) are server-side on the account; any local-only favourite/read state
+  goes in a separate entity so `deleteAndInsertAll` doesn't wipe it.
+
+## Critical Invariants
+
+1. **Node scoping**: every node-scoped record belongs to exactly one node. Changing the current node
+   clears entities, categories, offers and news caches before showing the new node's content
+   (legacy `App.clearContentCache()`), and moves FCM topics.
+2. **Default node**: on first run, with no stored node, the app uses Madrid (legacy
+   `assets/data/node_mad.json`).
+3. **Exactly one of** `person` / `entity` is set in a session; the session type decides which
+   profile, member-card and favourites flows are available.
+4. **Legacy device data** (default SharedPreferences, keys prefixed `net.mercadosocial.moneda.`):
+   `shared_user_data` (session JSON), `current_node` (Node JSON), `shared_intro_seen_3`,
+   `member_card_intro_seen`, `shared_categories_saved`, `shared_entities_cache`,
+   `shared_token_firebase_sent`, `shared_force_send_token_fcm_device`, `multilang_topics_updated`.
+   The KMP Android app ships with the same `applicationId`, so each key must be explicitly
+   **migrated or deliberately dropped** (documented in the feature's change) — never silently ignored.
+5. Room schema changes always bump the version with a commented `AutoMigration`; no destructive migration.

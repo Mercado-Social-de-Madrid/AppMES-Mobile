@@ -1,0 +1,55 @@
+# specboot.manifest — layer classification for `specboot update`.
+#
+# Two layers:
+#   harness  — reusable machinery. `specboot update` OVERWRITES these files.
+#              Never edit them per-project; project additions go in the project layer.
+#   project  — owned by your project. `specboot update` NEVER touches these.
+#
+# Rule of thumb: anything NOT matched below is treated as `project` (conservative:
+# never overwrite the unknown). New skills propagate because they match ai-specs/skills/**.
+#
+# Seed-only paths (DEVELOPMENT.md, and the seed's own openspec/changes/** and
+# openspec/specs/** — its dogfooded SDD history) never reach projects at all:
+# both `init` and `update` skip them via SEED_ONLY_PATTERNS in the `specboot`
+# script (.gitkeep files still ship so projects get the empty structure), and
+# they are kept out of the harness: block as well.
+#
+# Format: YAML lists of glob patterns, relative to the harness/project root.
+
+harness:
+  - ai-specs/skills/**
+  - setup.sh
+  # Browser core: explicit files, NOT playwright/** — login.js, .env, lockfile,
+  # node_modules/ and out/ must fall to the conservative default (project).
+  # .env.template IS harness: nobody edits it in place (projects copy it to
+  # .env), and update must deliver it to existing installations.
+  - playwright/helper.js
+  - playwright/snapshot.js
+  - playwright/package.json
+  - playwright/.env.template
+  - docs/base-standards.md
+  - docs/knowledge-format.md
+  - docs/spreadsheet-format.md
+  - docs/openspec-tasks-mandatory-steps.md
+  - README.md
+  - GUIA-SDD.md
+  - TODO.md
+  - specboot
+  - specboot.manifest
+  - VERSION
+  - .gitignore
+
+project:
+  - openspec/config.yaml
+  - openspec/specs/**
+  - openspec/changes/**
+  - docs/backend-standards.md
+  - docs/frontend-standards.md
+  - docs/data-model.md
+  - docs/project-standards.md
+  - docs/project-mandatory-steps.md
+  - ai-specs/agents/**
+  - CLAUDE.md
+  - AGENTS.md
+  - GEMINI.md
+  - codex.md

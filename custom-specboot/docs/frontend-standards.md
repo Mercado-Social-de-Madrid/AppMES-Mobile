@@ -1,0 +1,90 @@
+# Frontend Standards — Compose Multiplatform UI
+
+The "frontend" of MES Mobile App is the **presentation layer in `:shared`**: ViewModels,
+Compose Multiplatform screens, navigation, theme and resources, shared by Android and iOS.
+There is no web frontend.
+
+> **Binding source:** `docs/architecture/04-presentation-layer.md` (and `06-conventions.md`,
+> `07-golden-feature.md`). This file summarises it; when they disagree, `docs/architecture/` wins.
+
+## Stack
+
+- UI: Compose Multiplatform + **Material 3 only** (`compose.material3`), `material-icons-extended`
+- Routing: `org.jetbrains.androidx.navigation:navigation-compose`, type-safe `@Serializable` `Routes`, one `NavHost`
+- State management: `androidx.lifecycle` ViewModel + `StateFlow` (`collectAsStateWithLifecycle()`)
+- DI in UI: `koinViewModel()` / `koinViewModel(parameters = { parametersOf(id) })`
+- Images: Coil 3 (`coil-compose`, `coil-network-ktor3`) — replaces legacy Picasso
+- Resources: Compose Multiplatform resources (`composeResources/values*/strings.xml`, `drawable/`, `font/`)
+- API client: none in UI — ViewModels call repositories / use cases (see `backend-standards.md`)
+
+## Component Patterns
+
+- `XScreen(viewModel = koinViewModel(), onXClick, onBack)` is the stateful entry point. It
+  **never receives a `NavController`**, collects flows with `collectAsStateWithLifecycle()` and
+  wraps content in `AppScaffold`.
+- Sub-views are stateless composables (plain data + lambdas) in the same file or `XViews.kt` /
+  `views/`. Only stateless composables get `@Preview`s, fed from `util/preview_demo_data/<feature>.kt`.
+- ViewModel: exactly one `state: StateFlow<UiState>` (nested `data class` with defaults), optional
+  `action: StateFlow<UiAction>` + `onActionDone()`. Reactive screens use `combine(...).stateIn(
+  viewModelScope, WhileSubscribed(5000), initial)`; detail/form screens use a `MutableStateFlow`
+  loaded in `init`. Public functions are named after UI events (`onSearch`, `onSaveClick`).
+- One-shot effects (navigate, open link, snackbar, alert) are `UiAction`s consumed **inside
+  `LaunchedEffect(action)`**, never in composition.
+- Errors are `UiError` (`Message` for server text, `Resource` for our localized strings), rendered with `asString()`.
+- Shared components in `shared/ui/`: `AppScaffold`, `TopBarTitle`, `LoadingIndicator`,
+  `UnknownErrorView`, `AppButton`, `AppDialog`, `icons/`. Theme in `theme/` (static `AppTheme`,
+  light/dark), reproducing the legacy MES branding (colors, `font/`, logos) from `MES_Android/app/src/main/res`.
+
+## Localization
+
+- Locales: **Spanish (`es`, default `values/`) and Basque (`eu`, `values-eu/`)**, matching the
+  legacy app. Every user-visible string goes in **both** files.
+- Reuse the legacy string texts (`MES_Android/app/src/main/res/values*/strings.xml`) when porting a
+  screen, so translations aren't lost. Keep the legacy key name where it's still meaningful.
+- Locales are declared via `androidResources.localeFilters` in `:androidApp`.
+
+## Large screens
+
+The legacy app supports tablets/totems (`values-sw600dp`, issue #181). Screens must not break on
+wide windows; use window size classes when a layout needs to adapt.
+
+## Data Fetching
+
+- The UI never calls the network directly. It observes repository `Flow`s (local storage) and
+  triggers `sync*()` / mutations through the ViewModel.
+- Every data-backed screen handles **loading**, **error** (`UiError` + retry where useful) and
+  **empty** states.
+- Pull-to-refresh (legacy `SwipeRefreshLayout`) maps to Material 3 `PullToRefreshBox` calling a sync.
+
+## Testing
+
+- ViewModel tests in `commonTest` (`kotlin-test` + fake data sources): state transitions, error
+  mapping, action emission and `onActionDone()`.
+- No UI test framework is in the catalog yet; propose one before adding it.
+
+## Build and Type Checking
+
+Before committing UI changes:
+
+```bash
+./gradlew :androidApp:assembleDebug          # Android compiles
+./gradlew :shared:testAndroidHostTest        # shared tests (JVM)
+./gradlew :shared:iosSimulatorArm64Test      # shared tests (iOS) — macOS only
+```
+
+## UI Verification
+
+`/ui-verify` (Playwright, headless Chromium) **does not apply**: this is a native mobile app.
+UI verification is done on an **Android emulator** (and an iOS simulator when the change targets
+iOS): install with `./gradlew :androidApp:installDebug`, exercise the flow, and record what was
+checked (screenshots via `adb exec-out screencap -p > shot.png` when evidence is needed). Compare
+behavior side by side with the legacy app when porting a screen.
+
+### UI traps
+
+Record each quirk that breaks naive verification as **symptom → cause → workaround**, dated, with
+the environment it was verified against. None recorded yet.
+
+## Git Workflow
+
+- Same as `backend-standards.md`

@@ -1,0 +1,56 @@
+# Project-specific Mandatory Steps
+
+> **Project layer** — owned by your project. `specboot update` never overwrites
+> this file. Referenced from `openspec-tasks-mandatory-steps.md`.
+
+Additional steps that every `tasks.md` must include for MES Mobile App (Kotlin
+Multiplatform, Android + iOS), beyond the generic ones in
+`openspec-tasks-mandatory-steps.md`.
+
+## Before implementation
+
+- **Read the architecture spec**: the first implementation task reads
+  `docs/architecture/README.md` and the layer docs the change touches; new features start from a
+  copy of `docs/architecture/07-golden-feature.md`.
+- **Legacy reference (migration changes)**: list the legacy Java classes being replaced
+  (`/home/julio/AndroidstudioProjects/MES_Android/app/src/main/java/net/mercadosocial/moneda/...`)
+  and the target files/layers. The legacy repo is **read-only** — never modify it from this project.
+- **Characterization tests first**: for ported behavior, add `commonTest` tests that pin the legacy
+  behavior (DTO parsing with real JSON, filters, sorting, date formats, node/language fallbacks)
+  before or together with the implementation.
+
+## During implementation
+
+- **New libraries**: if the change needs a library, check it against the catalog in
+  `docs/architecture/01-project-structure.md`. If it is not listed, stop and ask the user before
+  adding it. Versions go only in `gradle/libs.versions.toml`.
+- **Room schema change**: bump `AppDatabase.version`, add `AutoMigration(from = N, to = N+1)` with a
+  one-line comment, build to regenerate `shared/schemas/`, and commit the new schema JSON.
+  Never use destructive migration.
+- **Koin wiring**: register every new DAO, RemoteDS, repository and use case in `dataModule` and
+  every ViewModel in `viewModelsModule` (grouped by `// --- feature ---`); platform services in
+  both `platformModule`s (`androidMain` **and** `iosMain`).
+- **Strings**: every new user-visible string in `composeResources/values/strings.xml` (es) **and**
+  `values-eu/strings.xml` (eu), reusing legacy texts where they exist.
+- **Navigation**: new screens get a `Routes.<X>` entry and a `composable<Routes.<X>>` in `Navigation.kt`.
+- **Device data**: if the change replaces a legacy SharedPreferences key, state whether it is
+  migrated or dropped (see `data-model.md` invariant 4) and test the migration.
+- **Secrets**: base URLs, API keys (Maps), `google-services.json` and iOS equivalents stay in
+  git-ignored files; add a template file when introducing a new one.
+
+## Verification
+
+- `./gradlew :shared:testAndroidHostTest` passes (paste the summary).
+- `./gradlew :androidApp:assembleDebug` succeeds.
+- `./gradlew :shared:iosSimulatorArm64Test` passes, or the task states explicitly that it was not
+  run (requires macOS/Xcode) — iOS compilation must not be silently skipped.
+- **UI changes**: instead of `/ui-verify` (browser-only, not applicable), verify the flow on an
+  Android emulator (`./gradlew :androidApp:installDebug`) — and the iOS simulator when the change
+  targets iOS — and record what was checked. Compare with the legacy app's behavior for ported screens.
+- **Architecture check**: no `android.*` / `java.*` / `platform.*` imports in `commonMain`
+  (`grep -rnE "^import (android|java|platform)\." shared/src/commonMain` prints nothing).
+
+## After implementation (migration changes)
+
+- Update `docs/migration/status.md` (spec → data → domain → presentation → UI → Java removed)
+  and `docs/plan.md` if the phase status changed.

@@ -1,0 +1,9 @@
+{
+	"name": "specboot-browser",
+	"private": true,
+	"version": "0.1.0",
+	"description": "Agent-driven browser navigation (Playwright, headless Chromium): UI verification and web capture",
+	"dependencies": {
+		"playwright": "^1.50.0"
+	}
+}

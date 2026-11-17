@@ -1,0 +1,72 @@
+schema: spec-driven
+
+context: |
+  # MES Mobile App (Mercado Social)
+
+  Kotlin Multiplatform (Android + iOS, Compose Multiplatform) app for the Mercado Social network of the
+  Social and Solidarity Economy: browse entities (list, map, filters, semantic search), news and offers,
+  member card, profile and invitations, scoped per territorial node. It is an incremental migration of the
+  legacy Java Android app (/home/julio/AndroidstudioProjects/MES_Android, read-only reference) following the
+  binding architecture spec in docs/architecture/ and the phased plan in docs/plan.md.
+
+  ## Repository Map
+
+  | Repo/Module | Stack | Change frequency |
+  |-------------|-------|-----------------|
+  | MES_Mobile_App/shared | KMP library: Compose MP + Material 3, Ktor, Room 3, Settings, Koin, Napier | High |
+  | MES_Mobile_App/androidApp | Android app module (Application, MainActivity, manifest only) | Low |
+  | MES_Mobile_App/iosApp | Xcode project, Swift entry point calling MainViewController() | Low |
+  | MES_Mobile_App/docs | Architecture spec (binding) and migration plan/status | Medium |
+  | MES_Android (external, read-only) | Legacy Java app: MVP, Retrofit + RxJava 1, Gson, SharedPreferences | Never (reference only) |
+
+  ## Critical Invariants — Never Violate
+
+  - docs/architecture/ is binding: all app code in :shared, features/<feature>/{data,domain,ui}, package == folder, no android.*/java.*/platform.* imports in commonMain
+  - Every HTTP call goes through safeRequest -> ApiResult; repositories never throw on API errors; the UI observes Room/Settings via Flow (network data synced into storage first)
+  - Content is scoped to the current Node; switching nodes clears node content and moves FCM topics; languages es (default) and eu with fallback to es
+  - Behavior parity with the legacy app, pinned by characterization tests; legacy SharedPreferences keys are migrated or dropped deliberately (same applicationId)
+  - Room schema changes bump the version with a commented AutoMigration, never destructive; only libraries from the catalog in docs/architecture/01-project-structure.md; no secrets committed
+
+  ## Harness Guarantees — Apply to Every Artifact, Apply and Archive
+
+  - Read custom-specboot/docs/base-standards.md before producing any artifact or implementing any task
+  - Keep all artifacts in English (base-standards.md §2), unless project-standards.md overrides the artifact language
+  - Never run git commit/push or open a PR/MR without explicit human confirmation for that specific action (base-standards.md §8)
+
+  ## Technical Standards — Read Before Implementing
+
+  - custom-specboot/docs/base-standards.md — core principles (read FIRST)
+  - custom-specboot/docs/backend-standards.md — :shared data/domain layers (Ktor, Room 3, Settings, Koin) patterns
+  - custom-specboot/docs/frontend-standards.md — Compose Multiplatform UI (ViewModel, Screen, navigation, resources) patterns
+  - custom-specboot/docs/data-model.md — data model and domain entities
+  - custom-specboot/docs/knowledge-format.md — OKF knowledge-format convention (for knowledge-bundle work)
+  - custom-specboot/docs/spreadsheet-format.md — spreadsheet working convention (for `.xlsx` deliverables)
+  - custom-specboot/docs/project-standards.md — this project's invariants and conventions
+  - custom-specboot/docs/project-mandatory-steps.md — this project's mandatory tasks.md steps
+  - docs/architecture/README.md and 01-08 — binding KMP architecture spec (07 = golden feature to copy)
+  - docs/plan.md — migration phases and status
+
+  ## Specialized Agents — Select Based on Scope
+
+  - custom-specboot/ai-specs/agents/backend-developer.md
+  - custom-specboot/ai-specs/agents/frontend-developer.md
+  - custom-specboot/ai-specs/agents/devops.md
+
+# Keys under rules: must be artifact IDs of the schema (proposal, specs, design,
+# tasks). The OpenSpec CLI warns about any other key and drops its rules, and
+# rules never reach apply or archive. Rules that must hold everywhere go in the
+# "Harness Guarantees" section of context:, which every instruction receives.
+rules:
+  proposal:
+    - Always identify which repos/modules are affected
+    - Always include a "Non-goals" section
+    - Keep proposals under 600 words
+  tasks:
+    - Step 0 must create feature branches in ALL affected repos before any implementation
+    - Include mandatory testing steps (unit tests, integration tests, E2E as applicable)
+    - Follow custom-specboot/docs/openspec-tasks-mandatory-steps.md — include the
+      final steps before archiving (update docs, then adversarial review, then archive)
+    - Break tasks into chunks of max 2 hours
+  design:
+    - Use Mermaid diagrams for flows and data models
+    - Keep design documents in English throughout
