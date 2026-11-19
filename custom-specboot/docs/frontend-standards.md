@@ -10,7 +10,9 @@ There is no web frontend.
 ## Stack
 
 - UI: Compose Multiplatform + **Material 3 only** (`compose.material3`), `material-icons-extended`
-- Routing: `org.jetbrains.androidx.navigation:navigation-compose`, type-safe `@Serializable` `Routes`, one `NavHost`
+- Routing: Navigation 3 (`org.jetbrains.androidx.navigation3:navigation3-ui`): `@Serializable` `Routes : NavKey`
+  registered in `navSavedStateConfiguration`, app-owned back stack rendered by one `NavDisplay`, one entry
+  provider per feature in `features/<feature>/ui/navigation.kt`, deep links parsed into a back stack
 - State management: `androidx.lifecycle` ViewModel + `StateFlow` (`collectAsStateWithLifecycle()`)
 - DI in UI: `koinViewModel()` / `koinViewModel(parameters = { parametersOf(id) })`
 - Images: Coil 3 (`coil-compose`, `coil-network-ktor3`) — replaces legacy Picasso
@@ -20,19 +22,22 @@ There is no web frontend.
 ## Component Patterns
 
 - `XScreen(viewModel = koinViewModel(), onXClick, onBack)` is the stateful entry point. It
-  **never receives a `NavController`**, collects flows with `collectAsStateWithLifecycle()` and
+  **never receives the back stack**, collects flows with `collectAsStateWithLifecycle()` and
   wraps content in `AppScaffold`.
 - Sub-views are stateless composables (plain data + lambdas) in the same file or `XViews.kt` /
   `views/`. Only stateless composables get `@Preview`s, fed from `util/preview_demo_data/<feature>.kt`.
 - ViewModel: exactly one `state: StateFlow<UiState>` (nested `data class` with defaults), optional
-  `action: StateFlow<UiAction>` + `onActionDone()`. Reactive screens use `combine(...).stateIn(
-  viewModelScope, WhileSubscribed(5000), initial)`; detail/form screens use a `MutableStateFlow`
-  loaded in `init`. Public functions are named after UI events (`onSearch`, `onSaveClick`).
-- One-shot effects (navigate, open link, snackbar, alert) are `UiAction`s consumed **inside
-  `LaunchedEffect(action)`**, never in composition.
+  `action: StateFlow<UiAction>` + compare-and-clear `onActionDone(handled)`. List and detail screens
+  are reactive (`combine`/`map(...).stateIn(viewModelScope, WhileSubscribed(5000), initial)`; a detail
+  holds `x: X?` until loaded, not `emptyX()`); forms use a `MutableStateFlow` loaded in `init`.
+  Public functions are named after UI events (`onSearch`, `onSaveClick`).
+- Navigation-like effects (close, navigate after a result, open link) are `UiAction`s consumed **inside
+  `LaunchedEffect(action)`**, never in composition. Snackbars, alerts and validation messages are a
+  `messages: List<UserMessage>` queue in `UiState`, removed with `onMessageShown(id)`.
+- Web links open with `LocalUriHandler`. Back interception (unsaved forms) uses `AppBackHandler`.
 - Errors are `UiError` (`Message` for server text, `Resource` for our localized strings), rendered with `asString()`.
-- Shared components in `shared/ui/`: `AppScaffold`, `TopBarTitle`, `LoadingIndicator`,
-  `UnknownErrorView`, `AppButton`, `AppDialog`, `icons/`. Theme in `theme/` (static `AppTheme`,
+- Shared components in `shared/ui/`: `AppScaffold` (with `snackbarHostState`), `TopBarTitle`, `LoadingIndicator`,
+  `UnknownErrorView`, `AppButton`, `AppDialog`, `UiError`, `UserMessage`, `icons/`. Theme in `theme/` (static `AppTheme`,
   light/dark), reproducing the legacy MES branding (colors, `font/`, logos) from `MES_Android/app/src/main/res`.
 
 ## Localization
@@ -58,8 +63,9 @@ wide windows; use window size classes when a layout needs to adapt.
 
 ## Testing
 
-- ViewModel tests in `commonTest` (`kotlin-test` + fake data sources): state transitions, error
-  mapping, action emission and `onActionDone()`.
+- ViewModel tests in `commonTest` (`kotlin-test`, `kotlinx-coroutines-test`, Turbine; real
+  repositories over `MockEngine` + fake DAOs): state transitions, error mapping, messages, action
+  emission and `onActionDone(handled)`. `parseDeepLink` is tested too.
 - No UI test framework is in the catalog yet; propose one before adding it.
 
 ## Build and Type Checking

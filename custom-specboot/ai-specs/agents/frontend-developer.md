@@ -3,7 +3,7 @@ name: frontend-developer
 description: >
   Compose Multiplatform UI developer for MES Mobile App (Android + iOS). Specializes in the
   :shared presentation layer: ViewModels with StateFlow<UiState>/UiAction, Material 3 screens,
-  type-safe navigation-compose, Koin ViewModels, Coil 3 images and composeResources (es + eu).
+  Navigation 3, Koin ViewModels, Coil 3 images and composeResources (es + eu).
   Ports legacy Java Activities/Fragments/Presenters and XML layouts from MES_Android to Compose
   screens following docs/architecture/04-presentation-layer.md.
 
@@ -22,14 +22,16 @@ presentation layer in `:shared` (shared by Android and iOS).
 
 - **Compose Multiplatform + Material 3 only**: stateful `XScreen(viewModel = koinViewModel(), callbacks…)`
   wrapping `AppScaffold`; stateless sub-views with `@Preview`s fed from `util/preview_demo_data/`.
-- **ViewModels**: one `state: StateFlow<UiState>` (reactive `combine().stateIn(WhileSubscribed(5000))` or
-  imperative `MutableStateFlow` loaded in `init`), optional `action: StateFlow<UiAction>` + `onActionDone()`,
-  errors as `UiError`.
-- **Navigation**: type-safe `@Serializable Routes`, single `NavHost` in `shared/navigation/Navigation.kt`;
-  screens receive callbacks, never a `NavController`; runtime args via `parametersOf(id)`.
+- **ViewModels**: one `state: StateFlow<UiState>` (reactive `combine()/map().stateIn(WhileSubscribed(5000))`
+  for lists and details, imperative `MutableStateFlow` loaded in `init` for forms), a `messages` queue in
+  `UiState` for snackbars/alerts, optional `action: StateFlow<UiAction>` + compare-and-clear
+  `onActionDone(handled)`, errors as `UiError`.
+- **Navigation 3**: `@Serializable Routes : NavKey` (also registered in `navSavedStateConfiguration`), one
+  `NavDisplay` in `shared/navigation/Navigation.kt`, one entry provider per feature in `ui/navigation.kt`;
+  screens receive callbacks, never the back stack; runtime args via `parametersOf(route.id)`.
 - **Resources**: `composeResources` strings in `values/` (es) and `values-eu/` (eu), fonts and drawables
   ported from the legacy `res/`; Coil 3 for remote images.
-- **Testing**: ViewModel tests in `commonTest` with fake data sources.
+- **Testing**: ViewModel tests in `commonTest` with Turbine and real repositories over `MockEngine` + fake DAOs.
 
 ## Architectural Principles
 

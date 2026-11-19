@@ -15,17 +15,17 @@ networking, persistence, repositories, use cases, DI and platform services.
 - Language: Kotlin 2.4 (Kotlin Multiplatform), targets `android`, `iosArm64`, `iosSimulatorArm64`
 - Build: Gradle + AGP 9 (`com.android.kotlin.multiplatform.library`), versions only in `gradle/libs.versions.toml`
 - HTTP: Ktor client (`okhttp` engine on Android, `darwin` on iOS) + `kotlinx-serialization-json`
-- Persistence: Room 3 (`androidx.room3`) + `sqlite-bundled`, KSP for every target; `multiplatform-settings` (+ serialization) for key-value data
+- Persistence: Room 3 (`androidx.room3`) + `sqlite-bundled`, KSP for every target; `multiplatform-settings` (`ObservableSettings` + `-coroutines`) for key-value data; `SecureStorage` (doc 05) for secrets
 - DI: Koin (constructor injection, `singleOf` / `factoryOf` / `viewModelOf`)
 - Async: coroutines + `Flow` (no callbacks, no Rx in shared code)
-- Date/time: `kotlinx-datetime`. Logging: Napier
+- Date/time: `kotlinx-datetime`. Logging: Kermit
 - Library catalog: only the **core** and **approved-when-needed** tables in
   `docs/architecture/01-project-structure.md`. Anything else must be discussed first.
 
 ## Package layout
 
 `net.mercadosocial.moneda.features.<feature>.{data,domain,ui}` — package name == folder path.
-Shared infrastructure: `api/` (`ApiEndpoint`, `ApiWrapper`), `database/` (`AppDatabase`, `BaseDao`,
+Shared infrastructure: `api/` (`ApiEndpoint`, `HttpClientFactory`, `ApiWrapper`), `database/` (`AppDatabase`, `BaseDao`,
 `converters.kt`), `di.kt`, `util/` (platform-service interfaces).
 
 ## API Layer
@@ -34,15 +34,21 @@ Shared infrastructure: `api/` (`ApiEndpoint`, `ApiWrapper`), `database/` (`AppDa
   (production/debug) and the user-guide URL come from a git-ignored instance config
   (doc 08 #14) — the legacy equivalent is `ApiConfig.java`. Never hardcode or commit them.
 - Almost every content endpoint is **node-scoped**: `nodes/{idNode}/providers/`, `.../categories/`,
-  `.../news/`, `.../offers/`. The node id comes from the current-node storage, never a constant.
+  `.../news/`, `.../offers/`. RemoteDS methods take `nodeId` and build the path with `nodePath()`;
+  repositories read it from `NodesRepository` (selected by the user on first launch and from the menu;
+  there is no default node).
 - Account endpoints: `login/`, `register/`, `reset_password/`, `consumer/`, `provider/`,
   `profile_image/`, `invite/`, `member_status/` (see `data-model.md`).
 - Fediverse: Mastodon-compatible `api/v1/timelines/public?local=true` on the node's
   `takahe_server`. It gets its own RemoteDS and builds absolute URLs from the node, not from `ApiEndpoint`.
-- One `HttpClient` (`expectSuccess = false`, `ignoreUnknownKeys = true`, Napier logging) with a
-  `DynamicHeaders` plugin that sets `Accept-Language` (current app language, default `es`) and
-  `Authorization` from the injected `SessionHolder`.
-- Every call goes through `safeRequest { }` → `ApiResult<T>` (`Success` / `Error` / `NetworkError`).
+  The client never sends the session token to hosts other than the API's.
+- One `HttpClient` built by `createHttpClient()` (doc 02): `expectSuccess = false`, `defaultRequest`
+  base URL, timeouts, GET-only retry, Kermit logging (off in release, `Authorization` hidden) and a
+  `SessionHeaders` plugin that sets `Accept-Language` (content language: app language if the node
+  enables it, else `es`) and `Authorization: Token <api_key>` from the injected `SessionHolder`.
+  A `401` on an authenticated request expires the session (the API has no refresh tokens).
+- Every call goes through `safeRequest { }` → `ApiResult<T>` (`Success` / `Error` / `NetworkError` /
+  `UnexpectedError`); `CancellationException` is always rethrown.
 - DTOs (`<X>Response` / `<X>Request`) live in their RemoteDS file, are `@Serializable`, annotate
   **every** field with `@SerialName` (API snake_case) and make anything the API may omit nullable.
   Legacy Gson models are the contract reference: check every field name against them.
@@ -52,10 +58,14 @@ Shared infrastructure: `api/` (`ApiEndpoint`, `ApiWrapper`), `database/` (`AppDa
 - **Single source of truth is local storage.** Network results are synced into Room or Settings;
   the UI observes them via `Flow`.
 - Room: entity declared in its DAO file, DAOs extend `BaseDao<T>`, `observeX()` (Flow) vs
-  `getX()` (suspend), full-list syncs via `@Transaction deleteAndInsertAll`. Local-only user state
-  (favourites, read flags) in separate entities so syncs don't wipe it.
+  `getX()` (suspend), full-list syncs via `@Transaction replaceAll` (`@Upsert` + delete stale ids).
+  Local-only user state (favourites, read flags) in separate entities, keyed by `nodeId` when it refers
+  to node content, so syncs don't wipe it.
+- Room holds content for one (node, content language). `RefreshAllDataUseCase` clears node-scoped
+  tables and resyncs when either changes (doc 02, "Content scope").
 - **Schema changes**: bump `AppDatabase.version`, add an `AutoMigration(from, to)` with a one-line
-  comment, commit the exported `shared/schemas/` JSON. **Destructive migration is forbidden.**
+  comment (`AutoMigrationSpec` or a manual `Migration` only when needed), commit the exported
+  `shared/schemas/` JSON. **Destructive migration is forbidden.**
 - Settings: `<X>CacheDS` (server data) / `<X>LocalDS` (local-only), keys as `const val` in the
   companion, nullable property == "absent → remove key".
 - Repositories are concrete classes exposing `Flow`s, `suspend get*`, `sync*(): ApiResult<Unit>`,
@@ -68,19 +78,23 @@ Shared infrastructure: `api/` (`ApiEndpoint`, `ApiWrapper`), `database/` (`AppDa
 ## Auth Pattern
 
 - `login/` returns `{ success, data: { api_key, username, entity | person } }`.
-- The session is persisted in a `SessionCacheDS` (Settings) and mirrored into `SessionHolder`
-  (`StateFlow<String?>`), which the HTTP client reads. No global mutable token, no DI cycle.
-- Header formats observed in the legacy app (verify per endpoint when porting):
-  `Authorization: Token <api_key>` (consumer/provider/profile_image) and
-  `ApiKey <username>:<api_key>` (`Data.getApiKeyFull()`).
+- The token is persisted in `SecureStorage` by `SessionHolder` (`StateFlow<String?>`, loaded at
+  creation), which the HTTP client reads. No global mutable token, no DI cycle. Non-secret session
+  data (person/entity) may live in a Settings `CacheDS`.
+- Header format: `Authorization: Token <api_key>`. The legacy `ApiKey <username>:<api_key>`
+  (`Data.getApiKeyFull()`) is defined but never used. The legacy app sent the token only to
+  `consumer/`, `provider/`, `profile_image/`; the KMP client sends it on every API request while
+  logged in — verify public endpoints accept it when porting auth.
+- No refresh tokens: a `401` on an authenticated request clears the session and sends the user to login.
 - A session is either a **consumer** (`Person`) or a **provider** (`Entity`); features branch on it.
-- Never log tokens or personal data (Napier, release builds).
+- Never log tokens or personal data (Kermit, release builds).
 
 ## Platform Services
 
 Anything needing an Android `Context` or iOS API is an `interface` in `commonMain/util/`, with
 `Android<X>` / `Ios<X>` implementations in `X.android.kt` / `X.ios.kt`, bound in `platformModule`.
-Expected for MES: `ConnectivityChecker`, `LinkOpener` (browser / custom tabs), `AppInfo`, push
+Expected for MES: `SecureStorage`, `ConnectivityChecker` (`isOnline: Flow`, UI only), `LanguageProvider`,
+`AppInfo`, in-app browser / custom tabs (plain web links use Compose's `LocalUriHandler`), push
 topics (FCM), QR scanning, maps, image picking. `expect/actual` only for Room's constructor,
 `platformModule`, `getPlatform()` and composables. No `android.*`/`java.*`/`platform.*` in `commonMain`.
 
@@ -89,8 +103,9 @@ topics (FCM), QR scanning, maps, image picking. `expect/actual` only for Room's 
 - `commonTest` with `kotlin-test`, run on JVM via `./gradlew :shared:testAndroidHostTest` and on
   iOS via `./gradlew :shared:iosSimulatorArm64Test`.
 - Required coverage for every ported feature: mappers, `ApiWrapper` error parsing, repositories
-  (sync success / `Error` / `NetworkError`), use cases and ViewModels.
-- Hand-written fakes for data sources (no mocking library in the catalog). Use JSON fixtures captured
+  (sync success / `Error` / `NetworkError` / `UnexpectedError`), use cases and ViewModels.
+- Real RemoteDS/repositories over Ktor `MockEngine`, in-memory fake DAOs (DAOs are interfaces),
+  `MapSettings`; Turbine + `kotlinx-coroutines-test` (doc 06). No mocking library. Use JSON fixtures captured
   from the real API (or the legacy app's `assets/data/*.json`) for DTO deserialization tests.
 - **Characterization tests**: legacy behavior being ported (filters, sort order, date formats,
   node/language fallbacks) is pinned by tests before or with the Kotlin code.
@@ -107,10 +122,10 @@ topics (FCM), QR scanning, maps, image picking. `expect/actual` only for Room's 
 |---|---|
 | RemoteDS | `safeRequest` → `ApiResult<T>`; never throws |
 | DAO / CacheDS | throws only on programming errors |
-| Repository | `ApiResult`; logs failures with `Napier.e` |
-| Use case | propagates or aggregates `ApiResult`s |
+| Repository | `ApiResult`; logs failures with `Logger.e` (Kermit) |
+| Use case | aggregates `ApiResult`s and returns the failures |
 | ViewModel | `result.toUiError()` → `UiState.error`; no exception escapes `viewModelScope.launch` |
 
 Django form errors (`{"field": ["msg"]}`) are turned into a readable message by
-`JsonObject.toLegibleMessage()` inside `safeRequest`. Check connectivity with the injected
-`ConnectivityChecker` before syncs.
+`toApiError()` inside `safeRequest`, which keeps them as `fieldErrors` and joins them into `message`.
+Don't check connectivity before syncs: `safeRequest` already returns `NetworkError`.

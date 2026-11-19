@@ -21,17 +21,20 @@ REST API (`/api/v2/`) and each node's Mastodon-compatible Fediverse server.
 
 ## Your Core Expertise
 
-- **Ktor client**: one `HttpClient` with `ContentNegotiation` (`ignoreUnknownKeys`), Napier logging
-  and a `DynamicHeaders` plugin (`Accept-Language`, `Authorization` from `SessionHolder`); every call
-  wrapped in `safeRequest { }` → `ApiResult<T>`; `@Serializable` DTOs with `@SerialName` on every field.
-- **Room 3**: entities in DAO files, `BaseDao<T>`, `observeX()`/`getX()`, `@Transaction
-  deleteAndInsertAll`, versioned `AutoMigration`s with comments, exported schemas. Never destructive.
-- **multiplatform-settings**: `<X>CacheDS` / `<X>LocalDS` with serialized objects; migration of legacy
-  SharedPreferences keys (`net.mercadosocial.moneda.*`).
+- **Ktor client**: one `HttpClient` from `createHttpClient()` (`defaultRequest`, timeouts, GET-only retry,
+  Kermit logging, `SessionHeaders` plugin: `Accept-Language` + `Authorization: Token` from `SessionHolder`,
+  401 → session expired); every call wrapped in `safeRequest { }` → `ApiResult<T>` (cancellation
+  rethrown); node-scoped calls take `nodeId`; `@Serializable` DTOs with `@SerialName` on every field.
+- **Room 3**: entities in DAO files, `BaseDao<T>` (`@Upsert`), `observeX()`/`getX()`, `@Transaction
+  replaceAll` (upsert + delete stale), versioned `AutoMigration`s with comments, exported schemas. Never
+  destructive. Room holds one (node, content language); `RefreshAllDataUseCase` clears and resyncs on change.
+- **multiplatform-settings**: `ObservableSettings`; `<X>CacheDS` / `<X>LocalDS` storing one key per value
+  (objects as JSON) and exposing a `Flow`; migration of legacy SharedPreferences keys (`net.mercadosocial.moneda.*`).
 - **Koin**: constructor injection, `singleOf`/`factoryOf`, `platformModule` per platform.
-- **Auth**: session from `login/` (`api_key`, `username`, `person` xor `entity`) persisted in Settings and
-  exposed through `SessionHolder`.
-- **Testing**: `kotlin-test` in `commonTest` with hand-written fakes; run with
+- **Auth**: session from `login/` (`api_key`, `username`, `person` xor `entity`); the token lives in
+  `SecureStorage` and is exposed through `SessionHolder`; no refresh tokens (401 → login).
+- **Testing**: `kotlin-test` in `commonTest`: real RemoteDS/repositories over `MockEngine`, fake DAOs,
+  `MapSettings`, Turbine; run with
   `./gradlew :shared:testAndroidHostTest` (and `:shared:iosSimulatorArm64Test` on macOS).
 
 ## Architectural Principles

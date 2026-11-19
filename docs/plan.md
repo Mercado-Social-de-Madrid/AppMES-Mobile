@@ -7,7 +7,7 @@ incrementally, replicating the architecture of the Festiverso KMP project (`~/KM
 
 | Phase | Status |
 |---|---|
-| 0. Extract architecture spec from Festiverso | ✅ Spec written — **pending review** of normalizations (doc 08) |
+| 0. Extract architecture spec from Festiverso | ✅ Spec written and revised (2026-11-19, `docs/architecture-improvements-proposal.md`) |
 | 0b. Validate spec with a real feature in `:shared` | ⏳ Next |
 | 1. Inventory of the Java app | ⏳ Blocked: Java codebase not yet added (`/add-dir <path>`) |
 | 2. Strangler skeleton (legacy app + shared modules) | ⬜ Not started |
@@ -31,14 +31,18 @@ incrementally, replicating the architecture of the Festiverso KMP project (`~/KM
 - Not yet done: no build files changed, no code written, and the example code in the spec
   has not been compiled.
 
-### Open points to confirm (doc 08)
+### Spec revision (2026-11-19)
 
-- One-shot events: `StateFlow<UiAction>` + `onActionDone()` only (dropping `SharedFlow`), consumed in `LaunchedEffect`.
-- Platform services: `interface` + `Android<X>`/`Ios<X>` bound in Koin instead of `expect object` + `lateinit` Context.
-- Auth token: injected `SessionHolder` instead of the global `companion var authToken`.
-- New `UiError` type and `ApiResult.map/onSuccess/onFailure` helpers (not in Festiverso).
-- Static `AppTheme` instead of Festiverso's server-driven theming.
-- Testing: minimal `commonTest` baseline only.
+The doc 08 normalizations were reviewed and the spec revised following
+`docs/architecture-improvements-proposal.md` (decisions D1–D10 and corrections T1–T14): Navigation 3,
+`UiAction` compare-and-clear + message queue, content scoped to (node, language), `SecureStorage` and
+401 → login, observable Settings, Kermit, `ApiResult.UnexpectedError`, `replaceAll` syncs, tests over
+`MockEngine` + fake DAOs with Koin `verify()`/Konsist/detekt. Static `AppTheme` confirmed (no per-node branding).
+
+Still open:
+- D3 (offline-first UX contract and sync policy) — deferred.
+- Navigation 3 and the other new libraries are validated by the real build in Phase 0b.
+- The common back handler (`navigationevent-compose`) is to be tried later; `AppBackHandler` stays.
 
 ### Questions to settle before Phase 2
 
@@ -54,7 +58,8 @@ Output: `docs/architecture/` + `CLAUDE.md` (done).
 
 **Remaining: 0b — validate the spec.** Implement the golden feature (`07-golden-feature.md`) for real in `:shared`:
 1. Add the core libraries to `libs.versions.toml` and `shared/build.gradle.kts`
-   (Ktor, Koin, Room 3 + KSP + schemas, settings, Napier, datetime, navigation, Coil, serialization).
+   (Ktor, Koin, Room 3 + KSP + schemas, multiplatform-settings + coroutines, Kermit, datetime, Navigation 3
+   + lifecycle-viewmodel-navigation3, Coil, serialization; test libraries and Konsist/detekt from doc 01).
 2. Create the infrastructure: `api/ApiWrapper.kt`, `api/ApiEndpoint.kt`, `database/`, `di.kt` + `platformModule`,
    `SessionHolder`, `shared/ui/` (`AppScaffold`, `LoadingIndicator`, `UiError`…), `theme/`, `shared/navigation/`.
 3. Android `Application` class with `initKoin`, and iOS `initKoinIos()`.

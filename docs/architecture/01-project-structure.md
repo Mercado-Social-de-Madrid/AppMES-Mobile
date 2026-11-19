@@ -34,7 +34,8 @@ net/mercadosocial/moneda/
 ├── di.kt                       # Koin modules + initKoin()
 ├── Platform.kt
 ├── api/
-│   ├── ApiEndpoint.kt          # base URL + path builder
+│   ├── ApiEndpoint.kt          # base/API/media URLs + nodePath()
+│   ├── HttpClientFactory.kt    # createHttpClient(): timeouts, retry, logging, session headers
 │   └── ApiWrapper.kt           # ApiResult, safeRequest, error parsing
 ├── database/
 │   ├── AppDatabase.kt          # @Database, entities list, auto-migrations
@@ -52,14 +53,18 @@ net/mercadosocial/moneda/
 │       │   ├── <X>.kt          # domain model(s)
 │       │   └── <Verb><X>UseCase.kt   # only when needed (doc 03)
 │       └── ui/
+│           ├── navigation.kt   # <feature>Entries(backStack): the feature's Navigation 3 entries
 │           ├── list/  <X>Screen.kt, <X>ViewModel.kt
 │           └── detail/ <X>DetailScreen.kt, <X>DetailViewModel.kt, <X>DetailViews.kt
 ├── shared/
-│   ├── navigation/             # Routes, Navigation (NavHost), menu items
-│   └── ui/                     # AppScaffold, AppButton, AppDialog, LoadingIndicator, error views, icons/
+│   ├── navigation/             # Routes + navSavedStateConfiguration, Navigation (NavDisplay),
+│   │                           # NavigationViewModel, DeepLinks, menu items
+│   └── ui/                     # AppScaffold, AppButton, AppDialog, LoadingIndicator, error views,
+│                               # UiError, UserMessage, icons/
 ├── theme/                      # Color.kt, Typography.kt, Dimens.kt, Theme.kt (AppTheme)
 └── util/
-    ├── <PlatformService>.kt    # interfaces implemented per platform (doc 05)
+    ├── <PlatformService>.kt    # interfaces implemented per platform: SecureStorage, ConnectivityChecker,
+    │                           # LanguageProvider… (doc 05)
     ├── datetime/               # kotlinx-datetime helpers
     ├── preview_demo_data/      # sample domain objects for @Preview
     ├── exceptions.kt
@@ -78,16 +83,34 @@ net/mercadosocial/moneda/
 |---|---|
 | UI | Compose Multiplatform + **Material 3** (`compose.material3`), `material-icons-extended` |
 | Resources | Compose Multiplatform resources (`composeResources/values*/strings.xml`, `drawable/`, `font/`) |
-| ViewModel / lifecycle | `org.jetbrains.androidx.lifecycle:lifecycle-viewmodel`, `lifecycle-runtime-compose` |
-| Navigation | `org.jetbrains.androidx.navigation:navigation-compose` (type-safe `@Serializable` routes) |
+| ViewModel / lifecycle | `org.jetbrains.androidx.lifecycle:lifecycle-viewmodel`, `lifecycle-runtime-compose`, `lifecycle-viewmodel-navigation3` |
+| Navigation | Navigation 3 — `org.jetbrains.androidx.navigation3:navigation3-ui` (`@Serializable` routes implementing `NavKey`, doc 04) |
 | DI | Koin (BOM) — `koin-core`, `koin-compose`, `koin-compose-viewmodel`, `koin-android` |
 | HTTP | Ktor client — `core`, `content-negotiation`, `logging`, `serialization-kotlinx-json`; engines `okhttp` (Android), `darwin` (iOS) |
 | Serialization | `kotlinx-serialization-json` |
 | Database | Room 3 (`androidx.room3`) + `sqlite-bundled`, KSP compiler for every target |
-| Key-value storage | `multiplatform-settings` (+ `-no-arg`, `-serialization`) |
+| Key-value storage | `multiplatform-settings` (+ `-coroutines`); `KeychainSettings` (same library) backs `SecureStorage` on iOS |
 | Date/time | `kotlinx-datetime` |
-| Logging | Napier |
+| Logging | Kermit (`co.touchlab:kermit`) |
 | Images | Coil 3 (`coil-compose`, `coil-network-ktor3`, `coil-svg` if needed) |
+
+Version compatibility checked on 2026-11-19 against Maven Central metadata (to be confirmed by a real
+build in Phase 0b): `navigation3-ui` 1.2.0 requires Compose Multiplatform ≥ 1.10, AndroidX lifecycle
+≥ 2.10 and Kotlin stdlib ≥ 2.2.20, which the project's CMP 1.12.1, lifecycle 2.11.0 and Kotlin 2.4.20
+satisfy; `lifecycle-viewmodel-navigation3` 2.11.0 matches the project's lifecycle version.
+
+### Testing and tooling (test/build only)
+
+| Need | Library |
+|---|---|
+| Test framework | `kotlin-test` |
+| Coroutines in tests | `kotlinx-coroutines-test` |
+| Testing `Flow`s | Turbine (`app.cash.turbine:turbine`) |
+| HTTP fakes | `ktor-client-mock` (`MockEngine`) |
+| Settings fakes | `multiplatform-settings-test` (`MapSettings`) |
+| DI graph check | `koin-test` (`verify()`, JVM only → `androidHostTest`) |
+| Architecture rules | Konsist (JVM only → `androidHostTest`) |
+| Static analysis | detekt + the Compose rules set (in CI once it exists) |
 
 ### Approved when needed (add only when a feature requires it)
 
@@ -107,6 +130,9 @@ net/mercadosocial/moneda/
 | In-app browser (Android) | `androidx.browser` |
 | In-app updates (Android) | Play `app-update` / `app-update-ktx` |
 | Sticky list headers | `me.gingerninja.lazy:sticky-headers` |
+
+Not used: `koin-compose-navigation3` (experimental API; plain `koinViewModel()` inside Navigation 3
+entries is enough) and `androidx.security:security-crypto` (deprecated; see `SecureStorage`, doc 05).
 
 Anything not in these tables must be discussed before being added.
 

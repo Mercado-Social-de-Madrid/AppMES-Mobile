@@ -54,11 +54,13 @@ the `spreadsheet-format.md` defaults and record the chosen style here.
    manifest; `iosApp/` only the Swift entry point. No `android.*`/`java.*`/`platform.*` in `commonMain`.
 4. **Node scoping (multi-tenant).** All content is scoped to the current Node. Switching nodes clears
    node content and moves FCM topics `<shortname>_news_<lang>` / `<shortname>_offers_<lang>`.
-   Default node on first run: Madrid.
+   On first run the user picks the node (no default node); it can be changed later from the menu.
+   Users updating from the legacy app keep their `current_node` (migrated).
 5. **Language.** App locales `es` (default) and `eu`. `Accept-Language` is sent on every request. If
    the current language is not in the node's `enabled_langs`, fall back to `es` (topics included).
-6. **Auth.** The `login/` api key is stored in a Settings-backed session and exposed through the
-   injected `SessionHolder`; no global mutable token. Session is consumer (`Person`) xor provider (`Entity`).
+6. **Auth.** The `login/` api key is stored in `SecureStorage` and exposed through the injected
+   `SessionHolder`; no global mutable token, no refresh tokens (a `401` sends the user to login).
+   Session is consumer (`Person`) xor provider (`Entity`).
 7. **Device data compatibility.** Same `applicationId` (`net.mercadosocial.moneda`) as the legacy app,
    so the KMP build installs as an update: legacy SharedPreferences keys are migrated or dropped
    deliberately, never silently (`data-model.md` invariant 4). Room: no destructive migration, ever.

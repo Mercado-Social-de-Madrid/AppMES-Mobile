@@ -26,7 +26,7 @@ Every deliberate departure from Festiverso is listed in
             │                                                            │
  Screen ──► ViewModel ──► Repository ──┬─► RemoteDS ──► HttpClient (Ktor) │
  (Compose)  StateFlow<UiState>         ├─► Dao ───────► AppDatabase (Room)│
-            UiAction                   └─► CacheDS ───► Settings          │
+            UiAction                   └─► CacheDS ───► ObservableSettings│
                  │                          ▲                             │
                  └──► UseCase ──────────────┘  (only for multi-repo flows)│
             │                                                            │
@@ -45,8 +45,13 @@ Every deliberate departure from Festiverso is listed in
 1. No `android.*`, `java.*` or `platform.*` imports in `commonMain`.
 2. Every HTTP call goes through `safeRequest { }` and returns `ApiResult<T>`. Repositories never throw on API failures.
 3. The UI observes local storage via `Flow`; network results are written to storage, not passed straight to the UI.
-4. A ViewModel exposes exactly one `state: StateFlow<UiState>` and, if needed, one `action: StateFlow<UiAction>`.
-5. Screens never receive a `NavController`; they receive callbacks (`onXClick`, `onBack`).
+   Room holds content for one territorial node and one language at a time.
+4. A ViewModel exposes exactly one `state: StateFlow<UiState>` (user messages are a queue inside it) and, if
+   needed, one `action: StateFlow<UiAction>` cleared with compare-and-clear `onActionDone(handled)`.
+5. Screens never receive the back stack; they receive callbacks (`onXClick`, `onBack`). Only each feature's
+   Navigation 3 entries (`ui/navigation.kt`) touch the back stack.
 6. Every class is registered in Koin; ViewModels get runtime arguments via `parametersOf(...)`.
 7. Package name == folder path. One feature == one folder under `features/`.
 8. DTOs, entities and domain models are three distinct types connected by mappers in `data_mappers.kt`.
+9. Secrets (the session token) live in `SecureStorage`, never in plain Settings.
+10. The rules above are also checked by tests (Koin `verify()`, Konsist — doc 06).

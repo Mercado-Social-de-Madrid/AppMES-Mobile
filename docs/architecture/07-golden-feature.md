@@ -1,8 +1,8 @@
 # 07 — Golden feature
 
-A complete feature with a list and a detail screen, synced from the API into Room. It follows
-Festiverso's `bands` feature, normalized per this spec. `Product` is an illustrative name. When
-you create a feature, copy this structure and rename.
+A complete feature with a list and a detail screen, scoped to the selected territorial node and synced
+from the API into Room. It follows Festiverso's `bands` feature, normalized per this spec. `Product` is
+an illustrative name. When you create a feature, copy this structure and rename.
 
 ```
 features/products/
@@ -14,6 +14,7 @@ features/products/
 ├── domain/
 │   └── Product.kt
 └── ui/
+    ├── navigation.kt
     ├── list/
     │   ├── ProductsScreen.kt
     │   └── ProductsViewModel.kt
@@ -21,6 +22,10 @@ features/products/
         ├── ProductDetailScreen.kt
         └── ProductDetailViewModel.kt
 util/preview_demo_data/products.kt
+commonTest/.../features/products/
+├── ProductsRepositoryTest.kt
+├── ProductsViewModelTest.kt
+└── FakeProductsDao.kt
 ```
 
 ## domain/Product.kt
@@ -36,7 +41,7 @@ data class Product(
     val imageUrl: String? = null,
 ) {
     companion object {
-        fun emptyProduct() = Product(0, "")
+        fun emptyProduct() = Product(0, "")        // previews and form defaults only
     }
 }
 ```
@@ -46,10 +51,10 @@ data class Product(
 ```kotlin
 package net.mercadosocial.moneda.features.products.data
 
-class ProductsRemoteDS(private val client: HttpClient, private val apiEndpoint: ApiEndpoint) {
+class ProductsRemoteDS(private val client: HttpClient) {
 
-    suspend fun getProducts(): ApiResult<List<ProductResponse>> =
-        safeRequest { client.get(apiEndpoint.getEndpoint("products/")) }
+    suspend fun getProducts(nodeId: Long): ApiResult<List<ProductResponse>> =
+        safeRequest { client.get(nodePath(nodeId, "products/")) }
 }
 
 @Serializable
@@ -74,15 +79,18 @@ interface ProductsDao : BaseDao<ProductEntity> {
     fun observeProducts(): Flow<List<ProductEntity>>
 
     @Query("SELECT * FROM ProductEntity WHERE id = :id")
-    suspend fun getProductById(id: Int): ProductEntity?
+    fun observeProductById(id: Int): Flow<ProductEntity?>
+
+    @Query("DELETE FROM ProductEntity WHERE id NOT IN (:ids)")
+    suspend fun deleteAllExcept(ids: List<Int>)
 
     @Query("DELETE FROM ProductEntity")
     suspend fun deleteAll()
 
     @Transaction
-    suspend fun deleteAndInsertAll(items: List<ProductEntity>) {
-        deleteAll()
-        insertAll(items)
+    suspend fun replaceAll(items: List<ProductEntity>) {
+        upsertAll(items)
+        deleteAllExcept(items.map { it.id })
     }
 }
 
@@ -109,12 +117,12 @@ fun ProductResponse.toDbProduct(): ProductEntity = ProductEntity(
     image = image,
 )
 
-fun ProductEntity.toDomainProduct(urlMedia: String): Product = Product(
+fun ProductEntity.toDomainProduct(mediaUrl: String): Product = Product(
     id = id,
     name = name,
     description = description,
     unitPrice = unitPrice,
-    imageUrl = image?.let { urlMedia + it },
+    imageUrl = image?.let { mediaUrl + it },
 )
 ```
 
@@ -126,23 +134,27 @@ package net.mercadosocial.moneda.features.products.data
 class ProductsRepository(
     private val productsDao: ProductsDao,
     private val productsRemoteDS: ProductsRemoteDS,
+    private val nodesRepository: NodesRepository,
     private val apiEndpoint: ApiEndpoint,
 ) {
 
-    private val urlMedia: String
-        get() = apiEndpoint.url?.let { "$it/media/" } ?: ""
-
     val products: Flow<List<Product>> =
-        productsDao.observeProducts().map { list -> list.map { it.toDomainProduct(urlMedia) } }
+        productsDao.observeProducts().map { list -> list.map { it.toDomainProduct(apiEndpoint.mediaUrl) } }
 
-    suspend fun getProductById(id: Int): Product? =
-        productsDao.getProductById(id)?.toDomainProduct(urlMedia)
+    fun observeProduct(id: Int): Flow<Product?> =
+        productsDao.observeProductById(id).map { it?.toDomainProduct(apiEndpoint.mediaUrl) }
 
-    suspend fun syncProducts(): ApiResult<Unit> =
-        productsRemoteDS.getProducts()
-            .onSuccess { response -> productsDao.deleteAndInsertAll(response.map { it.toDbProduct() }) }
-            .onFailure { Napier.e("syncProducts failed: $it") }
+    suspend fun syncProducts(): ApiResult<Unit> {
+        val nodeId = nodesRepository.getSelectedNodeId() ?: return ApiResult.Success(Unit) // no node yet
+        return productsRemoteDS.getProducts(nodeId)
+            .onSuccess { response ->
+                if (nodesRepository.getSelectedNodeId() == nodeId) {          // node unchanged meanwhile
+                    productsDao.replaceAll(response.map { it.toDbProduct() })
+                }
+            }
+            .onFailure { Logger.e { "syncProducts failed: $it" } }
             .map { }
+    }
 
     suspend fun deleteAll() = productsDao.deleteAll()
 }
@@ -200,6 +212,7 @@ class ProductsViewModel(
 
     fun onRefresh() {
         viewModelScope.launch {
+            _syncError.value = null
             _syncError.value = productsRepository.syncProducts().toUiError()
         }
     }
@@ -232,14 +245,16 @@ fun ProductsScreen(
             }
         },
     ) { padding ->
-        LoadingIndicator(enabled = state.loading, modifier = Modifier.fillMaxSize().padding(padding))
-
-        state.error?.let { UnknownErrorView(message = it.asString(), onRetry = viewModel::onRefresh) }
-            ?: ProductsList(
+        val error = state.error
+        when {
+            state.loading -> LoadingIndicator(enabled = true, modifier = Modifier.fillMaxSize().padding(padding))
+            error != null -> UnknownErrorView(message = error.asString(), onRetry = viewModel::onRefresh)
+            else -> ProductsList(
                 products = state.products,
                 onProductClick = onProductClick,
                 modifier = Modifier.padding(padding),
             )
+        }
     }
 }
 
@@ -273,43 +288,35 @@ package net.mercadosocial.moneda.features.products.ui.detail
 
 class ProductDetailViewModel(
     private val id: Int,
-    private val productsRepository: ProductsRepository,
+    productsRepository: ProductsRepository,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(UiState())
-    val state: StateFlow<UiState> = _state.asStateFlow()
+    val state: StateFlow<UiState> =
+        productsRepository.observeProduct(id)
+            .map { product -> UiState(loading = false, product = product) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState(loading = true))
 
     private val _action = MutableStateFlow<UiAction>(UiAction.None)
     val action: StateFlow<UiAction> = _action.asStateFlow()
 
     data class UiState(
-        val loading: Boolean = true,
-        val product: Product = Product.emptyProduct(),
-        val error: UiError? = null,
-    )
+        val loading: Boolean = false,
+        val product: Product? = null,
+    ) {
+        val notFound: Boolean get() = !loading && product == null
+    }
 
     sealed interface UiAction {
         data object None : UiAction
         data class OpenLink(val url: String) : UiAction
     }
 
-    init {
-        viewModelScope.launch { loadProduct() }
-    }
-
-    private suspend fun loadProduct() {
-        val product = productsRepository.getProductById(id)
-        _state.value = product
-            ?.let { UiState(loading = false, product = it) }
-            ?: UiState(loading = false, error = UiError.Resource(Res.string.error))
-    }
-
     fun onImageClick() {
-        _state.value.product.imageUrl?.let { _action.value = UiAction.OpenLink(it) }
+        state.value.product?.imageUrl?.let { _action.value = UiAction.OpenLink(it) }
     }
 
-    fun onActionDone() {
-        _action.value = UiAction.None
+    fun onActionDone(handled: UiAction) {
+        _action.compareAndSet(handled, UiAction.None)
     }
 }
 ```
@@ -322,30 +329,53 @@ package net.mercadosocial.moneda.features.products.ui.detail
 @Composable
 fun ProductDetailScreen(
     viewModel: ProductDetailViewModel = koinViewModel(),
-    linkOpener: LinkOpener = koinInject(),
     onBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val action by viewModel.action.collectAsStateWithLifecycle()
+    val uriHandler = LocalUriHandler.current
 
     LaunchedEffect(action) {
-        when (val act = action) {
-            is ProductDetailViewModel.UiAction.OpenLink -> linkOpener.openWebBrowser(act.url)
+        val handled = action
+        when (handled) {
+            is ProductDetailViewModel.UiAction.OpenLink -> uriHandler.openUri(handled.url)
             ProductDetailViewModel.UiAction.None -> return@LaunchedEffect
         }
-        viewModel.onActionDone()
+        viewModel.onActionDone(handled)
     }
 
     AppScaffold(onBack = onBack) { padding ->
+        val product = state.product
         when {
             state.loading -> LoadingIndicator(enabled = true, modifier = Modifier.fillMaxSize())
-            state.error != null -> UnknownErrorView(message = state.error!!.asString())
+            product == null -> UnknownErrorView(message = stringResource(Res.string.product_not_found))
             else -> ProductDetailContent(
-                product = state.product,
+                product = product,
                 onImageClick = viewModel::onImageClick,
                 modifier = Modifier.padding(padding),
             )
         }
+    }
+}
+```
+
+## ui/navigation.kt
+
+```kotlin
+package net.mercadosocial.moneda.features.products.ui
+
+fun EntryProviderScope<NavKey>.productsEntries(backStack: NavBackStack<NavKey>) {
+    entry<Routes.Products> {
+        ProductsScreen(
+            onProductClick = { backStack.add(Routes.ProductDetail(id = it.id)) },
+            onBack = { backStack.removeLastOrNull() },
+        )
+    }
+    entry<Routes.ProductDetail> { route ->
+        ProductDetailScreen(
+            viewModel = koinViewModel(parameters = { parametersOf(route.id) }),
+            onBack = { backStack.removeLastOrNull() },
+        )
     }
 }
 ```
@@ -360,7 +390,7 @@ val product2 = Product.emptyProduct().copy(id = 2, name = "Olive oil 1L", unitPr
 ## Wiring
 
 ```kotlin
-// database/AppDatabase.kt
+// database/AppDatabase.kt — bump version, add AutoMigration with a comment
 entities = [ProductEntity::class, ...]
 abstract fun productsDao(): ProductsDao
 
@@ -373,24 +403,59 @@ singleOf(::ProductsRepository)
 viewModelOf(::ProductsViewModel)
 viewModelOf(::ProductDetailViewModel)
 
-// shared/navigation/Navigation.kt
-@Serializable data object Products : Routes()
-@Serializable data class ProductDetail(val id: Int) : Routes()
+// shared/navigation/Routes.kt
+@Serializable data object Products : Routes
+@Serializable data class ProductDetail(val id: Int) : Routes
+// ...and in navSavedStateConfiguration:
+subclass(Routes.Products::class, Routes.Products.serializer())
+subclass(Routes.ProductDetail::class, Routes.ProductDetail.serializer())
 
-composable<Routes.Products> {
-    ProductsScreen(
-        onProductClick = { navController.navigate(Routes.ProductDetail(id = it.id)) },
-        onBack = { navController.popBackStack() },
-    )
-}
-composable<Routes.ProductDetail> { backStackEntry ->
-    val id = backStackEntry.toRoute<Routes.ProductDetail>().id
-    ProductDetailScreen(
-        viewModel = koinViewModel(parameters = { parametersOf(id) }),
-        onBack = { navController.popBackStack() },
-    )
-}
+// shared/navigation/Navigation.kt — inside entryProvider { }
+productsEntries(backStack)
 
 // features/home/domain/RefreshAllDataUseCase.kt
-async { productsRepository.syncProducts() }
+async { productsRepository.syncProducts() }       // and productsRepository.deleteAll() in clearIfScopeChanged()
 ```
+
+## Tests (`commonTest`)
+
+```kotlin
+/** DAOs are interfaces, so repository and ViewModel tests use an in-memory fake. */
+class FakeProductsDao : ProductsDao {
+    val rows = MutableStateFlow<List<ProductEntity>>(emptyList())
+
+    override fun observeProducts() = rows.map { list -> list.sortedBy { it.name } }
+    override fun observeProductById(id: Int) = rows.map { list -> list.firstOrNull { it.id == id } }
+    override suspend fun upsert(item: ProductEntity) = upsertAll(listOf(item))
+    override suspend fun upsertAll(items: List<ProductEntity>) =
+        rows.update { old -> (old.associateBy { it.id } + items.associateBy { it.id }).values.toList() }
+    override suspend fun delete(item: ProductEntity) = rows.update { it - item }
+    override suspend fun deleteAllExcept(ids: List<Int>) = rows.update { list -> list.filter { it.id in ids } }
+    override suspend fun deleteAll() = rows.update { emptyList() }
+}
+
+class ProductsRepositoryTest {
+
+    @Test
+    fun syncReplacesProductsOfTheSelectedNode() = runTest {
+        val engine = MockEngine { request ->
+            assertEquals("/api/v2/nodes/1/products/", request.url.encodedPath)
+            respond(
+                content = """[{"id": 1, "name": "Coffee", "description": null, "unit_price": 4.5, "image": null}]""",
+                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+            )
+        }
+        val dao = FakeProductsDao()
+        val repository = productsRepository(engine, dao, selectedNodeId = 1)
+
+        assertIs<ApiResult.Success<Unit>>(repository.syncProducts())
+        repository.products.test {
+            assertEquals(listOf("Coffee"), awaitItem().map { it.name })
+        }
+    }
+}
+```
+
+`productsRepository(...)` is a test helper that builds the real `HttpClient` with `createHttpClient(engine = …)`,
+the real `ProductsRemoteDS` and a `NodesRepository` backed by `MapSettings`. `ProductsViewModelTest` uses
+the same pieces with `Dispatchers.setMain(StandardTestDispatcher())` and Turbine.

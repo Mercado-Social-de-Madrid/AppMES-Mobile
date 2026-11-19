@@ -12,7 +12,8 @@ Exactly one public `state: StateFlow<UiState>`. `UiState` is a nested `data clas
 
 Choose the construction style by data source:
 
-**A. Reactive (lists, anything observed from Room)**: derive the state with `combine` + `stateIn`:
+**A. Reactive (lists, details, anything observed from Room or Settings)**: derive the state with
+`combine`/`map` + `stateIn`. Work starts when the screen starts collecting, not in `init`.
 
 ```kotlin
 class ProductsViewModel(
@@ -49,12 +50,35 @@ class ProductsViewModel(
 }
 ```
 
-**B. Imperative (details, forms, one-shot loads)**: use a `MutableStateFlow` loaded in `init`:
+A detail screen observes its item, so a sync running in the background updates it. Until it is loaded
+the item is `null` (not an `emptyX()` placeholder), which keeps "loading" and "not found" apart:
 
 ```kotlin
 class ProductDetailViewModel(
     private val id: Int,
-    private val productsRepository: ProductsRepository,
+    productsRepository: ProductsRepository,
+) : ViewModel() {
+
+    val state: StateFlow<UiState> =
+        productsRepository.observeProduct(id)
+            .map { product -> UiState(loading = false, product = product) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState(loading = true))
+
+    data class UiState(
+        val loading: Boolean = false,
+        val product: Product? = null,
+    ) {
+        val notFound: Boolean get() = !loading && product == null
+    }
+}
+```
+
+**B. Imperative (forms, wizards, one-shot loads from the network)**: a `MutableStateFlow` loaded once in
+`init`. Edits made by the user live in this state, so it must not be reloaded on re-subscription.
+
+```kotlin
+class EditProfileViewModel(
+    private val profileRepository: ProfileRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(UiState())
@@ -62,20 +86,19 @@ class ProductDetailViewModel(
 
     data class UiState(
         val loading: Boolean = true,
-        val product: Product = Product.emptyProduct(),
-        val error: UiError? = null,
+        val saving: Boolean = false,
+        val form: ProfileForm? = null,
+        val fieldErrors: Map<String, List<String>> = emptyMap(),
+        val messages: List<UserMessage> = emptyList(),
     )
 
     init {
-        viewModelScope.launch { loadProduct() }
+        viewModelScope.launch { load() }
     }
 
-    private suspend fun loadProduct() {
-        val product = productsRepository.getProductById(id)
-        _state.update {
-            if (product != null) UiState(loading = false, product = product)
-            else UiState(loading = false, error = UiError.Resource(Res.string.error))
-        }
+    private suspend fun load() {
+        val profile = profileRepository.getProfile()
+        _state.update { it.copy(loading = false, form = profile?.toForm()) }
     }
 }
 ```
@@ -87,7 +110,8 @@ class ProductDetailViewModel(
 
 ### Errors in the UI: `UiError`
 
-Shared type in `shared/ui/UiError.kt`:
+Shared type in `shared/ui/UiError.kt`. It is the "server text or localized resource" type, and is also
+used as the text of informational messages (`UserMessage`, below).
 
 ```kotlin
 sealed interface UiError {
@@ -97,8 +121,10 @@ sealed interface UiError {
 
 fun ApiResult<*>.toUiError(): UiError? = when (this) {
     is ApiResult.Success -> null
-    is ApiResult.Error -> UiError.Message(message)
+    is ApiResult.Error ->
+        if (message.isNotBlank()) UiError.Message(message) else UiError.Resource(Res.string.error_unexpected)
     is ApiResult.NetworkError -> UiError.Resource(Res.string.error_no_connection)
+    is ApiResult.UnexpectedError -> UiError.Resource(Res.string.error_unexpected)
 }
 
 @Composable
@@ -108,23 +134,73 @@ fun UiError.asString(): String = when (this) {
 }
 ```
 
+Forms show `ApiResult.Error.fieldErrors` next to each field, and the rest as a message.
+
+### User messages (snackbars, alerts, validation): a queue in `UiState`
+
+Messages are **state**: a list in `UiState`, each with an id. The screen shows the first one and tells the
+ViewModel when it has been shown. Nothing is lost when the screen is not visible, and two equal messages
+in a row are both shown.
+
+```kotlin
+// shared/ui/UserMessage.kt
+data class UserMessage(
+    val text: UiError,
+    val id: Long = Random.nextLong(),
+)
+```
+
 Mutation pattern in a ViewModel:
 
 ```kotlin
-fun onSaveClick(product: Product) {
+fun onSaveClick() {
+    val form = _state.value.form ?: return
+    if (form.email.isBlank()) {
+        _state.update { it.copy(messages = it.messages + UserMessage(UiError.Resource(Res.string.email_required))) }
+        return
+    }
     viewModelScope.launch {
-        _state.update { it.copy(saving = true, error = null) }
-        val result = productsRepository.updateProduct(product)
-        _state.update { it.copy(saving = false, error = result.toUiError()) }
-        if (result is ApiResult.Success) _action.value = UiAction.Close
+        _state.update { it.copy(saving = true, fieldErrors = emptyMap()) }
+        when (val result = profileRepository.updateProfile(form)) {
+            is ApiResult.Success -> {
+                _state.update { it.copy(saving = false) }
+                _action.value = UiAction.Close
+            }
+            is ApiResult.Failure -> _state.update {
+                it.copy(
+                    saving = false,
+                    fieldErrors = (result as? ApiResult.Error)?.fieldErrors.orEmpty(),
+                    messages = it.messages + listOfNotNull(result.toUiError()?.let(::UserMessage)),
+                )
+            }
+        }
+    }
+}
+
+fun onMessageShown(id: Long) = _state.update { it.copy(messages = it.messages.filterNot { m -> m.id == id }) }
+```
+
+The screen:
+
+```kotlin
+val snackbarHostState = remember { SnackbarHostState() }
+state.messages.firstOrNull()?.let { message ->
+    val text = message.text.asString()
+    LaunchedEffect(message.id) {
+        snackbarHostState.showSnackbar(text)
+        viewModel.onMessageShown(message.id)
     }
 }
 ```
 
-### One-shot actions: `UiAction`
+In a reactive ViewModel (style A), keep the queue in its own `MutableStateFlow<List<UserMessage>>` and
+`combine` it into `state`.
 
-Navigation triggers, opening links, showing a snackbar or dialog: these are modelled as state and
-consumed by the screen.
+### Navigation-like actions: `UiAction`
+
+Closing the screen, navigating after a result, opening a link: these are modelled as state and consumed
+by the screen. They are cleared with **compare-and-clear**, so handling one action can never erase a newer
+one.
 
 ```kotlin
 private val _action = MutableStateFlow<UiAction>(UiAction.None)
@@ -136,24 +212,29 @@ sealed interface UiAction {
     data object Close : UiAction
 }
 
-fun onActionDone() { _action.value = UiAction.None }
-```
-
-The screen reacts inside a `LaunchedEffect` (never directly in composition), then calls `onActionDone()`:
-
-```kotlin
-val action by viewModel.action.collectAsStateWithLifecycle()
-LaunchedEffect(action) {
-    when (val act = action) {
-        is UiAction.OpenLink -> linkOpener.openWebBrowser(act.url)
-        UiAction.Close -> onBack()
-        UiAction.None -> return@LaunchedEffect
-    }
-    viewModel.onActionDone()
+fun onActionDone(handled: UiAction) {
+    _action.compareAndSet(handled, UiAction.None)
 }
 ```
 
-Validation messages (for example "email required") are also `UiAction`s, such as `UiAction.ShowAlert(ProfileAlertMessage.EmailRequired)`.
+The screen reacts inside a `LaunchedEffect` (never directly in composition) and passes back the action it
+handled:
+
+```kotlin
+val action by viewModel.action.collectAsStateWithLifecycle()
+val uriHandler = LocalUriHandler.current
+LaunchedEffect(action) {
+    val handled = action
+    when (handled) {
+        is UiAction.OpenLink -> uriHandler.openUri(handled.url)
+        UiAction.Close -> onBack()
+        UiAction.None -> return@LaunchedEffect
+    }
+    viewModel.onActionDone(handled)
+}
+```
+
+Messages for the user always go in the `messages` queue, never in `UiAction`.
 
 ### Analytics
 
@@ -177,16 +258,17 @@ fun ProductsScreen(
         title = { TopBarTitle(stringResource(Res.string.products)) },
         onBack = onBack,
     ) { padding ->
-        LoadingIndicator(enabled = state.loading, modifier = Modifier.fillMaxSize().padding(padding))
-
-        state.error?.let { UnknownErrorView(it.asString()) }
-            ?: ProductsList(products = state.products, onProductClick = onProductClick, modifier = Modifier.padding(padding))
+        when {
+            state.loading -> LoadingIndicator(enabled = true, modifier = Modifier.fillMaxSize().padding(padding))
+            state.error != null -> UnknownErrorView(state.error!!.asString())
+            else -> ProductsList(products = state.products, onProductClick = onProductClick, modifier = Modifier.padding(padding))
+        }
     }
 }
 ```
 
 - `XScreen` is the **stateful** entry point. It takes `viewModel` as its first parameter with a
-  `koinViewModel()` default, then navigation callbacks. It never takes a `NavController`.
+  `koinViewModel()` default, then navigation callbacks. It never takes the back stack or a `NavController`.
 - It collects flows with `collectAsStateWithLifecycle()` and wraps its content in `AppScaffold`.
 - Larger UI pieces are **stateless** composables that take plain data and lambdas. They go in the
   same file, or in `XViews.kt` / `views/` when the file grows. Only stateless composables get `@Preview`s.
@@ -194,65 +276,155 @@ fun ProductsScreen(
   (`val product1 = Product.emptyProduct().copy(name = "...")`).
 - User-visible text always comes from `stringResource(Res.string.x)`. Strings that must be
   resolved in a ViewModel are passed around as `StringResource`.
+- Web links open with Compose's `LocalUriHandler`; no platform service is needed for that.
+- A screen that must intercept the back gesture (e.g. a form with unsaved changes) uses `AppBackHandler`
+  (doc 05). Ordinary back navigation is handled by `NavDisplay`.
 - Use Material 3 components only (see doc 08).
 
 ### Shared UI (`shared/ui/`)
 
 | Component | Role |
 |---|---|
-| `AppScaffold` | `Scaffold` + top app bar (title, back button, `actions`) + optional drawer/bottom bar |
+| `AppScaffold` | `Scaffold` + top app bar (title, back button, `actions`) + `snackbarHostState` + optional drawer/bottom bar |
 | `TopBarTitle` | Standard title text for the top bar |
 | `LoadingIndicator(enabled)` | Centered progress indicator |
 | `UnknownErrorView` | Error placeholder with optional retry |
 | `AppButton`, `AppDialog` | Styled buttons and dialogs |
-| `UiError` | See above |
+| `UiError`, `UserMessage` | See above |
 | `icons/` | Custom `ImageVector`s, one per file |
 
 ---
 
 ## Navigation (`shared/navigation/`)
 
-Type-safe routes in one sealed class, and a single `NavHost` in `Navigation.kt`:
+Navigation uses **Navigation 3** (`org.jetbrains.androidx.navigation3:navigation3-ui`, with
+`org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-navigation3` for per-entry ViewModels). The back
+stack is a list of route objects owned by the app; `NavDisplay` renders it.
+
+### Routes
+
+All routes are in one sealed interface. On iOS, route objects cannot be saved by reflection, so every
+route is also registered in `navSavedStateConfiguration`.
 
 ```kotlin
+// shared/navigation/Routes.kt
 @Serializable
-sealed class Routes {
-    @Serializable data object Home : Routes()
-    @Serializable data object Products : Routes()
-    @Serializable data class ProductDetail(val id: Int) : Routes()
+sealed interface Routes : NavKey {
+    @Serializable data object NodeSelection : Routes
+    @Serializable data object Login : Routes
+    @Serializable data object Home : Routes
+    @Serializable data object Products : Routes
+    @Serializable data class ProductDetail(val id: Int) : Routes
 }
 
-@Composable
-fun Navigation(viewModel: NavigationViewModel = koinViewModel()) {
-    val navController = rememberNavController()
-    val state by viewModel.state.collectAsStateWithLifecycle()
-
-    if (!state.loading) {
-        NavHost(navController = navController, startDestination = state.startDestination) {
-
-            composable<Routes.Products> {
-                ProductsScreen(
-                    onProductClick = { navController.navigate(Routes.ProductDetail(id = it.id)) },
-                    onBack = { navController.popBackStack() },
-                )
-            }
-
-            composable<Routes.ProductDetail> { backStackEntry ->
-                val id = backStackEntry.toRoute<Routes.ProductDetail>().id
-                ProductDetailScreen(
-                    viewModel = koinViewModel(parameters = { parametersOf(id) }),
-                    onBack = { navController.popBackStack() },
-                )
-            }
+val navSavedStateConfiguration = SavedStateConfiguration {
+    serializersModule = SerializersModule {
+        polymorphic(NavKey::class) {
+            subclass(Routes.NodeSelection::class, Routes.NodeSelection.serializer())
+            subclass(Routes.Login::class, Routes.Login.serializer())
+            subclass(Routes.Home::class, Routes.Home.serializer())
+            subclass(Routes.Products::class, Routes.Products.serializer())
+            subclass(Routes.ProductDetail::class, Routes.ProductDetail.serializer())
         }
     }
+}
+
+/** Replaces the whole back stack without ever leaving it empty (`NavDisplay` needs one entry). */
+fun NavBackStack<NavKey>.replaceAll(routes: List<NavKey>) {
+    addAll(routes)
+    subList(0, size - routes.size).clear()
 }
 ```
 
 - Route arguments are primitives or strings (ids, flags), never domain objects.
-- `NavigationViewModel` decides the start destination (for example "login vs home") from repositories.
-- Clearing the back stack: `navigate(route) { launchSingleTop = true; popUpTo(0) { inclusive = true } }`.
-- Default transitions: `fadeIn()` / `fadeOut()` for enter, exit, popEnter and popExit.
+- A new route is added in three places: `Routes`, `navSavedStateConfiguration`, and its feature's entries.
+
+### One entry provider per feature
+
+Each feature declares its screens in `features/<feature>/ui/navigation.kt`. This is the only place that
+touches the back stack; screens receive callbacks.
+
+```kotlin
+fun EntryProviderScope<NavKey>.productsEntries(backStack: NavBackStack<NavKey>) {
+    entry<Routes.Products> {
+        ProductsScreen(
+            onProductClick = { backStack.add(Routes.ProductDetail(id = it.id)) },
+            onBack = { backStack.removeLastOrNull() },
+        )
+    }
+    entry<Routes.ProductDetail> { route ->
+        ProductDetailScreen(
+            viewModel = koinViewModel(parameters = { parametersOf(route.id) }),
+            onBack = { backStack.removeLastOrNull() },
+        )
+    }
+}
+```
+
+The route object is the entry's key, so its arguments go straight to the ViewModel through
+`parametersOf(...)`; Koin matches them to the leading constructor parameters.
+
+### `Navigation.kt`
+
+```kotlin
+@Composable
+fun Navigation(viewModel: NavigationViewModel = koinViewModel()) {
+    val backStack = rememberNavBackStack(navSavedStateConfiguration, viewModel.startRoute)
+    val action by viewModel.action.collectAsStateWithLifecycle()
+
+    LaunchedEffect(action) {
+        val handled = action
+        when (handled) {
+            NavigationViewModel.UiAction.SessionExpired -> backStack.replaceAll(listOf(Routes.Login))
+            is NavigationViewModel.UiAction.OpenDeepLink -> backStack.replaceAll(handled.routes)
+            NavigationViewModel.UiAction.None -> return@LaunchedEffect
+        }
+        viewModel.onActionDone(handled)
+    }
+
+    NavDisplay(
+        backStack = backStack,
+        onBack = { backStack.removeLastOrNull() },
+        entryDecorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator(),      // ViewModels are scoped to their entry
+        ),
+        entryProvider = entryProvider {
+            nodesEntries(backStack)
+            authEntries(backStack)
+            homeEntries(backStack)
+            productsEntries(backStack)
+        },
+    )
+}
+```
+
+`NavigationViewModel`:
+
+- `startRoute`: `Routes.NodeSelection` while no node is selected (first launch), otherwise `Routes.Home`.
+  It is computed synchronously from `NodesRepository` (Settings reads are synchronous), so there is no
+  loading state. The node can be changed later from the menu (`ChangeNodeUseCase`, doc 03).
+- Observes `SessionHolder.sessionExpired` (doc 05): runs `LogoutUseCase` (clears user data) and emits
+  `UiAction.SessionExpired`, which sends the user to login. If anonymous browsing is allowed, this becomes
+  "back to Home + push Login"; settle it when the auth feature is migrated.
+- Observes `DeepLinkHolder` and emits `UiAction.OpenDeepLink(routes)` (below).
+
+Transitions: `NavDisplay`'s defaults. Customize with `transitionSpec` / `popTransitionSpec` only when a
+screen needs it.
+
+### Deep links
+
+Navigation 3 has no built-in deep-link handling: the app turns a URL into a back stack.
+
+- `shared/navigation/DeepLinks.kt`: `fun parseDeepLink(url: String): List<Routes>?` maps each supported
+  URL (invitation links, news and offers) to the back stack to show, e.g. `[Home, ProductDetail(id)]`.
+  Unknown URLs return `null` and are ignored.
+- `DeepLinkHolder` (`single`, no dependencies) holds the pending URL. Entry points feed it: Android from
+  `MainActivity` (`onCreate` and `onNewIntent`, App Links with `autoVerify`), iOS from `onOpenURL` via a
+  Kotlin `handleDeepLink(url)` function (Universal Links). Doc 05 shows the entry points.
+- `NavigationViewModel` consumes it and emits `OpenDeepLink`.
+- `parseDeepLink` is covered by tests. The concrete URLs are defined when the features that own them are
+  migrated.
 
 ---
 
@@ -260,7 +432,8 @@ fun Navigation(viewModel: NavigationViewModel = koinViewModel()) {
 
 `Color.kt`, `Typography.kt` (custom fonts from `composeResources/font`), `Dimens.kt`,
 `StyleConstants.kt`, and `Theme.kt`, which defines `AppTheme { }` wrapping `MaterialTheme` with light
-and dark color schemes. `App()` is `AppTheme { Navigation() }`.
+and dark color schemes. The theme is static: nodes have no branding of their own. `App()` is
+`AppTheme { Navigation() }`.
 
 ## Resources
 

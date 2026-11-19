@@ -24,7 +24,7 @@ Settings) → domain model (`<X>`), per `docs/architecture/02-data-layer.md`.
 | Offer | `nodes/{n}/offers/?limit=100`, `.../{id}` | Room | Discount/offer published by an entity ("novelty") |
 | News | `nodes/{n}/news/?limit=100`, `.../{id}` | Room | News item published by the node ("novelty") |
 | Person (consumer) | `consumer/` | Settings (session) | Member consumer account |
-| Session | `login/` → `data` | Settings | `api_key` + `username` + `entity` **or** `person` |
+| Session | `login/` → `data` | `SecureStorage` (`api_key`) + Settings (rest) | `api_key` + `username` + `entity` **or** `person` |
 | MemberStatus | `member_status/?city=&member_id=` | none (on demand) | Member-card validation result |
 | FediversePost | node `takahe_server` `api/v1/timelines/public` | none / Room cache | Public post from the node's Mastodon-compatible server |
 | Device | (FCM registration) | — | Push device registration (`registration_id`, `type`) |
@@ -162,15 +162,16 @@ erDiagram
 - Categories are referenced by id from entities and resolved in the repository/mapper.
 - Offers embed their provider entity; when stored, keep the provider id and resolve on read.
 - Favourites (`fav_entities`) are server-side on the account; any local-only favourite/read state
-  goes in a separate entity so `deleteAndInsertAll` doesn't wipe it.
+  goes in a separate entity (keyed by `nodeId`) so `replaceAll` doesn't wipe it.
 
 ## Critical Invariants
 
 1. **Node scoping**: every node-scoped record belongs to exactly one node. Changing the current node
    clears entities, categories, offers and news caches before showing the new node's content
    (legacy `App.clearContentCache()`), and moves FCM topics.
-2. **Default node**: on first run, with no stored node, the app uses Madrid (legacy
-   `assets/data/node_mad.json`).
+2. **Node selection**: on first run, with no stored node, the user picks one (`Routes.NodeSelection`);
+   there is no default node (the legacy app defaulted to Madrid, `assets/data/node_mad.json`). Users
+   updating from the legacy app keep their `current_node` through the key migration (invariant 4).
 3. **Exactly one of** `person` / `entity` is set in a session; the session type decides which
    profile, member-card and favourites flows are available.
 4. **Legacy device data** (default SharedPreferences, keys prefixed `net.mercadosocial.moneda.`):
