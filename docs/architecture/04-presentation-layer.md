@@ -277,6 +277,8 @@ fun ProductsScreen(
 - User-visible text always comes from `stringResource(Res.string.x)`. Strings that must be
   resolved in a ViewModel are passed around as `StringResource`.
 - Web links open with Compose's `LocalUriHandler`; no platform service is needed for that.
+- An entry whose screen can be the root of the back stack passes `onBack = if (backStack.size > 1) {...} else null`,
+  so no back arrow is shown at the root.
 - A screen that must intercept the back gesture (e.g. a form with unsaved changes) uses `AppBackHandler`
   (doc 05). Ordinary back navigation is handled by `NavDisplay`.
 - Use Material 3 components only (see doc 08).
@@ -300,6 +302,12 @@ fun ProductsScreen(
 Navigation uses **Navigation 3** (`org.jetbrains.androidx.navigation3:navigation3-ui`, with
 `org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-navigation3` for per-entry ViewModels). The back
 stack is a list of route objects owned by the app; `NavDisplay` renders it.
+
+API names as of Navigation 3 1.2.0 (checked by compiling): `androidx.navigation3.runtime.{NavKey,
+NavBackStack, EntryProviderScope, entryProvider, rememberNavBackStack, rememberSaveableStateHolderNavEntryDecorator}`,
+`androidx.navigation3.ui.NavDisplay`, `androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator`
+and `androidx.savedstate.serialization.SavedStateConfiguration`. `NavBackStack` is a `MutableList`, so
+`add`, `removeLastOrNull`, `subList(...).clear()` work directly.
 
 ### Routes
 
@@ -372,6 +380,11 @@ fun Navigation(viewModel: NavigationViewModel = koinViewModel()) {
     val backStack = rememberNavBackStack(navSavedStateConfiguration, viewModel.startRoute)
     val action by viewModel.action.collectAsStateWithLifecycle()
 
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onResumed()                                 // app language may have changed
+        onPauseOrDispose { }
+    }
+
     LaunchedEffect(action) {
         val handled = action
         when (handled) {
@@ -390,22 +403,30 @@ fun Navigation(viewModel: NavigationViewModel = koinViewModel()) {
             rememberViewModelStoreNavEntryDecorator(),      // ViewModels are scoped to their entry
         ),
         entryProvider = entryProvider {
-            nodesEntries(backStack)
+            nodesEntries(backStack, onNodeSelected = viewModel::onNodeSelected)
             authEntries(backStack)
-            homeEntries(backStack)
-            productsEntries(backStack)
+            newsEntries(backStack)
         },
     )
 }
 ```
 
+Work that must outlive a screen (the node change and its sync) runs in `NavigationViewModel`, whose
+`viewModelScope` lives as long as the navigation: an entry's ViewModel is cleared as soon as the entry
+leaves the back stack. The entries receive it as a callback (`onNodeSelected`).
+
 `NavigationViewModel`:
 
-- `startRoute`: `Routes.NodeSelection` while no node is selected (first launch), otherwise `Routes.Home`.
+- `startRoute`: `Routes.NodeSelection` while no node is selected (first launch), otherwise `Routes.Home`
+  (`Routes.News` until a home screen exists). When it starts with a node, it also runs `RefreshAllDataUseCase`.
   It is computed synchronously from `NodesRepository` (Settings reads are synchronous), so there is no
   loading state. The node can be changed later from the menu (`ChangeNodeUseCase`, doc 03).
-- Observes `SessionHolder.sessionExpired` (doc 05): runs `LogoutUseCase` (clears user data) and emits
-  `UiAction.SessionExpired`, which sends the user to login. If anonymous browsing is allowed, this becomes
+- `onResumed()`: called on every resume. Changing the app language recreates the activity but keeps this
+  ViewModel, so the start sync does not run again; when the app language differs from the last one seen and
+  a node is selected, it runs `RefreshAllDataUseCase`, which clears and resyncs the content (doc 02,
+  "Content scope").
+- Observes `SessionHolder.sessionExpired` (doc 05): emits `UiAction.SessionExpired`, which sends the user to
+  login (and, once the auth feature exists, runs `LogoutUseCase` to clear user data). If anonymous browsing is allowed, this becomes
   "back to Home + push Login"; settle it when the auth feature is migrated.
 - Observes `DeepLinkHolder` and emits `UiAction.OpenDeepLink(routes)` (below).
 

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared UI -->
+    <string name="back">Volver</string>
+    <string name="retry">Reintentar</string>
+    <string name="error_no_connection">No hay conexión a Internet</string>
+    <string name="error_unexpected">Error al obtener datos</string>
+    <!-- Auth (placeholder) -->
+    <string name="login_title">Acceso</string>
+    <string name="login_not_available">El acceso con usuario aún no está disponible en esta versión.</string>
+    <!-- Nodes -->
+    <string name="select_mes">Selecciona Mercado Social</string>
+    <string name="change_social_market">Cambiar Mercado Social</string>
+    <string name="nodes_empty">No hay ningún Mercado Social disponible.</string>
+    <!-- News -->
+    <string name="news_title">Noticias · %1$s</string>
+    <string name="news_mes">Noticia del MES</string>
+    <string name="news_empty">De momento no hay noticias.\n¡En breve lanzaremos la primera!</string>
+    <string name="news_not_found">No se ha encontrado la noticia</string>
+    <string name="news_image">Imagen de la noticia</string>
+    <string name="invalid_link">El enlace no es válido</string>
+</resources>

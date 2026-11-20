@@ -8,7 +8,7 @@ incrementally, replicating the architecture of the Festiverso KMP project (`~/KM
 | Phase | Status |
 |---|---|
 | 0. Extract architecture spec from Festiverso | ✅ Spec written and revised (2026-11-19, `docs/architecture-improvements-proposal.md`) |
-| 0b. Validate spec with a real feature in `:shared` | ⏳ Next |
+| 0b. Validate spec with a real feature in `:shared` | ✅ Android (2026-11-20) — News + Nodes built, 89 host + 7 device tests, verified on emulators (Android 8.1 and 15); ⏳ iOS needs a Mac |
 | 1. Inventory of the Java app | ⏳ Blocked: Java codebase not yet added (`/add-dir <path>`) |
 | 2. Strangler skeleton (legacy app + shared modules) | ⬜ Not started |
 | 3. Feature-by-feature migration | ⬜ Not started |
@@ -41,7 +41,7 @@ The doc 08 normalizations were reviewed and the spec revised following
 
 Still open:
 - D3 (offline-first UX contract and sync policy) — deferred.
-- Navigation 3 and the other new libraries are validated by the real build in Phase 0b.
+- iOS: sources compile on Linux, but the framework link, `iosSimulatorArm64Test` and an Xcode run need a Mac.
 - The common back handler (`navigationevent-compose`) is to be tried later; `AppBackHandler` stays.
 
 ### Questions to settle before Phase 2
@@ -56,7 +56,12 @@ Still open:
 
 Output: `docs/architecture/` + `CLAUDE.md` (done).
 
-**Remaining: 0b — validate the spec.** Implement the golden feature (`07-golden-feature.md`) for real in `:shared`:
+**0b — validate the spec: done for Android (2026-11-20)**, OpenSpec change `validate-spec-with-news-feature`.
+The golden feature is the real **News** feature (plus a minimal **Nodes** feature and the content-scoped
+sync); doc 07 is generated from its compiled code. 89 host tests (incl. Koin graph and Konsist architecture
+checks) pass and the app was verified on an Android 15 emulator against the live API. Spec fixes found while
+building are recorded in the change's `tasks.md` notes. **Pending: iOS** (framework link, iOS tests, Xcode run
+on a Mac). Steps followed:
 1. Add the core libraries to `libs.versions.toml` and `shared/build.gradle.kts`
    (Ktor, Koin, Room 3 + KSP + schemas, multiplatform-settings + coroutines, Kermit, datetime, Navigation 3
    + lifecycle-viewmodel-navigation3, Coil, serialization; test libraries and Konsist/detekt from doc 01).
@@ -124,6 +129,5 @@ Complete the iOS release if it was deferred.
 
 ## Next actions
 
-1. Review `docs/architecture/08-differences-from-festiverso.md` and confirm or veto each row.
-2. Phase 0b: implement the golden feature and infrastructure in `:shared`, then build both platforms.
-3. Add the Java codebase with `/add-dir` and start the Phase 1 inventory.
+1. Verify iOS on a Mac: `./gradlew :shared:iosSimulatorArm64Test`, then build and run `iosApp` in Xcode.
+2. Start the Phase 1 inventory of the Java app (read-only at `/home/julio/AndroidstudioProjects/MES_Android`).

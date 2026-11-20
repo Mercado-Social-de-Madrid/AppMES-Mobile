@@ -36,6 +36,7 @@ Festiverso is a reference for idioms. Where it differs from the spec, the spec w
 
 - Android app: `./gradlew :androidApp:assembleDebug`
 - Shared tests (JVM): `./gradlew :shared:testAndroidHostTest`
+- Shared device tests (running emulator): `./gradlew :shared:connectedAndroidDeviceTest`
 - iOS tests: `./gradlew :shared:iosSimulatorArm64Test`
 
 <!-- custom-specboot SDD harness (line appended by setup.sh; safe to move, do not remove) -->

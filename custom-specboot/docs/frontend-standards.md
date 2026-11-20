@@ -60,6 +60,13 @@ wide windows; use window size classes when a layout needs to adapt.
 - Every data-backed screen handles **loading**, **error** (`UiError` + retry where useful) and
   **empty** states.
 - Pull-to-refresh (legacy `SwipeRefreshLayout`) maps to Material 3 `PullToRefreshBox` calling a sync.
+- A list whose data comes from the app-wide sync combines its repository `Flow` with
+  `RefreshAllDataUseCase.syncStateFlow`: loading and error replace the content **only while nothing is
+  stored**; stored data is always shown (pattern: `NewsViewModel`).
+- Work that must outlive a screen (changing node and its sync) runs in `NavigationViewModel`: an entry's
+  ViewModel is cleared when the entry leaves the back stack. The entry receives it as a callback.
+- Remote images use Coil 3 `AsyncImage`; the singleton `ImageLoader` with `KtorNetworkFetcherFactory` is set
+  once in `App()`.
 
 ## Testing
 
@@ -89,7 +96,17 @@ behavior side by side with the legacy app when porting a screen.
 ### UI traps
 
 Record each quirk that breaks naive verification as **symptom → cause → workaround**, dated, with
-the environment it was verified against. None recorded yet.
+the environment it was verified against.
+
+- **Basque UI but Spanish content** (2026-11-20, Android 15 emulator) → per-app locale read through
+  `AppCompatDelegate` is empty without an `AppCompatActivity` → fixed in `AndroidLanguageProvider`
+  (`LocaleManager` on 13+). To test Basque without touching the device language:
+  `adb shell cmd locale set-app-locales net.mercadosocial.moneda --locales eu-ES` (empty `--locales ""` resets).
+- **Tapping by text hits the wrong node** (2026-11-20) → `uiautomator dump` text of an HTML description can
+  contain a button's label → match the exact label, not a substring.
+- **Planting legacy preferences** to test `LegacyDataMigration` on a debug build:
+  `adb push file.xml /data/local/tmp/` then
+  `adb shell run-as net.mercadosocial.moneda cp /data/local/tmp/file.xml shared_prefs/net.mercadosocial.moneda_preferences.xml`.
 
 ## Git Workflow
 

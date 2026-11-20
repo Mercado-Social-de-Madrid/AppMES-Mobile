@@ -1,0 +1,24 @@
+package net.mercadosocial.moneda
+
+import com.russhwolf.settings.NSUserDefaultsSettings
+import com.russhwolf.settings.ObservableSettings
+import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.engine.darwin.Darwin
+import net.mercadosocial.moneda.database.AppDatabase
+import net.mercadosocial.moneda.database.getAppDatabase
+import net.mercadosocial.moneda.database.getDatabaseBuilder
+import net.mercadosocial.moneda.util.IosLanguageProvider
+import net.mercadosocial.moneda.util.IosSecureStorage
+import net.mercadosocial.moneda.util.LanguageProvider
+import net.mercadosocial.moneda.util.SecureStorage
+import org.koin.core.module.Module
+import org.koin.dsl.module
+import platform.Foundation.NSUserDefaults
+
+actual val platformModule: Module = module {
+    single<AppDatabase> { getAppDatabase(getDatabaseBuilder()) }
+    single<HttpClientEngine> { Darwin.create() }
+    single<ObservableSettings> { NSUserDefaultsSettings(NSUserDefaults.standardUserDefaults) }
+    single<SecureStorage> { IosSecureStorage() }
+    single<LanguageProvider> { IosLanguageProvider() }
+}

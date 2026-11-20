@@ -18,6 +18,9 @@ captures
 **/xcshareddata/WorkspaceSettings.xcsettings
 node_modules/
 
+# Instance config with base URLs (copy from InstanceConfigTemplate.kt.txt)
+shared/src/commonMain/kotlin/net/mercadosocial/moneda/InstanceConfig.kt
+
 # ── custom-specboot: regenerable integration layer (setup.sh + openspec init) ──
 # Commit custom-specboot/ — your customizations and OpenSpec specs live there.
 # The paths below are regenerated locally; do not commit them.

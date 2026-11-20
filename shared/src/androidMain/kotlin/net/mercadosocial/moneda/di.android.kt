@@ -1,0 +1,38 @@
+package net.mercadosocial.moneda
+
+import android.content.Context
+import com.russhwolf.settings.ObservableSettings
+import com.russhwolf.settings.SharedPreferencesSettings
+import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.engine.okhttp.OkHttp
+import net.mercadosocial.moneda.database.AppDatabase
+import net.mercadosocial.moneda.database.getAppDatabase
+import net.mercadosocial.moneda.database.getDatabaseBuilder
+import net.mercadosocial.moneda.migration.LegacyDataMigration
+import net.mercadosocial.moneda.util.AndroidLanguageProvider
+import net.mercadosocial.moneda.util.AndroidSecureStorage
+import net.mercadosocial.moneda.util.LanguageProvider
+import net.mercadosocial.moneda.util.SecureStorage
+import org.koin.android.ext.koin.androidContext
+import org.koin.core.module.Module
+import org.koin.dsl.module
+
+const val SETTINGS_FILE_NAME = "mes_settings"
+
+actual val platformModule: Module = module {
+    single<AppDatabase> { getAppDatabase(getDatabaseBuilder(context = androidContext())) }
+    single<HttpClientEngine> { OkHttp.create() }
+    single<ObservableSettings> {
+        SharedPreferencesSettings(androidContext().getSharedPreferences(SETTINGS_FILE_NAME, Context.MODE_PRIVATE))
+    }
+    single<SecureStorage> { AndroidSecureStorage(androidContext()) }
+    single<LanguageProvider> { AndroidLanguageProvider(androidContext()) }
+    single {
+        val legacyPrefsName = "${androidContext().packageName}_preferences"   // legacy default SharedPreferences
+        LegacyDataMigration(
+            legacyPrefs = SharedPreferencesSettings(androidContext().getSharedPreferences(legacyPrefsName, Context.MODE_PRIVATE)),
+            nodeCacheDS = get(),
+            json = get(),
+        )
+    }
+}

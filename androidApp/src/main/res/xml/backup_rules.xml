@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and lower. Keystore keys are never backed up, so encrypted values must not be either. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="mes_secure.xml" />
+</full-backup-content>

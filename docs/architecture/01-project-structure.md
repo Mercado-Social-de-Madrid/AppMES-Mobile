@@ -22,7 +22,7 @@ All dependency versions go in `gradle/libs.versions.toml`; build files reference
 | `commonMain` | Everything by default |
 | `androidMain` | Android implementations of platform services, `getDatabaseBuilder(context)`, `actual val platformModule` |
 | `iosMain` | iOS implementations of platform services, `getDatabaseBuilder()`, `actual val platformModule`, `MainViewController` |
-| `commonTest` / `androidHostTest` / `iosTest` | Tests (see doc 06) |
+| `commonTest` / `androidHostTest` / `androidDeviceTest` / `iosTest` | Tests (see doc 06) |
 
 ## Package layout
 
@@ -31,11 +31,14 @@ Root package: `net.mercadosocial.moneda` (mirrors Festiverso's `coop.simbiotica.
 ```
 net/mercadosocial/moneda/
 ├── App.kt                      # @Composable App() { AppTheme { Navigation() } }
+├── AppConfig.kt                # AppConfig(isDebug) passed in by each entry point
+├── InstanceConfig.kt           # git-ignored BASE_URL (template: InstanceConfigTemplate.kt.txt)
 ├── di.kt                       # Koin modules + initKoin()
 ├── Platform.kt
 ├── api/
 │   ├── ApiEndpoint.kt          # base/API/media URLs + nodePath()
 │   ├── HttpClientFactory.kt    # createHttpClient(): timeouts, retry, logging, session headers
+│   ├── SessionHolder.kt        # auth token + session-expired flag (doc 05)
 │   └── ApiWrapper.kt           # ApiResult, safeRequest, error parsing
 ├── database/
 │   ├── AppDatabase.kt          # @Database, entities list, auto-migrations
@@ -81,7 +84,7 @@ net/mercadosocial/moneda/
 
 | Concern | Library |
 |---|---|
-| UI | Compose Multiplatform + **Material 3** (`compose.material3`), `material-icons-extended` |
+| UI | Compose Multiplatform + **Material 3** (`compose.material3`), `material-icons-core` (add `-extended` only if an icon is missing: it is large) |
 | Resources | Compose Multiplatform resources (`composeResources/values*/strings.xml`, `drawable/`, `font/`) |
 | ViewModel / lifecycle | `org.jetbrains.androidx.lifecycle:lifecycle-viewmodel`, `lifecycle-runtime-compose`, `lifecycle-viewmodel-navigation3` |
 | Navigation | Navigation 3 — `org.jetbrains.androidx.navigation3:navigation3-ui` (`@Serializable` routes implementing `NavKey`, doc 04) |
@@ -110,6 +113,7 @@ satisfy; `lifecycle-viewmodel-navigation3` 2.11.0 matches the project's lifecycl
 | Settings fakes | `multiplatform-settings-test` (`MapSettings`) |
 | DI graph check | `koin-test` (`verify()`, JVM only → `androidHostTest`) |
 | Architecture rules | Konsist (JVM only → `androidHostTest`) |
+| Device tests | AndroidX Test (`androidx.test:runner`, `androidx.test.ext:junit`) → `androidDeviceTest` |
 | Static analysis | detekt + the Compose rules set (in CI once it exists) |
 
 ### Approved when needed (add only when a feature requires it)

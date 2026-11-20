@@ -32,7 +32,8 @@ Multiplatform, Android + iOS), beyond the generic ones in
   both `platformModule`s (`androidMain` **and** `iosMain`).
 - **Strings**: every new user-visible string in `composeResources/values/strings.xml` (es) **and**
   `values-eu/strings.xml` (eu), reusing legacy texts where they exist.
-- **Navigation**: new screens get a `Routes.<X>` entry and a `composable<Routes.<X>>` in `Navigation.kt`.
+- **Navigation**: new screens get a `Routes.<X>` (also registered in `navSavedStateConfiguration`) and an
+  `entry<Routes.<X>>` in the feature's `ui/navigation.kt` (`<feature>Entries(backStack)`), called from `Navigation.kt`.
 - **Device data**: if the change replaces a legacy SharedPreferences key, state whether it is
   migrated or dropped (see `data-model.md` invariant 4) and test the migration.
 - **Secrets**: base URLs, API keys (Maps), `google-services.json` and iOS equivalents stay in

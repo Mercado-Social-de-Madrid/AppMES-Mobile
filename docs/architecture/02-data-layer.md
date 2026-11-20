@@ -23,7 +23,7 @@ Single place that knows the server URLs. The base URL comes from the instance co
 and always ends with `/`.
 
 ```kotlin
-class ApiEndpoint(val baseUrl: String) {          // e.g. "https://mercadosocial.app/"
+class ApiEndpoint(val baseUrl: String) {          // InstanceConfig.BASE_URL, ending with "/"
     val apiUrl: String get() = "${baseUrl}api/v2/"
     val mediaUrl: String get() = "${baseUrl}media/"
     val host: String get() = Url(baseUrl).host
@@ -73,7 +73,7 @@ fun createHttpClient(
     }
 
     install(Logging) {
-        logger = object : io.ktor.client.plugins.logging.Logger {
+        logger = object : KtorLogger {            // import io.ktor.client.plugins.logging.Logger as KtorLogger
             override fun log(message: String) = Logger.withTag("Http").d { message }
         }
         level = if (appConfig.isDebug) LogLevel.INFO else LogLevel.NONE
@@ -105,6 +105,10 @@ fun createHttpClient(
 - Per-request headers are read from injected holders, never from global mutable state
   (`SessionHolder`, `ContentLanguageProvider`, doc 05).
 - The API localizes content through `Accept-Language` (see "Content scope" below).
+- `defaultRequest` is applied before the `SessionHeaders` plugin's `onRequest`, so `request.url.host` is
+  already the API host for relative paths (verified by `HttpClientFactoryTest`).
+- `ContentLanguageProvider` lives in `features/nodes/data/` (it reads the selected node), so `api/`
+  depends on that one class of the nodes feature.
 - `Authorization: Token <api_key>` is the only format the legacy app actually uses
   (`ApiKey <username>:<api_key>` is defined but never called). The legacy app sent it only to the profile
   endpoints (`consumer/`, `provider/`, `profile_image/`); sending it on every request while logged in is
@@ -305,7 +309,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun productsDao(): ProductsDao
 }
 
-@Suppress("NO_ACTUAL_FOR_EXPECT")
+@Suppress("KotlinNoActualForExpect")
 expect object AppDatabaseConstructor : RoomDatabaseConstructor<AppDatabase> {
     override fun initialize(): AppDatabase
 }
@@ -322,7 +326,10 @@ fun getAppDatabase(builder: RoomDatabase.Builder<AppDatabase>): AppDatabase = bu
   **Never use destructive migration.**
 - Once the first migration exists, each new version gets a migration test against the committed
   `schemas/` (Room's `MigrationTestHelper`).
-- `getDatabaseBuilder(...)` is a plain function per platform (`androidMain` takes a `Context`).
+- Room 3 lives in the `androidx.room3` package (`room3-runtime`, `room3-compiler`, Gradle plugin
+  `androidx.room3`). `Dispatchers.IO` in `commonMain` needs `import kotlinx.coroutines.IO`.
+- `getDatabaseBuilder(...)` is a plain function per platform (`androidMain` takes a `Context`; `iosMain` puts
+  the file in `NSDocumentDirectory`).
 - Each DAO is exposed to Koin as `single<XDao> { get<AppDatabase>().xDao() }`.
 
 ---
@@ -447,7 +454,8 @@ The **content language** is resolved by `ContentLanguageProvider` (common class)
 the `LanguageProvider` platform service (`es` or `eu`) if the selected node lists it in `enabled_langs`,
 otherwise `es`. The `HttpClient` and `RefreshAllDataUseCase` both use it.
 
-- The selected node is persisted by `NodeCacheDS` and exposed by `NodesRepository`. The user picks it on
+- The selected node and the visible-node list are persisted by `NodeCacheDS` (keys `selected_node`,
+  `nodes`) and exposed by `NodesRepository`; `syncNodes()` refreshes both. The user picks it on
   first launch (`Routes.NodeSelection` is the start destination while no node is selected) and can change
   it later from the menu. There is no default node.
 - `RefreshAllDataUseCase` (doc 03) stores the `(nodeId, language)` of the last sync. When the current

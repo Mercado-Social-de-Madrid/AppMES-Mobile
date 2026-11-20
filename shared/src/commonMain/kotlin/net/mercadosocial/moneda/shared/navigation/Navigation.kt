@@ -1,0 +1,51 @@
+package net.mercadosocial.moneda.shared.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
+import net.mercadosocial.moneda.features.auth.ui.authEntries
+import net.mercadosocial.moneda.features.news.ui.newsEntries
+import net.mercadosocial.moneda.features.nodes.ui.nodesEntries
+import org.koin.compose.viewmodel.koinViewModel
+
+@Composable
+fun Navigation(viewModel: NavigationViewModel = koinViewModel()) {
+    val backStack = rememberNavBackStack(navSavedStateConfiguration, viewModel.startRoute)
+    val action by viewModel.action.collectAsStateWithLifecycle()
+
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onResumed()
+        onPauseOrDispose { }
+    }
+
+    LaunchedEffect(action) {
+        val handled = action
+        when (handled) {
+            NavigationViewModel.UiAction.SessionExpired -> backStack.replaceAll(listOf(Routes.Login))
+            is NavigationViewModel.UiAction.OpenDeepLink -> backStack.replaceAll(handled.routes)
+            NavigationViewModel.UiAction.None -> return@LaunchedEffect
+        }
+        viewModel.onActionDone(handled)
+    }
+
+    NavDisplay(
+        backStack = backStack,
+        onBack = { backStack.removeLastOrNull() },
+        entryDecorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator(),      // ViewModels are scoped to their entry
+        ),
+        entryProvider = entryProvider {
+            nodesEntries(backStack, onNodeSelected = viewModel::onNodeSelected)
+            newsEntries(backStack)
+            authEntries(backStack)
+        },
+    )
+}

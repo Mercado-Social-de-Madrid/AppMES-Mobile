@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared UI -->
+    <string name="back">Atzera</string>
+    <string name="retry">Berriro saiatu</string>
+    <string name="error_no_connection">Ez dago Interneteko konexiorik</string>
+    <string name="error_unexpected">Errorea datuak eskuratzean</string>
+    <!-- Auth (placeholder) -->
+    <string name="login_title">Sarbidea</string>
+    <string name="login_not_available">Erabiltzailearekin sartzea ez dago oraindik erabilgarri bertsio honetan.</string>
+    <!-- Nodes -->
+    <string name="select_mes">Merkatu Soziala Hautatu</string>
+    <string name="change_social_market">Merkatu Soziala Aldatu</string>
+    <string name="nodes_empty">Ez dago Merkatu Sozialik eskuragarri.</string>
+    <!-- News -->
+    <string name="news_title">Albisteak · %1$s</string>
+    <string name="news_mes">MESen albistea</string>
+    <string name="news_empty">Oraingoz ez dago albisterik.\nLaster lehenengoa abiaraziko dugu!</string>
+    <string name="news_not_found">Ez da albistea aurkitu</string>
+    <string name="news_image">Albistearen irudia</string>
+    <string name="invalid_link">Esteka baliogabea da</string>
+</resources>

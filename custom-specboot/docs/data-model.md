@@ -18,11 +18,11 @@ Settings) → domain model (`<X>`), per `docs/architecture/02-data-layer.md`.
 
 | Entity | API source | KMP storage (target) | Description |
 |--------|-----------|----------------------|-------------|
-| Node | `nodes/`, `nodes/{id}` | Settings (`current_node`) + list in memory/Room | A territorial Social Market; scopes all content |
+| Node | `nodes/`, `nodes/{id}` | Settings via `NodeCacheDS`: `selected_node` and the visible-node list `nodes` (JSON) | A territorial Social Market; scopes all content |
 | Entity (provider) | `nodes/{n}/providers/`, `.../{id}`, `provider/` | Room | ESS business/organisation with location, categories, gallery, benefit |
 | Category | `nodes/{n}/categories/` | Room | Entity category (with colour); default set bundled in `assets/data/categories_default.json` |
 | Offer | `nodes/{n}/offers/?limit=100`, `.../{id}` | Room | Discount/offer published by an entity ("novelty") |
-| News | `nodes/{n}/news/?limit=100`, `.../{id}` | Room | News item published by the node ("novelty") |
+| News | `nodes/{n}/news/?limit=100`, `.../{id}/` | Room (`NewsEntity`) | News item published by the node ("novelty") |
 | Person (consumer) | `consumer/` | Settings (session) | Member consumer account |
 | Session | `login/` → `data` | `SecureStorage` (`api_key`) + Settings (rest) | `api_key` + `username` + `entity` **or** `person` |
 | MemberStatus | `member_status/?city=&member_id=` | none (on demand) | Member-card validation result |
@@ -127,6 +127,13 @@ Settings) → domain model (`<X>`), per `docs/architecture/02-data-layer.md`.
   "published_date": "datetime" }
 ```
 
+Observed on the live API (2026-11): `id` is a string (`"96"`); the list endpoint ignores `limit` and
+returns every item, not strictly in date order (sort locally, newest first); the list already carries
+`description`, so no detail call is needed (the detail URL needs a trailing slash, otherwise `301`);
+`banner_image` is a path relative to the media URL, an absolute URL, or `""`; `short_description` may be
+HTML; `more_info_url` is free text: a URL, a bare host (`elarenero.org`), an email, `""` or prose — only web
+addresses are opened (legacy `WebUtils.isValidLink`), the rest shows "invalid link".
+
 Legacy date formats: API date `yyyy-MM-dd`, API datetime `yyyy-MM-dd'T'HH:mm:ss.SSS`
 (microseconds in practice), user date `dd/MM/yyyy`, user datetime `dd/MM/yyyy - HH:mm`.
 Use `kotlinx-datetime`; pin parsing with characterization tests.
@@ -180,4 +187,7 @@ erDiagram
    `shared_token_firebase_sent`, `shared_force_send_token_fcm_device`, `multilang_topics_updated`.
    The KMP Android app ships with the same `applicationId`, so each key must be explicitly
    **migrated or deliberately dropped** (documented in the feature's change) — never silently ignored.
+   Migrations run once from `MesApp` in `migration/LegacyDataMigration` (androidMain; doc 05).
+   Status: `current_node` → migrated to `NodeCacheDS` (a legacy node without `enabled_langs` counts as
+   `["es"]`). All other keys: pending, owned by the features not yet migrated.
 5. Room schema changes always bump the version with a commented `AutoMigration`; no destructive migration.

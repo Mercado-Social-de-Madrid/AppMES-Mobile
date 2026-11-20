@@ -93,6 +93,8 @@ Festiverso has no tests; MES tests the real code against fake infrastructure:
 - Always covered: `ApiWrapper.kt` (each `ApiResult` case, error-body parsing, cancellation), mappers, use
   cases, `parseDeepLink`, and characterization tests for behavior ported from the legacy Java app.
 - Classes are `final`: never make a class `open` just to fake it.
+- Never hardcode the server host in tests: build URLs from `TEST_HOST` / `TEST_BASE_URL` (`testutil/TestHttp.kt`;
+  `testApiEndpoint` uses them), so the instance's base URL appears in one place only.
 
 ### Architecture checks (`androidHostTest`)
 
@@ -101,6 +103,14 @@ Festiverso has no tests; MES tests the real code against fake infrastructure:
   `ui/` don't import `*Response`, `*Request` or `*Entity`; no `androidx.compose.material.` (Material 2)
   imports; naming of `*RemoteDS`, `*Dao`, `*Repository`, `*UseCase`, `*ViewModel`.
 - **detekt** with the Compose rules set runs in CI once it exists.
+
+### Device tests (`androidDeviceTest`)
+
+Platform implementations that need a real Android runtime (the Keystore behind `AndroidSecureStorage`,
+`LocaleManager`/`AppCompatDelegate` behind `AndroidLanguageProvider`) are tested with AndroidX Test on an
+emulator: `./gradlew :shared:connectedAndroidDeviceTest`. The source set is in the `test` tree, so
+`commonTest` also runs on the device. Run version-dependent code on an emulator from each side of the
+API split (for the language provider: one below 33 and one at 33+).
 
 ## New-feature checklist
 

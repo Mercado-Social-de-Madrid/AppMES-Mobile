@@ -1,0 +1,89 @@
+package net.mercadosocial.moneda
+
+import io.ktor.client.HttpClient
+import kotlinx.serialization.json.Json
+import net.mercadosocial.moneda.api.ApiEndpoint
+import net.mercadosocial.moneda.api.SessionHolder
+import net.mercadosocial.moneda.api.createHttpClient
+import net.mercadosocial.moneda.database.AppDatabase
+import net.mercadosocial.moneda.features.news.data.NewsDao
+import net.mercadosocial.moneda.features.news.data.NewsRemoteDS
+import net.mercadosocial.moneda.features.news.data.NewsRepository
+import net.mercadosocial.moneda.features.news.ui.detail.NewsDetailViewModel
+import net.mercadosocial.moneda.features.news.ui.list.NewsViewModel
+import net.mercadosocial.moneda.features.nodes.data.ContentLanguageProvider
+import net.mercadosocial.moneda.features.nodes.data.NodeCacheDS
+import net.mercadosocial.moneda.features.nodes.data.NodesRemoteDS
+import net.mercadosocial.moneda.features.nodes.data.NodesRepository
+import net.mercadosocial.moneda.features.nodes.domain.ChangeNodeUseCase
+import net.mercadosocial.moneda.features.nodes.ui.NodeSelectionViewModel
+import net.mercadosocial.moneda.features.sync.data.SyncCacheDS
+import net.mercadosocial.moneda.features.sync.domain.RefreshAllDataUseCase
+import net.mercadosocial.moneda.shared.navigation.DeepLinkHolder
+import net.mercadosocial.moneda.shared.navigation.NavigationViewModel
+import org.koin.core.KoinApplication
+import org.koin.core.context.startKoin
+import org.koin.core.module.Module
+import org.koin.core.module.dsl.factoryOf
+import org.koin.core.module.dsl.singleOf
+import org.koin.core.module.dsl.viewModelOf
+import org.koin.dsl.KoinAppDeclaration
+import org.koin.dsl.module
+
+fun appModule(appConfig: AppConfig) = module {
+    single { appConfig }
+    single { ApiEndpoint(baseUrl = InstanceConfig.BASE_URL) }
+}
+
+val dataModule = module {
+    single<Json> {
+        Json {
+            ignoreUnknownKeys = true
+            explicitNulls = false
+            coerceInputValues = true
+        }
+    }
+    singleOf(::SessionHolder)
+    singleOf(::DeepLinkHolder)
+    single<HttpClient> {
+        createHttpClient(
+            engine = get(),
+            json = get(),
+            apiEndpoint = get(),
+            sessionHolder = get(),
+            contentLanguage = get(),
+            appConfig = get(),
+        )
+    }
+
+    // --- news ---
+    single<NewsDao> { get<AppDatabase>().newsDao() }
+    singleOf(::NewsRemoteDS)
+    singleOf(::NewsRepository)
+
+    // --- nodes ---
+    singleOf(::NodeCacheDS)
+    singleOf(::ContentLanguageProvider)
+    singleOf(::NodesRemoteDS)
+    singleOf(::NodesRepository)
+
+    // --- sync ---
+    singleOf(::SyncCacheDS)
+    singleOf(::RefreshAllDataUseCase)
+    factoryOf(::ChangeNodeUseCase)
+}
+
+val viewModelsModule = module {
+    viewModelOf(::NavigationViewModel)
+    viewModelOf(::NodeSelectionViewModel)
+    viewModelOf(::NewsViewModel)
+    viewModelOf(::NewsDetailViewModel)
+}
+
+expect val platformModule: Module
+
+fun initKoin(appConfig: AppConfig, config: KoinAppDeclaration? = null): KoinApplication =
+    startKoin {
+        config?.invoke(this)
+        modules(appModule(appConfig), dataModule, viewModelsModule, platformModule)
+    }

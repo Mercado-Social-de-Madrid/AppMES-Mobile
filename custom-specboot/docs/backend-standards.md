@@ -93,6 +93,9 @@ Shared infrastructure: `api/` (`ApiEndpoint`, `HttpClientFactory`, `ApiWrapper`)
 
 Anything needing an Android `Context` or iOS API is an `interface` in `commonMain/util/`, with
 `Android<X>` / `Ios<X>` implementations in `X.android.kt` / `X.ios.kt`, bound in `platformModule`.
+Before relying on an AndroidX helper inside a platform service, check it works without an
+`AppCompatActivity` (`MainActivity` is a `ComponentActivity`): e.g. `AppCompatDelegate.getApplicationLocales()`
+is empty on Android 13+ in that case, so `AndroidLanguageProvider` reads `LocaleManager` directly.
 Expected for MES: `SecureStorage`, `ConnectivityChecker` (`isOnline: Flow`, UI only), `LanguageProvider`,
 `AppInfo`, in-app browser / custom tabs (plain web links use Compose's `LocalUriHandler`), push
 topics (FCM), QR scanning, maps, image picking. `expect/actual` only for Room's constructor,
@@ -109,6 +112,17 @@ topics (FCM), QR scanning, maps, image picking. `expect/actual` only for Room's 
   from the real API (or the legacy app's `assets/data/*.json`) for DTO deserialization tests.
 - **Characterization tests**: legacy behavior being ported (filters, sort order, date formats,
   node/language fallbacks) is pinned by tests before or with the Kotlin code.
+- Shared test infrastructure (`commonTest/.../testutil/`): `TestEnvironment` (the real `createHttpClient`
+  over a `MockEngine` with a swappable `handler`, `MapSettings`, `NodeCacheDS`, fake language/secure
+  storage), `AppGraph` (the whole data layer for ViewModel tests), `ViewModelTest` (sets
+  `Dispatchers.Main`), `FakeSecureStorage`, `FakeLanguageProvider`. Reuse them instead of re-wiring.
+- API fixtures live in `commonTest/.../fixtures/` as Kotlin string constants (common tests have no
+  resource loading), captured from the live API with the capture date in the KDoc; synthetic additions
+  are labelled as such.
+- For failure cases prefer a 4xx response: GET 5xx responses and exceptions are retried by the client
+  with exponential back-off, which makes tests slow.
+- Platform code that host tests cannot run (Keystore, Keychain, `LocaleManager`) is verified on the
+  emulator/simulator and recorded in the change's verification task.
 
 ## Git Workflow
 

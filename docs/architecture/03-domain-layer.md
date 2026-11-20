@@ -55,7 +55,8 @@ class RefreshAllDataUseCase(
 
     data class SyncDataState(
         val syncing: Boolean = false,
-        val failures: List<ApiResult.Failure> = emptyList(),
+        /** Per synced content, so a screen shows only its own content's failure. */
+        val failures: Map<SyncedContent, ApiResult.Failure> = emptyMap(),
     )
 
     /** Runs one sync at a time; a call made while a sync is running waits for it and then runs again. */
@@ -64,20 +65,19 @@ class RefreshAllDataUseCase(
         try {
             clearIfScopeChanged()
 
-            val failures = buildList {
-                add(categoriesRepository.syncCategories())          // dependencies first
-                addAll(
-                    coroutineScope {                                 // independent syncs in parallel
-                        listOf(
-                            async { productsRepository.syncProducts() },
-                            async { ordersRepository.syncOrders() },
-                        ).awaitAll()
-                    },
-                )
-            }.filterIsInstance<ApiResult.Failure>()
+            val results = buildMap {
+                put(SyncedContent.Categories, categoriesRepository.syncCategories())   // dependencies first
+                coroutineScope {                                                       // independent syncs in parallel
+                    val products = async { productsRepository.syncProducts() }
+                    val orders = async { ordersRepository.syncOrders() }
+                    put(SyncedContent.Products, products.await())
+                    put(SyncedContent.Orders, orders.await())
+                }
+            }
+            val failures = results.filterValues { it is ApiResult.Failure }.mapValues { it.value as ApiResult.Failure }
 
             _syncStateFlow.update { SyncDataState(syncing = false, failures = failures) }
-            failures
+            failures.values.toList()
         } finally {
             _syncStateFlow.update { it.copy(syncing = false) }       // also on error or cancellation
         }
@@ -96,8 +96,15 @@ class RefreshAllDataUseCase(
 }
 ```
 
+`SyncedContent` (`features/sync/domain/`) is an enum with one value per synced content. A list screen reads
+only its own entry (`sync.failures[SyncedContent.News]`): a failed node-list sync must not replace the
+news list's empty state with an error.
+
 - Name: `<Verb><Noun>UseCase`, with a single `suspend operator fun invoke(...)`.
-- Location: `features/<feature>/domain/`.
+- Location: `features/<feature>/domain/`. App-wide sync lives in `features/sync/` (`domain/RefreshAllDataUseCase`,
+  `domain/ContentScope`, `data/SyncCacheDS`); `ChangeNodeUseCase` is in `features/nodes/domain/`.
+- In MES the first sync is `nodesRepository.syncNodes()`: it refreshes the selected node's data (name,
+  `enabled_langs`), which the content-scope check then uses. The snippet above shows the general shape.
 - Registered as `singleOf(::XUseCase)` when it holds shared state (such as `syncStateFlow` or a `Mutex`),
   and `factoryOf(::XUseCase)` otherwise.
 - Sync ordering: run syncs that others depend on first, run independent ones in parallel with
@@ -106,8 +113,10 @@ class RefreshAllDataUseCase(
   show. Shared state such as `syncing` is reset in `finally`.
 - Don't check connectivity before syncing: the check is racy and `safeRequest` already reports offline
   failures as `NetworkError`. Connectivity is observed as a `Flow` for UI purposes only (doc 05).
-- Content-scope changes (node, language) always go through `RefreshAllDataUseCase`, so clearing and
-  resyncing happen under the same `Mutex`:
+- Content-scope changes (node, language) always go through `RefreshAllDataUseCase`. Its
+  `clearIfScopeChanged()` is also called **without** the lock right after a node change, so the previous
+  node's content disappears at once even while another sync is running (a sync never writes content for
+  a node that is no longer selected, and the next sync's `replaceAll` removes anything stale):
 
 ```kotlin
 class ChangeNodeUseCase(
@@ -116,6 +125,7 @@ class ChangeNodeUseCase(
 ) {
     suspend operator fun invoke(node: Node): List<ApiResult.Failure> {
         nodesRepository.selectNode(node)
+        refreshAllData.clearIfScopeChanged()        // now, not after a sync that may already be running
         return refreshAllData()
     }
 }

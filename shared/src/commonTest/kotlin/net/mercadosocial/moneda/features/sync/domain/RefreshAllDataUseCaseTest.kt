@@ -1,0 +1,213 @@
+package net.mercadosocial.moneda.features.sync.domain
+
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import net.mercadosocial.moneda.api.ApiResult
+import net.mercadosocial.moneda.features.news.data.FakeNewsDao
+import net.mercadosocial.moneda.features.news.data.NewsRemoteDS
+import net.mercadosocial.moneda.features.news.data.NewsRepository
+import net.mercadosocial.moneda.features.nodes.data.NodesRemoteDS
+import net.mercadosocial.moneda.features.nodes.data.NodesRepository
+import net.mercadosocial.moneda.features.nodes.domain.ChangeNodeUseCase
+import net.mercadosocial.moneda.features.nodes.domain.Node
+import net.mercadosocial.moneda.features.sync.data.SyncCacheDS
+import net.mercadosocial.moneda.fixtures.NEWS_JSON
+import net.mercadosocial.moneda.fixtures.NODES_JSON
+import net.mercadosocial.moneda.testutil.TestEnvironment
+import net.mercadosocial.moneda.testutil.respondJson
+import net.mercadosocial.moneda.testutil.testApiEndpoint
+import net.mercadosocial.moneda.testutil.testJson
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+class RefreshAllDataUseCaseTest {
+
+    private val navarra = Node(id = 3, name = "Navarra", shortname = "nav", enabledLangs = listOf("es", "eu"))
+    private val madrid = Node(id = 2, name = "Madrid", shortname = "mad", enabledLangs = listOf("es"))
+
+    private val env = TestEnvironment { request ->
+        if (request.url.encodedPath.endsWith("/nodes/")) respondJson(NODES_JSON) else respondJson(NEWS_JSON)
+    }
+    private val newsDao = FakeNewsDao()
+    private val nodesRepository = NodesRepository(NodesRemoteDS(env.client), env.nodeCacheDS)
+    private val newsRepository = NewsRepository(newsDao, NewsRemoteDS(env.client), nodesRepository, testApiEndpoint)
+    private val useCase = RefreshAllDataUseCase(
+        nodesRepository = nodesRepository,
+        newsRepository = newsRepository,
+        syncCacheDS = SyncCacheDS(env.settings, testJson),
+        contentLanguage = env.contentLanguage,
+    )
+
+    private fun newsRequests() = env.requests.filter { it.url.encodedPath.contains("/news/") }
+
+    @Test
+    fun syncsNodesThenTheSelectedNodesNews() = runTest {
+        nodesRepository.selectNode(navarra)
+
+        assertTrue(useCase().isEmpty())
+
+        assertEquals(listOf("/api/v2/nodes/", "/api/v2/nodes/3/news/"), env.requests.map { it.url.encodedPath })
+        assertEquals(7, newsDao.rows.value.size)
+    }
+
+    @Test
+    fun languageChangeClearsStoredContentBeforeSyncing() = runTest {
+        nodesRepository.selectNode(navarra)
+        useCase()
+        env.languageProvider.language = "eu"
+        env.handler = { request ->
+            if (request.url.encodedPath.endsWith("/nodes/")) respondJson(NODES_JSON)
+            else respondJson("{}", HttpStatusCode.NotFound)
+        }
+
+        val failures = useCase()
+
+        assertIs<ApiResult.Error>(failures.single())
+        assertEquals(setOf(SyncedContent.News), useCase.syncStateFlow.value.failures.keys)
+        assertEquals("eu", newsRequests().last().headers[HttpHeaders.AcceptLanguage])
+        assertTrue(newsDao.rows.value.isEmpty(), "Spanish news must be deleted when the content language changes")
+    }
+
+    @Test
+    fun sameScopeKeepsStoredContentWhenTheSyncFails() = runTest {
+        nodesRepository.selectNode(madrid)
+        useCase()
+        env.handler = { respondJson("{}", HttpStatusCode.NotFound) }
+
+        useCase()
+
+        assertEquals(7, newsDao.rows.value.size)
+    }
+
+    @Test
+    fun appLanguageNotEnabledByTheNodeKeepsTheScope() = runTest {
+        nodesRepository.selectNode(madrid)
+        useCase()
+        env.languageProvider.language = "eu"                       // Madrid only enables "es" → content stays "es"
+        env.handler = { respondJson("{}", HttpStatusCode.NotFound) }
+
+        useCase()
+
+        assertEquals(7, newsDao.rows.value.size)
+    }
+
+    @Test
+    fun syncsNeverOverlap() = runTest {
+        nodesRepository.selectNode(madrid)
+        var running = 0
+        var maxRunning = 0
+        env.handler = { request ->
+            running++
+            maxRunning = maxOf(maxRunning, running)
+            delay(30)
+            running--
+            if (request.url.encodedPath.endsWith("/nodes/")) respondJson(NODES_JSON) else respondJson(NEWS_JSON)
+        }
+
+        listOf(async { useCase() }, async { useCase() }).awaitAll()
+
+        assertEquals(1, maxRunning)
+        assertEquals(4, env.requests.size)
+        assertEquals(7, newsDao.rows.value.size)
+    }
+
+    @Test
+    fun syncingFlagIsResetWhenTheSyncIsCancelled() = runTest {
+        nodesRepository.selectNode(madrid)
+        val started = CompletableDeferred<Unit>()
+        env.handler = { started.complete(Unit); awaitCancellation() }
+
+        val job = launch { useCase() }
+        started.await()
+        assertTrue(useCase.syncStateFlow.value.syncing)
+        job.cancelAndJoin()
+
+        assertFalse(useCase.syncStateFlow.value.syncing)
+    }
+
+    @Test
+    fun selectedNodeDataIsRefreshedFromTheNodeList() = runTest {
+        nodesRepository.selectNode(navarra.copy(name = "Old name", enabledLangs = listOf("es")))
+
+        useCase()
+
+        assertEquals(navarra, nodesRepository.getSelectedNode())
+    }
+
+    @Test
+    fun changingNodeHidesThePreviousNodesNewsBeforeAnyRequest() = runTest {
+        nodesRepository.selectNode(madrid)
+        useCase()
+        val started = CompletableDeferred<Unit>()
+        env.handler = { started.complete(Unit); awaitCancellation() }
+
+        val job = launch { ChangeNodeUseCase(nodesRepository, useCase)(navarra) }
+        started.await()                                            // first request (nodes/) is in flight
+
+        assertTrue(newsDao.rows.value.isEmpty(), "Madrid's news must be gone while Navarra's sync runs")
+        job.cancelAndJoin()
+    }
+
+    @Test
+    fun changingNodeWhileASyncRunsHidesThePreviousNodesNewsAtOnce() = runTest {
+        nodesRepository.selectNode(madrid)
+        useCase()
+        val madridSyncInFlight = CompletableDeferred<Unit>()
+        env.handler = { request ->
+            when {
+                request.url.encodedPath.endsWith("/nodes/") -> respondJson(NODES_JSON)
+                request.url.encodedPath.contains("/nodes/2/") -> { madridSyncInFlight.complete(Unit); awaitCancellation() }
+                else -> respondJson(NEWS_JSON)
+            }
+        }
+        val runningSync = launch { useCase() }                      // e.g. the start-up sync on a slow network
+        madridSyncInFlight.await()
+
+        val change = launch { ChangeNodeUseCase(nodesRepository, useCase)(navarra) }
+        withContext(Dispatchers.Default) {                         // real time: must not wait for the running sync
+            withTimeout(2_000) { newsDao.rows.first { it.isEmpty() } }
+        }
+
+        runningSync.cancelAndJoin()
+        change.join()
+        assertEquals("/api/v2/nodes/3/news/", newsRequests().last().url.encodedPath)
+        assertEquals(7, newsDao.rows.value.size)
+    }
+
+    @Test
+    fun reselectingTheSameNodeKeepsItsContent() = runTest {
+        nodesRepository.selectNode(madrid)
+        useCase()
+        env.handler = { respondJson("{}", HttpStatusCode.NotFound) }
+
+        ChangeNodeUseCase(nodesRepository, useCase)(madrid)
+
+        assertEquals(7, newsDao.rows.value.size)
+    }
+
+    @Test
+    fun changingNodeSelectsAndSyncsTheNewNode() = runTest {
+        nodesRepository.selectNode(madrid)
+        useCase()
+
+        ChangeNodeUseCase(nodesRepository, useCase)(navarra)
+
+        assertEquals(3, nodesRepository.getSelectedNodeId())
+        assertEquals("/api/v2/nodes/3/news/", newsRequests().last().url.encodedPath)
+    }
+}

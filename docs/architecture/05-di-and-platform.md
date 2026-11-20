@@ -56,12 +56,11 @@ val viewModelsModule = module {
 
 expect val platformModule: Module
 
-fun initKoin(appConfig: AppConfig, config: KoinAppDeclaration? = null) {
+fun initKoin(appConfig: AppConfig, config: KoinAppDeclaration? = null): KoinApplication =
     startKoin {
         config?.invoke(this)
         modules(appModule(appConfig), dataModule, viewModelsModule, platformModule)
     }
-}
 ```
 
 - Data sources, repositories and holders are `singleOf(::X)`. ViewModels are `viewModelOf(::X)`.
@@ -72,7 +71,23 @@ fun initKoin(appConfig: AppConfig, config: KoinAppDeclaration? = null) {
   feature's navigation entries (doc 04). Koin matches them to the leading constructor parameters.
 - Avoid `getKoin().get()` / `by inject()` inside classes. Use constructor injection only. The platform
   entry points (`MainActivity`, `MainViewController.kt`) are the only exception.
-- The module graph is checked by a test (doc 06), so a missing binding fails the build, not the app.
+- The module graph is checked by a test (doc 06), so a missing binding fails the build, not the app:
+
+```kotlin
+// androidHostTest
+module { includes(appModule(AppConfig(isDebug = true)), dataModule, viewModelsModule, platformModule) }
+    .verify(
+        extraTypes = listOf(Context::class),                 // provided by androidContext()
+        injections = injectedParameters(                     // values passed explicitly in these lambdas only
+            definition<AppConfig>(Boolean::class),
+            definition<LegacyDataMigration>(Settings::class),
+        ),
+    )
+```
+
+  Exempt a value passed explicitly to a lambda definition with `injectedParameters(definition<T>(...))`,
+  never with a global `extraTypes` entry, which would also hide a missing binding of that type elsewhere.
+  `verify` always accepts `String` (e.g. `ApiEndpoint(baseUrl)`).
 
 ### `SessionHolder`
 
@@ -151,7 +166,7 @@ Implementations:
 |---|---|---|
 | `SecureStorage` | `AndroidSecureStorage(context)`: AES-GCM key in the Android Keystore, ciphertext in a dedicated SharedPreferences file. If a value cannot be decrypted (e.g. after a restore to another device), it is deleted and `null` is returned, which simply means "log in again". | `IosSecureStorage`: wraps `KeychainSettings` from multiplatform-settings. |
 | `ConnectivityChecker` | `AndroidConnectivityChecker(context)`: `callbackFlow` over `ConnectivityManager.registerDefaultNetworkCallback` | `IosConnectivityChecker`: `callbackFlow` over `NWPathMonitor` |
-| `LanguageProvider` | `AndroidLanguageProvider(context)` | `IosLanguageProvider` |
+| `LanguageProvider` | `AndroidLanguageProvider(context)`: per-app locale, else `es` (legacy `LangUtils`). Android 13+: `LocaleManager.applicationLocales` (`AppCompatDelegate.getApplicationLocales()` is empty there without an `AppCompatActivity`); below 13: AppCompat's value | `IosLanguageProvider`: first `NSLocale.preferredLanguages` entry |
 
 The secure-storage SharedPreferences file is excluded from Android backups
 (`dataExtractionRules` / `fullBackupContent` in the manifest), because Keystore keys are never backed up.
@@ -162,7 +177,7 @@ actual val platformModule = module {
     single<AppDatabase> { getAppDatabase(getDatabaseBuilder(context = get())) }
     single<HttpClientEngine> { OkHttp.create() }
     single<ObservableSettings> {
-        SharedPreferencesSettings(androidContext().getSharedPreferences("mes_settings", Context.MODE_PRIVATE))
+        SharedPreferencesSettings(androidContext().getSharedPreferences(SETTINGS_FILE_NAME, Context.MODE_PRIVATE))
     }
     single<SecureStorage> { AndroidSecureStorage(androidContext()) }
     single<ConnectivityChecker> { AndroidConnectivityChecker(androidContext()) }
@@ -210,10 +225,11 @@ class MesApp : Application() {
         super.onCreate()
         val isDebug = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         Logger.setMinSeverity(if (isDebug) Severity.Debug else Severity.Warn)
-        initKoin(AppConfig(isDebug = isDebug)) {
+        val koin = initKoin(AppConfig(isDebug = isDebug)) {
             androidLogger(if (isDebug) Level.DEBUG else Level.ERROR)
             androidContext(this@MesApp)
-        }
+        }.koin
+        koin.get<LegacyDataMigration>().migrate()      // before any screen reads migrated values
         // optional: NotifierManager.initialize(...), Measure.init(...)
     }
 }
@@ -225,7 +241,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        intent?.dataString?.let(deepLinkHolder::onDeepLink)
+        if (savedInstanceState == null) intent?.dataString?.let(deepLinkHolder::onDeepLink)   // not again on rotation
         setContent { App() }
     }
 
@@ -236,6 +252,15 @@ class MainActivity : ComponentActivity() {
 }
 ```
 
+### Legacy data migration (Android)
+
+The KMP Android app installs as an update of the legacy Java app (same `applicationId`). Legacy values
+live in the default SharedPreferences (`<package>_preferences`). `migration/LegacyDataMigration`
+(androidMain, bound in `platformModule` over a `SharedPreferencesSettings` of that file) migrates them
+once from `MesApp`, before the UI starts, and removes each migrated key. It currently handles
+`current_node`; each feature that replaces a legacy key adds its own step there and documents it
+(`custom-specboot/docs/data-model.md`, invariant 4).
+
 ### iOS (`iosMain/MainViewController.kt`)
 
 ```kotlin
@@ -243,7 +268,7 @@ fun MainViewController() = ComposeUIViewController { App() }
 
 @OptIn(ExperimentalNativeApi::class)
 fun initKoinIos() {                                   // called once from iOSApp.swift init()
-    val isDebug = Platform.isDebugBinary
+    val isDebug = kotlin.native.Platform.isDebugBinary   // qualified: the template's own `Platform` interface shadows it
     Logger.setMinSeverity(if (isDebug) Severity.Debug else Severity.Warn)
     initKoin(AppConfig(isDebug = isDebug))
 }
@@ -253,4 +278,20 @@ fun handleDeepLink(url: String) {                     // called from SwiftUI .on
 }
 ```
 
-Kermit and Koin are initialized in `initKoinIos()`, never inside the composable lambda.
+Kermit and Koin are initialized in `initKoinIos()`, never inside the composable lambda. Swift:
+
+```swift
+@main
+struct iOSApp: App {
+    init() { MainViewControllerKt.initKoinIos() }
+    var body: some Scene {
+        WindowGroup {
+            ContentView().onOpenURL { url in MainViewControllerKt.handleDeepLink(url: url.absoluteString) }
+        }
+    }
+}
+```
+
+`MainActivity` uses `android:launchMode="singleTop"` so a link opened while the app runs arrives in
+`onNewIntent`. On Linux the iOS sources compile (`compileKotlinIos*`), but linking the framework and
+running iOS tests need macOS/Xcode.

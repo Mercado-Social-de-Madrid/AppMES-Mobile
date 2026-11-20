@@ -1,0 +1,10 @@
+// Template for InstanceConfig.kt (git-ignored). Copy it next to this file and fill in the values:
+//   cp shared/src/commonMain/kotlin/net/mercadosocial/moneda/InstanceConfigTemplate.kt.txt \
+//      shared/src/commonMain/kotlin/net/mercadosocial/moneda/InstanceConfig.kt
+// Never commit InstanceConfig.kt and never copy its values into docs, issues or logs.
+package
+
+object InstanceConfig {
+    /** Mercado Social server, ending with "/". The API lives under "api/v2/" and media under "media/". */
+    const val BASE_URL = ""
+}
