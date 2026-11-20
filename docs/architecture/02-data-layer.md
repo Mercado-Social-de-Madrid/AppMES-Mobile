@@ -34,8 +34,8 @@ fun nodePath(nodeId: Long, path: String): String = "nodes/$nodeId/$path"
 ```
 
 The `HttpClient` sets `apiUrl` with `defaultRequest`, so RemoteDS calls use **relative paths without a
-leading slash** (`"consumer/"`, `nodePath(nodeId, "providers/")`). Calls to other servers (the node's
-Fediverse server) pass an absolute URL, which overrides the default.
+leading slash** (`"consumer/"`, `nodePath(nodeId, "providers/")`). Calls to other servers pass an absolute
+URL, which overrides the default.
 
 ### `HttpClient` (`api/HttpClientFactory.kt`)
 
@@ -83,7 +83,7 @@ fun createHttpClient(
     install(createClientPlugin("SessionHeaders") {
         onRequest { request, _ ->
             request.header(HttpHeaders.AcceptLanguage, contentLanguage.current())
-            // Only our API gets the token; absolute URLs to other servers (Fediverse) never do.
+            // Only our API gets the token; absolute URLs to other servers never do.
             if (request.url.host == apiEndpoint.host) {
                 sessionHolder.authToken.value?.let { request.header(HttpHeaders.Authorization, "Token $it") }
             }

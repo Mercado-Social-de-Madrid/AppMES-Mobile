@@ -9,10 +9,10 @@ incrementally, replicating the architecture of the Festiverso KMP project (`~/KM
 |---|---|
 | 0. Extract architecture spec from Festiverso | ✅ Spec written and revised (2026-11-19, `docs/architecture-improvements-proposal.md`) |
 | 0b. Validate spec with a real feature in `:shared` | ✅ Android (2026-11-20) — News + Nodes built, 89 host + 7 device tests, verified on emulators (Android 8.1 and 15); ⏳ iOS needs a Mac |
-| 1. Inventory of the Java app | ⏳ Blocked: Java codebase not yet added (`/add-dir <path>`) |
-| 2. Strangler skeleton (legacy app + shared modules) | ⬜ Not started |
-| 3. Feature-by-feature migration | ⬜ Not started |
-| 4. Remove legacy code, bridges and old app | ⬜ Not started |
+| 1. Inventory of the Java app | ✅ Inventory written (2026-11-20, `docs/migration/inventory.md`); decisions in §7, all questions settled |
+| 2. Release pipeline (internal testing track) | ⬜ Not started |
+| 3. Feature-by-feature migration to parity | ⬜ Not started |
+| 4. Parity release replacing the legacy app | ⬜ Not started |
 
 ### Done so far
 
@@ -47,8 +47,10 @@ Still open:
 ### Questions to settle before Phase 2
 
 - Targets: ship iOS at the same time, or Android first?
-- Does the Java app keep an on-device database whose data must survive the migration?
-- Release cadence: ship each migrated feature on its own, or in batches?
+- ~~Does the Java app keep an on-device database whose data must survive the migration?~~ No database: only
+  SharedPreferences keys, each migrated or dropped (`docs/migration/inventory.md` §5).
+- ~~Strangler or parity release?~~ One release at parity (2026-11-20, inventory Q8): the legacy app stays in the
+  store unchanged until the KMP app does everything it does, then the KMP app replaces it as an update.
 
 ---
 
@@ -94,40 +96,41 @@ Add the Java codebase read-only (`/add-dir <path>`) and produce `docs/migration/
 5. **Data compatibility**: the existing DB schema and preference keys on devices, and the migration path for them.
 6. **Test coverage gaps**: areas that need characterization tests before porting.
 
-## Phase 2 — Strangler skeleton
+## Phase 2 — Release pipeline
 
-Keep the app shippable throughout the migration:
-1. Import the Java app into this repo as a `:legacyApp` module (or make it the Android app module)
-   so it keeps building and releasing.
-2. `:legacyApp` depends on `:shared`, so Java code can call the new Kotlin repositories and use cases.
-3. **Java interop bridge**: Java can't call `suspend` functions or collect `Flow`s, so add thin adapters
-   (callbacks / `CompletableFuture` / Rx wrappers) in `androidMain` or `:legacyApp`.
-   These are temporary and get deleted with their Java callers.
-4. CI builds all targets and runs the tests.
+No strangler (inventory Q8): the legacy Java app is not imported and no Java bridges are written. The
+legacy app keeps shipping from its own repository, unchanged, until the parity release.
+1. Signing and versioning for `:androidApp`: same `applicationId` and signing key as the legacy app,
+   versionCode above the legacy's last published one (`devops.md`).
+2. A Google Play **internal / closed testing** track for the KMP app, so each migrated unit reaches
+   testers while the public keeps the legacy app; TestFlight for iOS.
+3. CI builds all targets and runs the tests.
 
 ## Phase 3 — Per-feature migration loop
 
-Order: foundations first (core models, networking, persistence, DI), then features in dependency order.
-For each feature:
-1. **Spec the slice**: `docs/migration/<feature>.md` with the current behavior, edge cases, and a map
-   from Java classes to target files and layers.
-2. **Lock down behavior**: characterization tests, or recorded API contracts and DB schema.
+Order: the inventory's units in the order of its §4. For each unit (one OpenSpec change):
+1. **Spec the slice**: the change's proposal and specs, with the current behavior, edge cases, and a map
+   from Java classes to target files and layers (from the inventory).
+2. **Lock down behavior**: characterization tests, or recorded API contracts.
 3. **Generate the Kotlin code from the spec** (`docs/architecture/`), not by line-by-line translation
    (don't use the IDE Java→Kotlin converter for shared code).
-4. **Wire it into the legacy app** through the bridge, behind a feature flag if the change is risky.
-5. **Move the UI** to Compose Multiplatform and switch navigation to the new screen.
-6. **Delete the Java code** and the bridge code for the feature.
-7. **Update `docs/migration/status.md`** (spec → data → domain → presentation → UI → Java removed).
+4. **Migrate or drop the legacy device data** the unit owns (inventory §5.1) in `LegacyDataMigration`.
+5. **Build the UI** in Compose Multiplatform and wire its routes.
+6. **Ship to the testing track** and mark the unit done in the inventory.
 
 Tooling: a `/migrate-feature <name>` skill that runs this loop and pauses for review after
 step 1 and after the data/domain layers.
 
-## Phase 4 — Cleanup
+## Phase 4 — Parity release
 
-Remove `:legacyApp`, the bridges and the feature flags; `:androidApp` becomes the only Android entry point.
-Complete the iOS release if it was deferred.
+When every unit is done:
+1. Test the update path on devices with the last legacy release installed (logged in as a person and as
+   an entity, Basque on Android < 13, push topics, App Links).
+2. Publish the KMP app as an update of `net.mercadosocial.moneda` (staged rollout), and the iOS app.
+3. Archive the legacy repository.
 
 ## Next actions
 
 1. Verify iOS on a Mac: `./gradlew :shared:iosSimulatorArm64Test`, then build and run `iosApp` in Xcode.
-2. Start the Phase 1 inventory of the Java app (read-only at `/home/julio/AndroidstudioProjects/MES_Android`).
+2. Phase 2: signing and the Play internal testing track.
+3. Start Phase 3 with unit U1 (app shell and node menu), following the order in the inventory §4.

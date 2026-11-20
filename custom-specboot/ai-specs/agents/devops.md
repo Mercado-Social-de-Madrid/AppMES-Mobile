@@ -23,7 +23,7 @@ You are the build and release engineer for **MES Mobile App** (`:shared` KMP lib
   iOS tests on a macOS runner.
 - **Release**: Android `applicationId` `net.mercadosocial.moneda` (same as legacy, so versionCode must be
   greater than the legacy's last published `1002`); signing configs and store credentials kept outside the repo.
-- **Secrets management**: git-ignored instance config (base URLs, user-guide URL), Google Maps API key,
+- **Secrets management**: git-ignored instance config (base URLs, user-guide URL),
   `google-services.json` / `GoogleService-Info.plist`, each with a committed template; CI secrets in
   GitHub Actions secrets.
 

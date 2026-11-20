@@ -1,0 +1,395 @@
+# Legacy app inventory (Phase 1)
+
+Inventory of the legacy Java Android app (`AppMES-Android`, local checkout `MES_Android`, read-only),
+taken on 2026-11-20 at commit `3438e39` (versionName 4.8.0, versionCode 1002). It is the input for the
+per-feature migration loop of `docs/plan.md` (Phase 3). Product and library decisions taken on
+2026-11-20 are in section 7, and the settled questions are listed in section 8.
+
+`<host>` below is the Mercado Social server host, the same value as `InstanceConfig.BASE_URL`; its value
+is not written in docs.
+
+## 0. Overview
+
+- **Size**: about 13,700 lines of Java (plus 3 small Kotlin files), 12 activities and 11 fragments, 8
+  Retrofit APIs, 8 interactors, 40 layouts, 177 strings in Spanish and 176 in Basque.
+- **Architecture**: MVP. `Activity`/`Fragment` + `Presenter` per screen; `Interactor`s call Retrofit and
+  return results through callbacks; no ViewModel, LiveData or DI.
+- **Async**: RxJava 1 (`subscribeOn(newThread)`, `observeOn(mainThread)`) wrapped in callbacks.
+- **Storage**: no SQLite database. Everything persistent is a JSON blob or flag in the default
+  `SharedPreferences` (section 5).
+- **Navigation**: `MainActivity` with a bottom bar (entities, highlighted, member card, fediverse), a left
+  drawer (account header and node menu) and a right drawer (entity filter); every other screen is its
+  own activity.
+- **Error handling**: every interactor checks connectivity first (toast "no connection" and return),
+  then maps a failed `Response` to `ApiError.getMessage()` (`message` → `reason` → `error` → "Error"),
+  shown as a toast. Network exceptions show `e.getMessage()`.
+- **No tests and no CI** (already recorded in `project-standards.md`).
+
+## 1. Features and migration units
+
+Each unit is a vertical slice (data → domain → UI) that becomes one OpenSpec change in Phase 3.
+"Node flag" means the feature is shown only when the selected node enables it. Unit numbers are stable:
+U13 (invitations) and U14 (fediverse) were removed from the product and are listed under "Removed".
+
+| # | Unit | Legacy screens and classes | API | Behaviour to keep | Status |
+|---|---|---|---|---|---|
+| U0 | Foundations, nodes, sync, news | `App`, `NodeInteractor`, `SelectMESView`/`DialogSelectMES`, `NewsInteractor`, `NoveltyDetailActivity` (news part) | `nodes/`, `nodes/{id}`, `nodes/{n}/news/`, `.../{id}` | Node picker; content in the app language with the node's fallback (`Accept-Language`) | ✅ Phase 0b (Android) |
+| U1 | App shell and node menu | `MainActivity`, `MainPresenter`, `view_header_menu`, `NodeSocialProfileAdapter`, `InfoMesActivity`, `VersionChangesUtil` | `nodes/{id}` (refresh of the selected node) | Bottom bar (entities, highlighted, member card) and drawer; items shown per node flags: member card (`member_card_enabled`), account header (`self_register_allowed`), "The Social Market" page (`info_page_url`, opened in the in-app browser, 7.4), web (`webpage_link`); contact email (`contact_email`), node social profiles, user guide link, "What's new" (all versions), app version. Other App Links (`/qr…`) → dialog offering to open the URL in the browser | ⬜ |
+| U2 | Categories | `CategoriesInteractor`, `Category` | `nodes/{n}/categories/` | Default set bundled as `assets/data/categories_default.json` until the first sync; categories carry a colour | ⬜ |
+| U3 | Entities list, search and filters | `EntitiesFragment`, `EntitiesPresenter`, `EntitiesListFragment`, `EntitiesAdapter`, `FilterEntitiesFragment`, `FilterEntitiesPresenter`, `CategoriesFilterAdapter`, `EntityInteractor` | `nodes/{n}/providers/?search=&categories__in=` | Unfiltered list comes from the cache, **shuffled on each load**, and a background sync does not reshuffle the visible list. Text search is server-side semantic search (`similarity`, `exact_match`), shown in the server's order and never cached. Category filter is server-side (comma-separated ids). "Only favourites", "with benefits" and "with balance badge" are local filters. Clearing the filter reloads the cache | ⬜ |
+| U4 | Entity detail | `EntityInfoActivity`, `EntityInfoPresenter`, `EntitiyOffersAdapter`, `ProviderSocialProfileAdapter`, gallery (`GalleryPagerFragment`, `GalleryFullScreenActivity`) | none: the entity comes from the cached list (`getEntityById` exists but is unused) | Info, categories, photo gallery with full-screen pager, the entity's offers, social profiles, node balance badge. **"Open in maps" in any maps app** (7.2). **Benefit is public** (7.1): shown to everyone, logged in or not. Benefit link: a web URL opens, an e-mail opens a mail (subject with the member id when logged in), anything else shows "invalid link" | ⬜ |
+| U5 | Entities map | `EntitiesMapFragment` (Google Maps) | same list as U3 | Markers for entities with coordinates, camera fitted to all markers, marker → detail. No "my location". Rendered with MapLibre Compose and OpenStreetMap-based tiles (7.3) | ⬜ |
+| U6 | Offers and the "Highlighted" list | `OfferInteractor`, `NoveltiesFragment`, `NoveltiesPresenter`, `NoveltiesAdapter`, `NoveltyDetailActivity` (offer part), `Novelty` | `nodes/{n}/offers/?limit=100`, `.../{id}` | One list merging offers and news, newest first by published date; offer detail with discount (% or price), validity dates, banner and provider. Asks for the notification permission (Android 13+) on this tab | ⬜ (news part done in U0) |
+| U7 | Login and session | `LoginActivity`, `LoginPresenter`, `AuthInteractor`, `Data`, `App.saveUserData` | `login/`, `reset_password/` | Login with username and password; server message `incorrect` → "access data incorrect"; reset password by e-mail, then offer to open the mail app; logout clears the session. **Changing node logs the user out** (kept, Q7: an account belongs to one node). After login, the profile is refreshed (`consumer/` or `provider/`) | ⬜ (login placeholder only) |
+| U8 | Registration | `RegisterWebActivity` | none | Two buttons that open the node's `register_consumer_url` / `register_provider_url` when valid. In-app registration (`register/`, `AuthInteractor.register`) is unused | ⬜ |
+| U9 | Profile | `ProfileActivity`, `ProfilePresenter`, `UserInteractor` | `consumer/` (GET, PUT), `provider/` (GET), `profile_image/` (PUT) | Person: edit name, surname and NIF. Entity: read-only. Profile photo from camera or gallery, resized to 400 px wide, EXIF rotation applied, JPEG, sent as base64. Logout from the profile screen. `PUT consumer/` carries the authorization TODO (7.8) | ⬜ |
+| U10 | Favourites | `EntitiesPresenter` (fav part), `EntitiesAdapter` | `PUT consumer/` (`fav_entities`) | Toggle a favourite in the list; saved locally at once and sent to the server when the screen pauses; **persons only** (entities keep local favourites). Same `PUT consumer/` TODO as U9 | ⬜ |
+| U11 | Member card | `MemberCardFragment`, `MemberCardPresenter` | none (session data) | Requires login; shows name, member type (entity / intercoop / consumer), member id, date and profile photo; QR of `https://<host>/socia/?city=<node shortname>&member_id=<id>`; "inactive member" banner; one-time intro dialog | ⬜ |
+| U12 | Member check | `MemberCheckHelper`, `MemberCardFragment` (scan menu, manual id), `MainPresenter.checkIntentUriReceived` | `member_status/?city=&member_id=` | **Entities only**: scan a member's QR (camera, 7.5), or type a member id; also opened from the `/socia/` App Link. Result dialog active/inactive; 404 → "member id not found". Not logged in as an entity → explanatory dialog | ⬜ |
+| U15 | Onboarding | `IntroActivity`, `IntroItemFragment`, `IntroLastItemFragment`, `IntroTransformer` | none | Six slides (`intro.xml`, es + eu) shown until completed once | ⬜ |
+| U16 | In-app language picker | `MainActivity.showChangeLanguagePicker` | — | es / eu; on change: clear content caches, move push topics, apply the locale | ⬜ (content side done in Phase 0b) |
+| U17 | Push notifications | `MyFirebaseMessagingService`, `BaseActivity.processNotification`, `Notification`, `App.updateFirebaseTopics*` | FCM topics | Topics `<shortname>_news_<lang>` and `<shortname>_offers_<lang>`, lang = content language; moved on node or language change. Data payload: `type` (`news`/`offers`), `id`, `title`, `message`, `proveedora` (offers), `event=notification`. Foreground → dialog with "see more"; background → system notification on channel `channel_payments_notifs` that opens the detail. The FCM token is **never sent to the server** (topics only) | ⬜ |
+| U18 | App update notice | replaces `SimpleAppUpdate` (App, `activity_main`) | Play in-app updates; iTunes lookup | Banner "new version available" on Android and iOS, ported from Festiverso with the improvements in 7.6. No periodic background check | ⬜ |
+
+### Removed from the product
+
+| Code | Decision |
+|---|---|
+| U13 Invitations: `InvitationsActivity`, `InvitationsPresenter`, `POST invite/` | Removed (2026-11-20): the endpoint is obsolete |
+| U14 Fediverse timeline: `FediverseFragment`, `FediversePresenter`, `FediverseAdapter`, `FediverseInteractor`, `FediverseApiClient`, `FediversePost`; node fields `takahe_server`, `takahe_invite_url`; the bottom-bar tab | Removed (2026-11-20). The node DTO ignores both fields |
+| `EmojiGetter` (custom emoji images in fediverse posts) | Removed with U14 |
+| `SimpleAppUpdate` periodic check (WorkManager every 6 h + notification) | Replaced by U18. The legacy periodic work stays in WorkManager's own database; it is harmless while the KMP app has no WorkManager. If WorkManager is ever added, cancel the legacy work once in `LegacyDataMigration` |
+| `WebViewActivity`, `WebViewCustom`, `assets/html/que_es_mes.html` | Dead: `startLocalHtml` is never called, and its only remote use was the fediverse sign-up. No local HTML is migrated |
+
+### Not migrated (dead or obsolete code)
+
+| Code | Reason |
+|---|---|
+| `BlockActivity` + `shared_valid_test_code` | Never started |
+| `AuthApi.register`, `User`, `AuthInteractor.register`, `ApiFormError` | In-app registration unused; registration is on the web (U8) |
+| `UserApi.updateEntity` | Never called |
+| `Purchase`, `PurchaseResponse`, `DebugHelper.EXIT_AFTER_PAYMENT` | Social-currency payments, removed from the product |
+| `Device` | Never sent (push uses topics only) |
+| `Profile`, `ProgressDialogMESOLD`, `ApiResponse`, `EasySSLSocketFactory`, `EasyX509TrustManager` | Unused or replaced; the trust-all TLS classes must not be ported (7.9) |
+| `DebugHelper` switches | Replaced by `AppConfig` and build types |
+| MPAndroidChart, pinentryedittext, `firebase-config`, superrecyclerview, view-pager-transforms | Declared, no usage found |
+
+## 2. Library mapping
+
+Targets come from `docs/architecture/01-project-structure.md` (core + approved catalog). The section 7
+choices were approved into the catalog on 2026-11-20.
+
+| Legacy | Used for | KMP target |
+|---|---|---|
+| Retrofit 2 + converter-gson + adapter-rxjava | HTTP | Ktor client + `safeRequest`/`ApiResult` ✅ |
+| Gson | JSON, prefs blobs | kotlinx.serialization ✅ |
+| OkHttp 3 logging-interceptor (BODY, always) + OkHttp 2 logging (unused) | Logging | Ktor `Logging` (`INFO` in debug, `NONE` in release) + Kermit ✅ |
+| RxJava 1 / RxAndroid | Async | Coroutines + Flow ✅ |
+| SharedPreferences (JSON blobs) | Caches, session, flags | Room 3 (content), multiplatform-settings (flags), `SecureStorage` (token) ✅ |
+| Picasso + OkHttp3Downloader | Images | Coil 3 ✅ |
+| AppCompat, Material Components, RecyclerView, ViewPager, SwipeRefreshLayout, DrawerLayout, BottomNavigationView, view binding | UI | Compose Material 3 (`LazyColumn`, `HorizontalPager`, `PullToRefreshBox`, `ModalNavigationDrawer`, `NavigationBar`) |
+| Toasty, toasts | Messages | `UserMessage` queue + snackbar ✅ |
+| `Html.fromHtml` | HTML text | htmlconverter ✅ |
+| `androidx.browser` (Custom Tabs, `WebUtils.openLink`), WebView (`InfoMesActivity`) | Links, node info page | `InAppBrowser` platform service: Custom Tabs (`androidx.browser`, approved) / `SFSafariViewController` (7.4) |
+| Dexter | Camera / notification permissions | moko-permissions (approved) |
+| QRGen | Member card QR | QRose (approved) |
+| zxing-android-embedded + zxing core | QR scanning | EasyQRScan behind a `QrScanner` composable ✅ approved (7.5) |
+| Play services maps + android-maps-utils | Entities map | MapLibre Compose + OpenFreeMap tiles ✅ approved, replaces MapCompose MP in the catalog (7.3) |
+| `https://maps.google.com/?q=` | Open in maps | `MapLauncher` platform service: `geo:` on Android, app picker on iOS (7.2) |
+| EasyImage | Profile photo from camera/gallery | FileKit (approved; camera capture to confirm) + Krop if cropping is wanted |
+| Firebase Messaging | Push | KMPNotifier (approved; Firebase on Android, APNs via Firebase on iOS) |
+| Firebase Crashlytics | Crash reports | Measure (approved) once its iOS freeze is fixed; fallback Sentry KMP SDK + GlitchTip (7.7) |
+| simpleappupdate (`com.triskelapps`) | Update notification | Play `app-update-ktx` (approved) + iTunes lookup over Ktor (7.6) |
+| `java.text.SimpleDateFormat`, `DateUtils` | Dates | kotlinx-datetime ✅ |
+| multidex, desugaring, legacy-support, lifecycle-extensions | Platform glue | Not needed |
+
+## 3. Platform-bound code
+
+Each item becomes an interface in `commonMain` with Android and iOS implementations (doc 05), or uses an
+approved KMP library.
+
+| Capability | Legacy | Unit | Plan |
+|---|---|---|---|
+| Camera QR scanning | zxing `IntentIntegrator`, `CaptureActivity` (portrait) | U12 | `QrScanner` composable over EasyQRScan (7.5) |
+| QR generation | QRGen bitmap | U11 | QRose (common) |
+| Map with markers | Google Maps SDK + API key (`google_geo_apikey`, git-ignored `secret.xml`) | U5 | MapLibre Compose (common); no API key (7.3) |
+| Open a location in a maps app | `maps.google.com` URL | U4 | `MapLauncher` (7.2) |
+| Camera / gallery image | EasyImage, EXIF rotation, resize to 400 px | U9 | FileKit + common resize (or platform `ImageResizer`) |
+| Runtime permissions | Dexter: `CAMERA`, `POST_NOTIFICATIONS` | U6, U9, U12, U17 | moko-permissions |
+| Push notifications | FCM service, notification channel, foreground broadcast | U17 | KMPNotifier; keep channel id `channel_payments_notifs` |
+| App Links | `https://<host>/socia/…` (autoVerify) and `https://<host>/qr…` | U12, U1 | Manifest intent filters + iOS associated domains; parsed by `parseDeepLink` (doc 04) |
+| Open mail / web | `Intent.ACTION_SENDTO` / `ACTION_VIEW` | U1, U4, U7 | `LocalUriHandler` with `mailto:` / `https:` |
+| Web content | WebView with JavaScript | U1 | `InAppBrowser` (7.4) |
+| Per-app language | `AppCompatDelegate.setApplicationLocales` + `autoStoreLocales` | U16 | `LanguageProvider` (done) + a setter per platform; see 5.3 |
+| App update | WorkManager-based periodic check | U18 | `AppUpdateChecker` (7.6) |
+| Crash reporting | Crashlytics (enabled in release only) | — | 7.7 |
+
+## 4. Dependency order
+
+```mermaid
+flowchart LR
+    U0[U0 Foundations ✅] --> U1[U1 App shell]
+    U0 --> U2[U2 Categories]
+    U2 --> U3[U3 Entities list]
+    U3 --> U4[U4 Entity detail]
+    U3 --> U5[U5 Map]
+    U0 --> U6[U6 Offers + Highlighted]
+    U1 --> U7[U7 Login/session]
+    U7 --> U8[U8 Registration]
+    U7 --> U9[U9 Profile]
+    U7 --> U10[U10 Favourites]
+    U3 --> U10
+    U7 --> U11[U11 Member card]
+    U11 --> U12[U12 Member check]
+    U1 --> U15[U15 Onboarding]
+    U1 --> U16[U16 Language picker]
+    U1 --> U18[U18 App update notice]
+    U6 --> U17[U17 Push]
+```
+
+Proposed order (each step usable on its own):
+
+1. **U1 App shell**: bottom bar + drawer with the node flags, so every later unit has a place. Brings
+   `Node`'s remaining fields (menu flags, social profiles, info page, balance badge) and the
+   `InAppBrowser` service.
+2. **U2 + U3 Categories and entities list** (the app's start tab in the legacy app).
+3. **U4 Entity detail** (public benefit, `MapLauncher`), then **U6 Offers + Highlighted** (offers embed
+   their provider).
+4. **U7 Login/session** with the session migration (5.2).
+5. **U11 Member card**, **U12 Member check**, **U9 Profile**, **U10 Favourites**, **U8 Registration**.
+6. **U5 Map**, **U15 Onboarding**, **U16 Language picker**, **U18 App update notice**.
+7. **U17 Push** last among features: it needs the news and offer detail routes and deep links.
+8. Crash reporting before the first release (7.7).
+
+## 5. Data compatibility
+
+The KMP Android app keeps `applicationId` `net.mercadosocial.moneda`, so it installs as an update over
+the legacy app and finds its data. There is **no database to migrate**: only the default
+`SharedPreferences` file `<package>_preferences`, `allowBackup="false"`.
+
+### 5.1 Preference keys
+
+Prefix `P` = `net.mercadosocial.moneda.`. Every key is either migrated or deliberately dropped by
+`LegacyDataMigration` (androidMain), in the unit that owns it.
+
+| Key | Content | Decision | Unit |
+|---|---|---|---|
+| `P` + `current_node` | Node JSON (the legacy app sets Madrid when empty, so every install has one) | ✅ Migrated to `NodeCacheDS` | U0 |
+| `P` + `shared_user_data` | Session JSON: `api_key`, `username`, `person` or `entity` (with `member_id`, `fav_entities`, profile) | **Migrate**: `api_key` → `SecureStorage`, the rest → session Settings, so users stay logged in; remove the plaintext key | U7 |
+| `P` + `shared_intro_seen_3` | bool | **Migrate** (do not show onboarding again) | U15 |
+| `P` + `member_card_intro_seen` | bool | **Migrate** | U11 |
+| `last_version_changes_seen` (no prefix) | int versionCode | Drop (the KMP app has its own "what's new") | U1 |
+| `P` + `shared_categories_saved` | Category list JSON | Drop (cache; resynced) | U2 |
+| `P` + `shared_entities_cache` | Entity list JSON | Drop (cache; resynced into Room) | U3 |
+| `P` + `shared_token_firebase_sent`, `P` + `shared_force_send_token_fcm_device` | bools | Drop (the token is never sent to the server) | U17 |
+| `P` + `multilang_topics_updated` | bool | Drop, but U17 must unsubscribe the pre-multilang topics `<shortname>_news` / `<shortname>_offers` once | U17 |
+| `shared_valid_test_code` | bool (dead `BlockActivity`) | Drop | — |
+
+### 5.2 Session
+
+The legacy app stores `api_key` in plaintext in `shared_user_data` and sends it as
+`Authorization: Token <api_key>` on `consumer/` (GET), `provider/` and `profile_image/` only. The KMP
+`SessionHeaders` plugin sends it on every API request (doc 05), `PUT consumer/` included (7.8).
+
+The KMP app allows backup but excludes `mes_secure.xml` (the Keystore key is never backed up). A restore
+can therefore bring back session Settings without the token: U7 must treat "session data without a
+token" as logged out and clear it.
+
+### 5.3 Language
+
+- Android 13+: the per-app locale is kept by the system, so a legacy user's Basque choice carries over
+  (read through `LocaleManager`, Phase 0b).
+- Android < 13: AppCompat stored the choice in its own file through `autoStoreLocales`, which only an
+  `AppCompatActivity` reads back; `MainActivity` is a `ComponentActivity`, so the choice would be lost.
+  U16 must read the stored locale once (or make `MainActivity` an `AppCompatActivity`) — verify on the
+  API 27 emulator.
+
+### 5.4 Things outside SharedPreferences
+
+- **FCM topic subscriptions** live with the Firebase installation and survive the update; U17 must
+  re-subscribe idempotently to the current topics.
+- **Notification channel** `channel_payments_notifs`: reuse the id so users keep their channel settings.
+- **App Links** for `/socia/` and `/qr` must stay in the new manifest; the server's `assetlinks.json`
+  must keep matching the package and signing key (not checked here).
+- **Signing key and versionCode**: same key, versionCode above 1002 (`devops.md`).
+- **WorkManager**: the legacy update-check work (section 1, "Removed").
+
+## 6. Behaviour to lock down (characterization tests)
+
+The legacy app has no tests, so each unit starts with characterization tests in `commonTest` (fixtures
+recorded from the live API, as in Phase 0b) for the rules below.
+
+| Unit | Rule |
+|---|---|
+| U3 | Unfiltered list: cache first, shuffled per load, background sync without reshuffle; search results in server order and never cached; local filters (favourites, benefits, badge) applied after server filters; categories joined by id |
+| U4 | Benefit visibility (7.1): an active benefit is shown with and without a session; an inactive or missing one shows "no benefit currently". Benefit link classification (URL / e-mail / invalid); e-mail subject with or without a member id. `MapLauncher` URI building (7.2) |
+| U6 | Merge of offers and news sorted by published date, newest first; both parsed with the API datetime format |
+| U7 | `incorrect` → localized message; failed login keeps no session; session data without a token counts as logged out; node change logs out |
+| U10 | Favourites sent only for persons; local save at once, server update on pause |
+| U11 | QR URL format `https://<host>/socia/?city=<shortname>&member_id=<id>`; member type label |
+| U12 | URL parsing (missing `city` or `member_id` → "invalid link"; other hosts rejected); 404 → "member id not found" |
+| U17 | Topic names per node and content language; move on node/language change; payload parsing (`type`, `id`, `title`, `message`, `proveedora`) |
+| U18 | Version comparison per numeric component; dismissal remembered per store version (7.6) |
+| U9 | Image resize to 400 px width with EXIF rotation |
+
+## 7. Decisions (2026-11-20)
+
+Library versions and dates below were checked on Maven Central on 2026-11-20. The libraries chosen here
+are in the approved catalog of `docs/architecture/01-project-structure.md` (confirmed the same day, Q10).
+
+### 7.1 Benefits are public
+
+The legacy app hid the benefit unless the user was logged in with an active account, hid it from
+intercoop persons when `includes_intercoop_members` was false, and showed either the entity text or the
+member text depending on the session type. All of that is dropped: an active benefit is shown to everyone.
+The detail shows both texts when present (`benefit_for_members`, `benefit_for_entities`, each with its
+label), in person / online, the discount code, the matching links, and whether intercoop members are
+included (as information, not as a filter). The session is used only to put the member id in the
+benefit e-mail subject. Strings `benefits_available_for_active_members` and `benefits_not_for_intercoop`
+are not migrated.
+
+### 7.2 "Open in maps" in any maps app
+
+`MapLauncher.open(latitude, longitude, label)`, a platform service:
+
+- **Android**: `ACTION_VIEW` on `geo:<lat>,<lng>?q=<lat>,<lng>(<label>)`. Every installed maps app that
+  handles `geo:` (Organic Maps, OsmAnd, OruxMaps, Google Maps, …) is offered, and the system default is
+  respected. No handler → open `https://www.openstreetmap.org/?mlat=<lat>&mlon=<lng>#map=17/<lat>/<lng>`
+  in the browser.
+- **iOS**: iOS has no system handler for `geo:` and no default maps app setting, so the app shows its own
+  picker: Apple Maps (`https://maps.apple.com/?ll=<lat>,<lng>&q=<label>`, always present) plus each
+  installed app detected with `canOpenURL` (Organic Maps `om://`, OsmAnd `osmandmaps://`, Google Maps
+  `comgooglemaps://`), declared in `LSApplicationQueriesSchemes`. The exact URL formats of the
+  third-party apps are verified on a device in U4.
+
+### 7.3 Map library: MapLibre Compose (replaces Google Maps)
+
+| | MapLibre Compose (`org.maplibre.compose:maplibre-compose`) | MapCompose MP (`ovh.plrapps:mapcompose-mp`) |
+|---|---|---|
+| Latest | 0.20.0 (2026-10) | 1.1.7 (2026-11-13) |
+| Maintainer | MapLibre organisation (the open-source fork of Mapbox GL), several maintainers | One maintainer |
+| License | BSD-3-Clause | Apache-2.0 |
+| Rendering | MapLibre Native (GPU, vector tiles) on Android and iOS, one shared implementation since 0.15 | Pure Compose, raster tiles drawn by the library |
+| Tiles | Any vector or raster style URL; OpenFreeMap gives free OSM vector tiles with no API key | You supply tiles through a `TileStreamProvider` and convert lat/lng to normalized coordinates yourself |
+| Markers | Symbol layers over a GeoJSON source; clustering done by the renderer | Composables; clustering built in, with open bugs on cluster clicks and callouts (issues #43, #56–#58) |
+| Gestures, attribution, camera fit | Built in (camera to bounds, attribution UI) | Built in for gestures; camera fit and attribution by hand |
+| Risks | Pre-1.0: breaking API changes in 0.15 and 0.16; native binaries add size per ABI; iOS integration to verify on a Mac | Single maintainer; raster tiles look blurrier and use more data; projection and tile URLs are our code |
+
+**Decision: MapLibre Compose with OpenFreeMap tiles**, replacing MapCompose MP in the catalog. It is
+the one with an organisation behind it, renders the same vector map on both platforms, and gives fitting
+and clustering for free. The Google Maps API key in `secret.xml` disappears. Pin the version and read the
+release notes on each bump. Tiles must show the OpenStreetMap attribution; confirm OpenFreeMap's terms
+(or self-host the tiles) before the release.
+
+### 7.4 Web content: in-app browser, no WebView library
+
+The only local HTML (`que_es_mes.html`) is dead code, and the fediverse sign-up is gone, so what remains
+is the node's remote info page (`info_page_url`).
+
+| | Custom Tabs / `SFSafariViewController` | compose-webview-multiplatform (`io.github.kevinnzou`) |
+|---|---|---|
+| Local HTML | Not possible: Custom Tabs only load `http(s)` URLs | Yes (`rememberWebViewStateWithHTMLFile`; on Android the file may also need to be in `androidMain/assets`) |
+| Remote pages | The user's browser: cookies, autofill, password manager, its security updates | An embedded WebView with JavaScript, inside our process |
+| Maintenance | Platform APIs; `androidx.browser` already approved | 2.0.3, last release 2025-08-30, more than a year without a release against CMP 1.12 |
+| Integration | One `InAppBrowser.open(url)` per platform | A composable, plus WebView settings, navigation callbacks and process-death handling |
+
+**Decision: `InAppBrowser` over Custom Tabs (Android) and `SFSafariViewController` (iOS)**; no WebView
+library. The legacy info screen had a "Where to consume" button under the WebView: the drawer item opens
+the page, and closing it returns to the entities tab. If local HTML is ever needed, render it as Compose
+text with htmlconverter from `composeResources` strings (es + eu), not in a WebView.
+
+### 7.5 QR scanner: EasyQRScan behind `QrScanner`
+
+| Option | Latest | Notes |
+|---|---|---|
+| EasyQRScan (`io.github.kalinjul.easyqrscan:scanner`) | 0.7.2 (2026-08-11) | Apache-2.0, Compose Multiplatform composable, camera permission handling, torch; Android on CameraX + ML Kit barcode, iOS on AVFoundation; a version table per Compose release |
+| QRKit (`network.chaintech:qr-kit`) | 3.1.3 (2025-08-25) | Scanner + generator; no release for 15 months; generation is already covered by QRose |
+| BelZSpeedScan | 2026 | New, little use so far |
+| Own implementation | — | Android CameraX + zxing-cpp (Apache-2.0), iOS `AVCaptureMetadataOutput`: fully open source, more code to own |
+
+**Decision: EasyQRScan**, wrapped in our own `QrScanner` composable (`onCode: (String) -> Unit`) so
+it can be swapped. Its Android side uses Google's ML Kit, which is free but not open source; if the app
+must be fully open source (for example for F-Droid), use the own implementation with zxing-cpp instead,
+behind the same `QrScanner`. Check that its Android dependency is the bundled ML Kit model (works without
+Play Services) and that 0.7.x works with CMP 1.12 when U12 starts.
+
+### 7.6 App update notice: Festiverso's logic, improved
+
+Festiverso (`util/app_update_checker/`) shows a banner on two screens: Android asks Play in-app updates
+whether an immediate update is allowed and launches the immediate flow; iOS calls
+`https://itunes.apple.com/lookup?bundleId=` and compares the store version with
+`CFBundleShortVersionString`. Port it with these changes:
+
+1. **Interface, not `expect object`**: `AppUpdateChecker { suspend fun check(): AvailableUpdate?; fun start(update) }`
+   in `commonMain`, bound in `platformModule`. Festiverso's object keeps a `lateinit` context and a launch
+   lambda set from `MainActivity`; here the Android implementation gets the current activity from an
+   activity holder and launches through an `ActivityResultLauncher`.
+2. **Android, flexible by default**: Festiverso only offers the immediate (full-screen, blocking) flow.
+   Use the flexible flow (download in the background, then a "Restart" snackbar that calls
+   `completeUpdate()`), and the immediate one only when the Play release sets a high `updatePriority`.
+   Use `app-update-ktx`'s suspend `requestAppUpdateInfo()` once (Festiverso queries twice), and resume an
+   interrupted immediate update in `onResume` (`DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS`).
+3. **iOS, correct version comparison**: Festiverso removes the dots and compares integers, so `2.0`
+   (20) is older than `1.9.9` (199). Compare component by component, padding with zeros.
+4. **iOS, lookup details**: send `country` (the lookup searches the US store by default and returns
+   nothing for apps only in the Spanish store), open `trackViewUrl` from the response instead of a
+   hard-coded store URL, and skip the notice when `minimumOsVersion` is above the device's iOS.
+5. **iOS, its own HTTP client**: the lookup uses a plain `HttpClient`, without the app's `ApiEndpoint`,
+   `Accept-Language` and session plugins (`SessionHeaders` already sends the token to the API host only;
+   the plain client keeps it that way if that check ever changes).
+6. **Errors**: return `null` on failure but rethrow `CancellationException` (Festiverso catches every
+   `Exception`). Kermit instead of Napier.
+7. **One check per app start, state in a ViewModel**: Festiverso's banner keeps its state in `remember`
+   and checks again each time either screen is shown. Check once from `NavigationViewModel` (or a small
+   `AppUpdateViewModel`), show the banner in `AppScaffold`, and store the dismissed store version in
+   Settings so the banner comes back only for a newer version. Strings in `composeResources` (es + eu).
+8. Debug builds and installs outside Play (`installerPackageName` not Play) return `null`.
+
+### 7.7 Crash reporting (replaces Firebase Crashlytics)
+
+| Option | SDK | Backend | Notes |
+|---|---|---|---|
+| Measure (`sh.measure:measure-kmp`) | 0.4.0 (2026-11-13), Apache-2.0, KMP-first | Apache-2.0, self-hosted with Docker Compose | Already in the catalog. Crashes, ANRs, traces, iOS symbolication of Kotlin frames. **Open bug** measure-sh/measure#5009 (2026-11-19): on iOS, KSCrash's `__cxa_throw` swap freezes the main thread about 1.2 s in KMP apps; Android unaffected |
+| Sentry KMP SDK (`io.sentry:sentry-kotlin-multiplatform`) + GlitchTip | 0.30.0 (2026-11-17), MIT | GlitchTip: MIT, Sentry-protocol compatible, light to self-host | Mature SDK over sentry-android / sentry-cocoa. GlitchTip's support for KMP events and dSYM symbolication is not confirmed. Sentry's own self-hosted server is FSL (source-available, not open source) and heavy |
+| ACRA + Acrarium | Apache-2.0 | Self-hosted | Android only: no iOS |
+| CrashKiOS / NSExceptionKt | Apache-2.0 / MIT | None of their own | Improve iOS reports for another backend; not a replacement |
+
+**Decision: Measure**, self-hosted, once #5009 is fixed (or the `__cxa_throw` swap can be turned
+off); until then it can be enabled on Android only. Fallback: Sentry KMP SDK against GlitchTip, after a
+test crash on both platforms. Firebase stays in the app only for push (KMPNotifier). Crash reporting is
+enabled in release builds only, as in the legacy app.
+
+### 7.8 `PUT consumer/` and `POST invite/`
+
+- `POST invite/` is obsolete and removed with U13.
+- `PUT consumer/` (U9 profile, U10 favourites) is ported as is; the KMP client sends the
+  `Authorization` header on it like on every request. Its RemoteDS function carries
+  `// TODO(auth): the legacy app sent PUT consumer/ without Authorization; check that the server rejects
+  unauthenticated requests.` until that is checked against the API.
+
+### 7.9 Legacy security issues, fixed in the KMP app
+
+| Legacy issue | KMP app |
+|---|---|
+| Trust-all hostname verifier (`ApiClient`) and trust-all TLS classes | Not ported: Ktor's OkHttp (Android) and Darwin (iOS) engines use the platform's certificate and hostname checks |
+| Request bodies logged in every build | Ktor `Logging` at `INFO` (request line and status, no headers or bodies) in debug, `NONE` in release |
+| Cleartext HTTP allowed for `<host>` and `ngrok.io` (`networkSecurityConfig`) | No network security config and no cleartext exception; the manifest sets `usesCleartextTraffic="false"` explicitly; iOS keeps App Transport Security without exceptions. Local servers for development use HTTPS (for example an ngrok `https` URL) |
+| `api_key` in plaintext SharedPreferences | `SecureStorage` (Keystore / Keychain); the plaintext key is removed by the U7 migration |
+| `PUT consumer/` without `Authorization` | Sent with it; server-side check pending (7.8) |
+| Remote pages in a JavaScript WebView | In-app browser instead (7.4) |
+| Google Maps API key in the APK | No key needed (7.3) |
+| Release APK committed under `app/release/` | `androidApp/.gitignore` ignores `/release/`, `*.apk` and `*.aab` |
+
+## 8. Questions settled
+
+All questions were settled on 2026-11-20:
+
+- Q1 map (7.3), Q2 QR scanner (7.5), Q3 web content (7.4), Q4 update notice (7.6), Q5 crash reporting
+  (7.7), Q6 `PUT consumer/` / `invite/` (7.8), Q9 security (7.9), Q10 catalog additions (MapLibre Compose,
+  EasyQRScan, Measure).
+- **Q7 — node change logs out: kept.** A member account belongs to one node: the member card QR carries
+  the node (`city=<shortname>`), so a session kept across nodes would show a card no entity of the new
+  node can validate.
+- **Q8 — one release at parity, no strangler.** The legacy app stays in the store unchanged while the
+  KMP app is built to parity and tested on a closed track; then it replaces the legacy app as an update
+  with the same package and signing key. No `:legacyApp` module and no Java bridges (`docs/plan.md`).

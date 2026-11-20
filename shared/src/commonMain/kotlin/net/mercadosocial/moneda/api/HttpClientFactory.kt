@@ -61,7 +61,7 @@ fun createHttpClient(
     install(createClientPlugin("SessionHeaders") {
         onRequest { request, _ ->
             request.header(HttpHeaders.AcceptLanguage, contentLanguage.current())
-            // Only our API gets the token; absolute URLs to other servers (Fediverse) never do.
+            // Only our API gets the token; absolute URLs to other servers never do.
             if (request.url.host == apiEndpoint.host) {
                 sessionHolder.authToken.value?.let { request.header(HttpHeaders.Authorization, "Token $it") }
             }

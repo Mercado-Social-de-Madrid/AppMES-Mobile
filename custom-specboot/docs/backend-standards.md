@@ -1,7 +1,7 @@
 # Backend Standards — `:shared` data & domain layers
 
 MES Mobile App has **no backend of its own**. It is a client of the Mercado Social
-REST API (Django, `/api/v2/`) and of each node's Mastodon-compatible Fediverse server.
+REST API (Django, `/api/v2/`).
 In this harness "backend" means the **data and domain layers inside `:shared`**:
 networking, persistence, repositories, use cases, DI and platform services.
 
@@ -38,10 +38,8 @@ Shared infrastructure: `api/` (`ApiEndpoint`, `HttpClientFactory`, `ApiWrapper`)
   repositories read it from `NodesRepository` (selected by the user on first launch and from the menu;
   there is no default node).
 - Account endpoints: `login/`, `register/`, `reset_password/`, `consumer/`, `provider/`,
-  `profile_image/`, `invite/`, `member_status/` (see `data-model.md`).
-- Fediverse: Mastodon-compatible `api/v1/timelines/public?local=true` on the node's
-  `takahe_server`. It gets its own RemoteDS and builds absolute URLs from the node, not from `ApiEndpoint`.
-  The client never sends the session token to hosts other than the API's.
+  `profile_image/`, `member_status/` (see `data-model.md`). `invite/` is obsolete and not ported.
+- The client never sends the session token to hosts other than the API's.
 - One `HttpClient` built by `createHttpClient()` (doc 02): `expectSuccess = false`, `defaultRequest`
   base URL, timeouts, GET-only retry, Kermit logging (off in release, `Authorization` hidden) and a
   `SessionHeaders` plugin that sets `Accept-Language` (content language: app language if the node

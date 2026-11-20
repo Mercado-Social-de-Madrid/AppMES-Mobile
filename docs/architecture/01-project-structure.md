@@ -118,18 +118,19 @@ satisfy; `lifecycle-viewmodel-navigation3` 2.11.0 matches the project's lifecycl
 
 ### Approved when needed (add only when a feature requires it)
 
-| Need | Library (as used in Festiverso) |
+| Need | Library (as used in Festiverso, unless noted in `docs/migration/inventory.md` §7) |
 |---|---|
 | Runtime permissions | moko-permissions (+ `-compose`, `-location`) |
 | Geolocation | moko-geo (+ `-compose`) |
 | Push notifications | KMPNotifier (`io.github.mirzemehdi:kmpnotifier`, exported to iOS framework) |
 | Analytics | Umami (`dev.appoutlet:umami`) behind an `AnalyticsManager` |
-| Crash/perf monitoring | Measure (`sh.measure:measure-kmp`) |
+| Crash/perf monitoring | Measure (`sh.measure:measure-kmp`), self-hosted backend; iOS only once measure-sh/measure#5009 is fixed |
 | File picking | FileKit (`core`, `dialogs`, `dialogs-compose`) |
 | Image cropping | Krop |
 | Share sheet | Calf (`calf-share`) |
 | QR generation | QRose |
-| Tiled maps | MapCompose MP |
+| QR scanning | EasyQRScan (`io.github.kalinjul.easyqrscan:scanner`) behind a `QrScanner` composable |
+| Maps | MapLibre Compose (`org.maplibre.compose:maplibre-compose`) with OpenFreeMap tiles (pre-1.0: pin the version, read release notes on each bump) |
 | HTML → AnnotatedString | `be.digitalia.compose.htmlconverter` |
 | In-app browser (Android) | `androidx.browser` |
 | In-app updates (Android) | Play `app-update` / `app-update-ktx` |

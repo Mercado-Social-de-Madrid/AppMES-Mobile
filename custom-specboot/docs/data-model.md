@@ -26,8 +26,7 @@ Settings) → domain model (`<X>`), per `docs/architecture/02-data-layer.md`.
 | Person (consumer) | `consumer/` | Settings (session) | Member consumer account |
 | Session | `login/` → `data` | `SecureStorage` (`api_key`) + Settings (rest) | `api_key` + `username` + `entity` **or** `person` |
 | MemberStatus | `member_status/?city=&member_id=` | none (on demand) | Member-card validation result |
-| FediversePost | node `takahe_server` `api/v1/timelines/public` | none / Room cache | Public post from the node's Mastodon-compatible server |
-| Device | (FCM registration) | — | Push device registration (`registration_id`, `type`) |
+| Device | — | — | Unused in the legacy app: the FCM token is never sent; push uses topics `<shortname>_news_<lang>` / `<shortname>_offers_<lang>` |
 
 ## Node
 
@@ -46,8 +45,8 @@ Settings) → domain model (`<X>`), per `docs/architecture/02-data-layer.md`.
   "info_page_url": "string", "webpage_link": "string",
   "member_card_enabled": "bool (default true)",
   "social_profiles": "[SocialProfile]",
-  "takahe_server": "string — Fediverse server base URL",
-  "takahe_invite_url": "string",
+  "takahe_server": "string — not used (Fediverse feature removed; the DTO ignores it)",
+  "takahe_invite_url": "string — not used",
   "balance_badge": "string (url) — social-balance badge image",
   "enabled_langs": "[string] — e.g. [\"es\", \"eu\"]"
 }
@@ -184,7 +183,9 @@ erDiagram
 4. **Legacy device data** (default SharedPreferences, keys prefixed `net.mercadosocial.moneda.`):
    `shared_user_data` (session JSON), `current_node` (Node JSON), `shared_intro_seen_3`,
    `member_card_intro_seen`, `shared_categories_saved`, `shared_entities_cache`,
-   `shared_token_firebase_sent`, `shared_force_send_token_fcm_device`, `multilang_topics_updated`.
+   `shared_token_firebase_sent`, `shared_force_send_token_fcm_device`, `multilang_topics_updated`, plus
+   the unprefixed `last_version_changes_seen` and `shared_valid_test_code`. The migrate/drop decision per key
+   is in `docs/migration/inventory.md` §5.1.
    The KMP Android app ships with the same `applicationId`, so each key must be explicitly
    **migrated or deliberately dropped** (documented in the feature's change) — never silently ignored.
    Migrations run once from `MesApp` in `migration/LegacyDataMigration` (androidMain; doc 05).

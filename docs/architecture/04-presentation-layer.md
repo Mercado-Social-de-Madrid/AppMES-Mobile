@@ -438,7 +438,7 @@ screen needs it.
 Navigation 3 has no built-in deep-link handling: the app turns a URL into a back stack.
 
 - `shared/navigation/DeepLinks.kt`: `fun parseDeepLink(url: String): List<Routes>?` maps each supported
-  URL (invitation links, news and offers) to the back stack to show, e.g. `[Home, ProductDetail(id)]`.
+  URL (member-check `/socia/` links, news and offers) to the back stack to show, e.g. `[Home, ProductDetail(id)]`.
   Unknown URLs return `null` and are ignored.
 - `DeepLinkHolder` (`single`, no dependencies) holds the pending URL. Entry points feed it: Android from
   `MainActivity` (`onCreate` and `onNewIntent`, App Links with `autoVerify`), iOS from `onOpenURL` via a

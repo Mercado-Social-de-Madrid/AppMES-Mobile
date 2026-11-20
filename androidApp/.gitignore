@@ -1,0 +1,4 @@
+# Signed builds exported from Android Studio: never commit them (the legacy app committed app/release/).
+/release/
+*.apk
+*.aab
