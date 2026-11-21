@@ -11,7 +11,7 @@ import kotlinx.serialization.modules.polymorphic
 sealed interface Routes : NavKey {
     @Serializable data object NodeSelection : Routes
     @Serializable data object Login : Routes
-    @Serializable data object News : Routes
+    @Serializable data object Home : Routes
     @Serializable data class NewsDetail(val id: String) : Routes
 }
 
@@ -21,7 +21,7 @@ val navSavedStateConfiguration = SavedStateConfiguration {
         polymorphic(NavKey::class) {
             subclass(Routes.NodeSelection::class, Routes.NodeSelection.serializer())
             subclass(Routes.Login::class, Routes.Login.serializer())
-            subclass(Routes.News::class, Routes.News.serializer())
+            subclass(Routes.Home::class, Routes.Home.serializer())
             subclass(Routes.NewsDetail::class, Routes.NewsDetail.serializer())
         }
     }

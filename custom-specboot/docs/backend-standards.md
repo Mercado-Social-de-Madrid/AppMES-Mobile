@@ -95,7 +95,7 @@ Before relying on an AndroidX helper inside a platform service, check it works w
 `AppCompatActivity` (`MainActivity` is a `ComponentActivity`): e.g. `AppCompatDelegate.getApplicationLocales()`
 is empty on Android 13+ in that case, so `AndroidLanguageProvider` reads `LocaleManager` directly.
 Expected for MES: `SecureStorage`, `ConnectivityChecker` (`isOnline: Flow`, UI only), `LanguageProvider`,
-`AppInfo`, in-app browser / custom tabs (plain web links use Compose's `LocalUriHandler`), push
+`AppInfo` (done), the in-app browser (done: `rememberAppUriHandler`, provided as `LocalUriHandler`, doc 05), push
 topics (FCM), QR scanning, maps, image picking. `expect/actual` only for Room's constructor,
 `platformModule`, `getPlatform()` and composables. No `android.*`/`java.*`/`platform.*` in `commonMain`.
 
@@ -113,7 +113,8 @@ topics (FCM), QR scanning, maps, image picking. `expect/actual` only for Room's 
 - Shared test infrastructure (`commonTest/.../testutil/`): `TestEnvironment` (the real `createHttpClient`
   over a `MockEngine` with a swappable `handler`, `MapSettings`, `NodeCacheDS`, fake language/secure
   storage), `AppGraph` (the whole data layer for ViewModel tests), `ViewModelTest` (sets
-  `Dispatchers.Main`), `FakeSecureStorage`, `FakeLanguageProvider`. Reuse them instead of re-wiring.
+  `Dispatchers.Main`), `FakeSecureStorage`, `FakeLanguageProvider`, `FakeAppInfo`, and `fixtureNode(shortname)` (a
+  fixture node as stored after a sync). Reuse them instead of re-wiring.
 - API fixtures live in `commonTest/.../fixtures/` as Kotlin string constants (common tests have no
   resource loading), captured from the live API with the capture date in the KDoc; synthetic additions
   are labelled as such.

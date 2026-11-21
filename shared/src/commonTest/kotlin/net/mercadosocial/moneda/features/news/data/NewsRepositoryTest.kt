@@ -25,7 +25,7 @@ class NewsRepositoryTest {
 
     private val env = TestEnvironment { respondJson(NEWS_JSON) }
     private val dao = FakeNewsDao()
-    private val nodesRepository = NodesRepository(NodesRemoteDS(env.client), env.nodeCacheDS)
+    private val nodesRepository = NodesRepository(NodesRemoteDS(env.client), env.nodeCacheDS, testApiEndpoint)
     private val repository = NewsRepository(dao, NewsRemoteDS(env.client), nodesRepository, testApiEndpoint)
 
     @Test

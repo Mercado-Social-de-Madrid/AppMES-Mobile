@@ -29,12 +29,12 @@ class NavigationViewModelTest : ViewModelTest() {
     }
 
     @Test
-    fun launchWithASelectedNodeStartsOnNewsAndSyncs() = runTest {
+    fun launchWithASelectedNodeStartsOnHomeAndSyncs() = runTest {
         graph.nodesRepository.selectNode(Node(id = 2, name = "Madrid", shortname = "mad"))
 
         val viewModel = viewModel()
 
-        assertEquals(Routes.News, viewModel.startRoute)
+        assertEquals(Routes.Home, viewModel.startRoute)
         assertEquals(7, graph.newsDao.rows.first { it.isNotEmpty() }.size)   // the start sync stored the news
     }
 
@@ -103,7 +103,7 @@ class NavigationViewModelTest : ViewModelTest() {
         val viewModel = viewModel()
         graph.env.sessionHolder.onSessionExpired()
 
-        viewModel.onActionDone(NavigationViewModel.UiAction.OpenDeepLink(listOf(Routes.News)))
+        viewModel.onActionDone(NavigationViewModel.UiAction.OpenDeepLink(listOf(Routes.Home)))
 
         assertEquals(NavigationViewModel.UiAction.SessionExpired, viewModel.action.value)
     }

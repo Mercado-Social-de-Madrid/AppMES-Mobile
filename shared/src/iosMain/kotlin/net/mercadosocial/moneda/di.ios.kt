@@ -9,6 +9,8 @@ import net.mercadosocial.moneda.database.getAppDatabase
 import net.mercadosocial.moneda.database.getDatabaseBuilder
 import net.mercadosocial.moneda.util.IosLanguageProvider
 import net.mercadosocial.moneda.util.IosSecureStorage
+import net.mercadosocial.moneda.util.IosAppInfo
+import net.mercadosocial.moneda.util.AppInfo
 import net.mercadosocial.moneda.util.LanguageProvider
 import net.mercadosocial.moneda.util.SecureStorage
 import org.koin.core.module.Module
@@ -21,4 +23,5 @@ actual val platformModule: Module = module {
     single<ObservableSettings> { NSUserDefaultsSettings(NSUserDefaults.standardUserDefaults) }
     single<SecureStorage> { IosSecureStorage() }
     single<LanguageProvider> { IosLanguageProvider() }
+    single<AppInfo> { IosAppInfo() }
 }

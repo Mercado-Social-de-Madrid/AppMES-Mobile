@@ -34,7 +34,7 @@ U13 (invitations) and U14 (fediverse) were removed from the product and are list
 | # | Unit | Legacy screens and classes | API | Behaviour to keep | Status |
 |---|---|---|---|---|---|
 | U0 | Foundations, nodes, sync, news | `App`, `NodeInteractor`, `SelectMESView`/`DialogSelectMES`, `NewsInteractor`, `NoveltyDetailActivity` (news part) | `nodes/`, `nodes/{id}`, `nodes/{n}/news/`, `.../{id}` | Node picker; content in the app language with the node's fallback (`Accept-Language`) | ✅ Phase 0b (Android) |
-| U1 | App shell and node menu | `MainActivity`, `MainPresenter`, `view_header_menu`, `NodeSocialProfileAdapter`, `InfoMesActivity`, `VersionChangesUtil` | `nodes/{id}` (refresh of the selected node) | Bottom bar (entities, highlighted, member card) and drawer; items shown per node flags: member card (`member_card_enabled`), account header (`self_register_allowed`), "The Social Market" page (`info_page_url`, opened in the in-app browser, 7.4), web (`webpage_link`); contact email (`contact_email`), node social profiles, user guide link, "What's new" (all versions), app version. Other App Links (`/qr…`) → dialog offering to open the URL in the browser | ⬜ |
+| U1 | App shell and node menu | `MainActivity`, `MainPresenter`, `view_header_menu`, `NodeSocialProfileAdapter`, `InfoMesActivity`, `VersionChangesUtil` | none: the `nodes/` list already carries every node field (no `nodes/{id}` refresh) | Bottom bar (member card, entities, highlighted) and drawer; items shown per node flags: member card (`member_card_enabled`), account header (`self_register_allowed`), "The Social Market" page (`info_page_url`, opened in the in-app browser, 7.4), web (`webpage_link`); contact email (`contact_email`), node social profiles, "What's new" (all versions, and once after an update with notes), app version. Dropped: the hidden "user guide" and "open source repository" items, and the info screen's "Where to consume" button. The `/qr…` App Link dialog moved to U12 | ✅ `migrate-app-shell` (Android; iOS pending a Mac) |
 | U2 | Categories | `CategoriesInteractor`, `Category` | `nodes/{n}/categories/` | Default set bundled as `assets/data/categories_default.json` until the first sync; categories carry a colour | ⬜ |
 | U3 | Entities list, search and filters | `EntitiesFragment`, `EntitiesPresenter`, `EntitiesListFragment`, `EntitiesAdapter`, `FilterEntitiesFragment`, `FilterEntitiesPresenter`, `CategoriesFilterAdapter`, `EntityInteractor` | `nodes/{n}/providers/?search=&categories__in=` | Unfiltered list comes from the cache, **shuffled on each load**, and a background sync does not reshuffle the visible list. Text search is server-side semantic search (`similarity`, `exact_match`), shown in the server's order and never cached. Category filter is server-side (comma-separated ids). "Only favourites", "with benefits" and "with balance badge" are local filters. Clearing the filter reloads the cache | ⬜ |
 | U4 | Entity detail | `EntityInfoActivity`, `EntityInfoPresenter`, `EntitiyOffersAdapter`, `ProviderSocialProfileAdapter`, gallery (`GalleryPagerFragment`, `GalleryFullScreenActivity`) | none: the entity comes from the cached list (`getEntityById` exists but is unused) | Info, categories, photo gallery with full-screen pager, the entity's offers, social profiles, node balance badge. **"Open in maps" in any maps app** (7.2). **Benefit is public** (7.1): shown to everyone, logged in or not. Benefit link: a web URL opens, an e-mail opens a mail (subject with the member id when logged in), anything else shows "invalid link" | ⬜ |
@@ -45,7 +45,7 @@ U13 (invitations) and U14 (fediverse) were removed from the product and are list
 | U9 | Profile | `ProfileActivity`, `ProfilePresenter`, `UserInteractor` | `consumer/` (GET, PUT), `provider/` (GET), `profile_image/` (PUT) | Person: edit name, surname and NIF. Entity: read-only. Profile photo from camera or gallery, resized to 400 px wide, EXIF rotation applied, JPEG, sent as base64. Logout from the profile screen. `PUT consumer/` carries the authorization TODO (7.8) | ⬜ |
 | U10 | Favourites | `EntitiesPresenter` (fav part), `EntitiesAdapter` | `PUT consumer/` (`fav_entities`) | Toggle a favourite in the list; saved locally at once and sent to the server when the screen pauses; **persons only** (entities keep local favourites). Same `PUT consumer/` TODO as U9 | ⬜ |
 | U11 | Member card | `MemberCardFragment`, `MemberCardPresenter` | none (session data) | Requires login; shows name, member type (entity / intercoop / consumer), member id, date and profile photo; QR of `https://<host>/socia/?city=<node shortname>&member_id=<id>`; "inactive member" banner; one-time intro dialog | ⬜ |
-| U12 | Member check | `MemberCheckHelper`, `MemberCardFragment` (scan menu, manual id), `MainPresenter.checkIntentUriReceived` | `member_status/?city=&member_id=` | **Entities only**: scan a member's QR (camera, 7.5), or type a member id; also opened from the `/socia/` App Link. Result dialog active/inactive; 404 → "member id not found". Not logged in as an entity → explanatory dialog | ⬜ |
+| U12 | Member check | `MemberCheckHelper`, `MemberCardFragment` (scan menu, manual id), `MainPresenter.checkIntentUriReceived` | `member_status/?city=&member_id=` | **Entities only**: scan a member's QR (camera, 7.5), or type a member id; also opened from the `/socia/` App Link. Other App Links (`/qr…`, moved from U1) → dialog offering to open the URL in the browser. Both need the manifest intent filters, the App Link host from git-ignored config, and iOS associated domains. Result dialog active/inactive; 404 → "member id not found". Not logged in as an entity → explanatory dialog | ⬜ |
 | U15 | Onboarding | `IntroActivity`, `IntroItemFragment`, `IntroLastItemFragment`, `IntroTransformer` | none | Six slides (`intro.xml`, es + eu) shown until completed once | ⬜ |
 | U16 | In-app language picker | `MainActivity.showChangeLanguagePicker` | — | es / eu; on change: clear content caches, move push topics, apply the locale | ⬜ (content side done in Phase 0b) |
 | U17 | Push notifications | `MyFirebaseMessagingService`, `BaseActivity.processNotification`, `Notification`, `App.updateFirebaseTopics*` | FCM topics | Topics `<shortname>_news_<lang>` and `<shortname>_offers_<lang>`, lang = content language; moved on node or language change. Data payload: `type` (`news`/`offers`), `id`, `title`, `message`, `proveedora` (offers), `event=notification`. Foreground → dialog with "see more"; background → system notification on channel `channel_payments_notifs` that opens the detail. The FCM token is **never sent to the server** (topics only) | ⬜ |
@@ -117,9 +117,9 @@ approved KMP library.
 | Camera / gallery image | EasyImage, EXIF rotation, resize to 400 px | U9 | FileKit + common resize (or platform `ImageResizer`) |
 | Runtime permissions | Dexter: `CAMERA`, `POST_NOTIFICATIONS` | U6, U9, U12, U17 | moko-permissions |
 | Push notifications | FCM service, notification channel, foreground broadcast | U17 | KMPNotifier; keep channel id `channel_payments_notifs` |
-| App Links | `https://<host>/socia/…` (autoVerify) and `https://<host>/qr…` | U12, U1 | Manifest intent filters + iOS associated domains; parsed by `parseDeepLink` (doc 04) |
+| App Links | `https://<host>/socia/…` (autoVerify) and `https://<host>/qr…` | U12 | Manifest intent filters + iOS associated domains; parsed by `parseDeepLink` (doc 04) |
 | Open mail / web | `Intent.ACTION_SENDTO` / `ACTION_VIEW` | U1, U4, U7 | `LocalUriHandler` with `mailto:` / `https:` |
-| Web content | WebView with JavaScript | U1 | `InAppBrowser` (7.4) |
+| Web content | WebView with JavaScript | U1 | In-app browser as Compose's `UriHandler` (`rememberAppUriHandler`, 7.4) ✅ |
 | Per-app language | `AppCompatDelegate.setApplicationLocales` + `autoStoreLocales` | U16 | `LanguageProvider` (done) + a setter per platform; see 5.3 |
 | App update | WorkManager-based periodic check | U18 | `AppUpdateChecker` (7.6) |
 | Crash reporting | Crashlytics (enabled in release only) | — | 7.7 |
@@ -128,7 +128,7 @@ approved KMP library.
 
 ```mermaid
 flowchart LR
-    U0[U0 Foundations ✅] --> U1[U1 App shell]
+    U0[U0 Foundations ✅] --> U1[U1 App shell ✅]
     U0 --> U2[U2 Categories]
     U2 --> U3[U3 Entities list]
     U3 --> U4[U4 Entity detail]
@@ -149,9 +149,8 @@ flowchart LR
 
 Proposed order (each step usable on its own):
 
-1. **U1 App shell**: bottom bar + drawer with the node flags, so every later unit has a place. Brings
-   `Node`'s remaining fields (menu flags, social profiles, info page, balance badge) and the
-   `InAppBrowser` service.
+1. ✅ **U1 App shell**: bottom bar + drawer with the node flags, so every later unit has a place. Brought
+   the node's menu fields (the balance badge comes with U4) and the in-app browser.
 2. **U2 + U3 Categories and entities list** (the app's start tab in the legacy app).
 3. **U4 Entity detail** (public benefit, `MapLauncher`), then **U6 Offers + Highlighted** (offers embed
    their provider).
@@ -178,7 +177,7 @@ Prefix `P` = `net.mercadosocial.moneda.`. Every key is either migrated or delibe
 | `P` + `shared_user_data` | Session JSON: `api_key`, `username`, `person` or `entity` (with `member_id`, `fav_entities`, profile) | **Migrate**: `api_key` → `SecureStorage`, the rest → session Settings, so users stay logged in; remove the plaintext key | U7 |
 | `P` + `shared_intro_seen_3` | bool | **Migrate** (do not show onboarding again) | U15 |
 | `P` + `member_card_intro_seen` | bool | **Migrate** | U11 |
-| `last_version_changes_seen` (no prefix) | int versionCode | Drop (the KMP app has its own "what's new") | U1 |
+| `last_version_changes_seen` (no prefix) | int versionCode | ✅ Dropped (removed) by `LegacyDataMigration`; the KMP app keeps `whats_new_seen_version_code` | U1 |
 | `P` + `shared_categories_saved` | Category list JSON | Drop (cache; resynced) | U2 |
 | `P` + `shared_entities_cache` | Entity list JSON | Drop (cache; resynced into Room) | U3 |
 | `P` + `shared_token_firebase_sent`, `P` + `shared_force_send_token_fcm_device` | bools | Drop (the token is never sent to the server) | U17 |

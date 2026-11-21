@@ -11,6 +11,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import net.mercadosocial.moneda.features.auth.ui.authEntries
+import net.mercadosocial.moneda.features.home.ui.homeEntries
 import net.mercadosocial.moneda.features.news.ui.newsEntries
 import net.mercadosocial.moneda.features.nodes.ui.nodesEntries
 import org.koin.compose.viewmodel.koinViewModel
@@ -44,6 +45,7 @@ fun Navigation(viewModel: NavigationViewModel = koinViewModel()) {
         ),
         entryProvider = entryProvider {
             nodesEntries(backStack, onNodeSelected = viewModel::onNodeSelected)
+            homeEntries(backStack)
             newsEntries(backStack)
             authEntries(backStack)
         },

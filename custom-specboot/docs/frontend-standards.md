@@ -34,7 +34,9 @@ There is no web frontend.
 - Navigation-like effects (close, navigate after a result, open link) are `UiAction`s consumed **inside
   `LaunchedEffect(action)`**, never in composition. Snackbars, alerts and validation messages are a
   `messages: List<UserMessage>` queue in `UiState`, removed with `onMessageShown(id)`.
-- Web links open with `LocalUriHandler`. Back interception (unsaved forms) uses `AppBackHandler`.
+- Links open with `LocalUriHandler`; `App()` provides the in-app browser for web links (doc 05). Call
+  `uriHandler.tryOpenUri(url)` and, when it returns `false`, queue the `no_app_to_open_link` message (never let
+  `openUri` throw into composition). Back interception (unsaved forms, an open drawer) uses `AppBackHandler`.
 - Errors are `UiError` (`Message` for server text, `Resource` for our localized strings), rendered with `asString()`.
 - Shared components in `shared/ui/`: `AppScaffold` (with `snackbarHostState`), `TopBarTitle`, `LoadingIndicator`,
   `UnknownErrorView`, `AppButton`, `AppDialog`, `UiError`, `UserMessage`, `icons/`. Theme in `theme/` (static `AppTheme`,
@@ -104,6 +106,16 @@ the environment it was verified against.
   `adb shell cmd locale set-app-locales net.mercadosocial.moneda --locales eu-ES` (empty `--locales ""` resets).
 - **Tapping by text hits the wrong node** (2026-11-20) → `uiautomator dump` text of an HTML description can
   contain a button's label → match the exact label, not a substring.
+- **Drawer open on every start** (2026-11-20, Android 15 and 8.1) → `ModalNavigationDrawer` whose
+  `drawerContent` is empty while data loads measures a 0-wide drawer, so "closed" is on screen → always render
+  a `ModalDrawerSheet` (empty until the data arrives).
+- **Screen keeps its old state after `replaceAll` to the same route** (2026-11-20) → a `data object` route is
+  the same entry key, so Navigation 3 keeps the entry, its ViewModel and saved state → reset what must change
+  in the ViewModel (e.g. on a node-id change), not by "re-adding" the route.
+- **Links leave the app on a fresh emulator** (2026-11-20, Google APIs images) → Chrome shows its first-run
+  screen before the first Custom Tab ("Use without an account"), and verified app links (YouTube) open the
+  installed app instead of the tab. Both are expected; check the launching intent with
+  `adb logcat -d | grep "START u0"`.
 - **Planting legacy preferences** to test `LegacyDataMigration` on a debug build:
   `adb push file.xml /data/local/tmp/` then
   `adb shell run-as net.mercadosocial.moneda cp /data/local/tmp/file.xml shared_prefs/net.mercadosocial.moneda_preferences.xml`.

@@ -67,7 +67,8 @@ net/mercadosocial/moneda/
 ├── theme/                      # Color.kt, Typography.kt, Dimens.kt, Theme.kt (AppTheme)
 └── util/
     ├── <PlatformService>.kt    # interfaces implemented per platform: SecureStorage, ConnectivityChecker,
-    │                           # LanguageProvider… (doc 05)
+    │                           # LanguageProvider, AppInfo… (doc 05)
+    ├── AppUriHandler.kt        # rememberAppUriHandler (in-app browser, composable expect), tryOpenUri, mailtoUri
     ├── datetime/               # kotlinx-datetime helpers
     ├── preview_demo_data/      # sample domain objects for @Preview
     ├── exceptions.kt

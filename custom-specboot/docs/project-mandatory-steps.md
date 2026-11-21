@@ -53,5 +53,6 @@ Multiplatform, Android + iOS), beyond the generic ones in
 
 ## After implementation (migration changes)
 
-- Update `docs/migration/status.md` (spec → data → domain → presentation → UI → Java removed)
-  and `docs/plan.md` if the phase status changed.
+- Mark the unit's status in `docs/migration/inventory.md` (§1 table, §4 graph and order, §5.1 keys it
+  migrated or dropped) and update `docs/plan.md` if the phase status changed. The legacy app is replaced in
+  one release at parity (inventory Q8), so there is no Java code to remove per unit.

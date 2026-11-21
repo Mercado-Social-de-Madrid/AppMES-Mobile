@@ -3,18 +3,16 @@ package net.mercadosocial.moneda.features.news.ui.list
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Card
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,10 +24,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import mes_mobile_app.shared.generated.resources.Res
-import mes_mobile_app.shared.generated.resources.change_social_market
 import mes_mobile_app.shared.generated.resources.news_empty
 import mes_mobile_app.shared.generated.resources.news_image
-import mes_mobile_app.shared.generated.resources.news_title
+import mes_mobile_app.shared.generated.resources.highlighted
 import net.mercadosocial.moneda.features.news.domain.News
 import net.mercadosocial.moneda.shared.ui.AppScaffold
 import net.mercadosocial.moneda.shared.ui.LoadingIndicator
@@ -42,21 +39,20 @@ import net.mercadosocial.moneda.util.preview_demo_data.news2
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
+/** The node's news; shown as the home screen's "Highlighted" tab until offers join it (U6). */
 @Composable
 fun NewsScreen(
     viewModel: NewsViewModel = koinViewModel(),
     onNewsClick: (News) -> Unit,
-    onChangeNodeClick: () -> Unit,
+    onMenu: (() -> Unit)? = null,
+    contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     AppScaffold(
-        title = { TopBarTitle(stringResource(Res.string.news_title, state.nodeName)) },
-        actions = {
-            IconButton(onClick = onChangeNodeClick) {
-                Icon(Icons.Filled.LocationOn, contentDescription = stringResource(Res.string.change_social_market))
-            }
-        },
+        title = { TopBarTitle(stringResource(Res.string.highlighted)) },
+        onMenu = onMenu,
+        contentWindowInsets = contentWindowInsets,
     ) { padding ->
         val error = state.error
         val contentModifier = Modifier.fillMaxSize().padding(padding)

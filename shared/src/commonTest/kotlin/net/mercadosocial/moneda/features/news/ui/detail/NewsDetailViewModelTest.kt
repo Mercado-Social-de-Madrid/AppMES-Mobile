@@ -5,6 +5,7 @@ import app.cash.turbine.test
 import kotlinx.coroutines.test.runTest
 import mes_mobile_app.shared.generated.resources.Res
 import mes_mobile_app.shared.generated.resources.invalid_link
+import mes_mobile_app.shared.generated.resources.no_app_to_open_link
 import net.mercadosocial.moneda.features.nodes.domain.Node
 import net.mercadosocial.moneda.shared.ui.UiError
 import net.mercadosocial.moneda.testutil.AppGraph
@@ -80,6 +81,20 @@ class NewsDetailViewModelTest : ViewModelTest() {
 
             viewModel.onMessageShown(state.messages.first().id)
             assertEquals(1, awaitItem().messages.size)
+        }
+    }
+
+    @Test
+    fun aLinkNoAppCanOpenShowsAMessage() = runTest {
+        graph.refreshAllData()
+        val viewModel = viewModel("96")
+
+        viewModel.state.test {
+            awaitLoaded()
+            viewModel.onLinkNotOpened()
+            var state = awaitItem()
+            while (state.messages.isEmpty()) state = awaitItem()
+            assertEquals(UiError.Resource(Res.string.no_app_to_open_link), state.messages.single().text)
         }
     }
 }

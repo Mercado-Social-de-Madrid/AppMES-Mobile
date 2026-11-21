@@ -24,9 +24,9 @@ class NavigationViewModel(
     private val languageProvider: LanguageProvider,
 ) : ViewModel() {
 
-    /** Node selection on first launch (no node selected yet), the news list otherwise. Settings reads are synchronous. */
+    /** Node selection on first launch (no node selected yet), the home screen otherwise. Settings reads are synchronous. */
     val startRoute: Routes =
-        if (nodesRepository.getSelectedNodeId() == null) Routes.NodeSelection else Routes.News
+        if (nodesRepository.getSelectedNodeId() == null) Routes.NodeSelection else Routes.Home
 
     /** App language of the last sync trigger; a change is only noticed on resume (see [onResumed]). */
     private var appLanguage = languageProvider.currentLanguage()
@@ -41,7 +41,7 @@ class NavigationViewModel(
     }
 
     init {
-        if (startRoute == Routes.News) {
+        if (startRoute == Routes.Home) {
             viewModelScope.launch { refreshAllData() }
         }
         viewModelScope.launch {

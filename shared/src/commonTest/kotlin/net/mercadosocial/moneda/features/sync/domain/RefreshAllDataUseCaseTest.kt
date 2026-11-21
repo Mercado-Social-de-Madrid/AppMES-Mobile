@@ -44,7 +44,7 @@ class RefreshAllDataUseCaseTest {
         if (request.url.encodedPath.endsWith("/nodes/")) respondJson(NODES_JSON) else respondJson(NEWS_JSON)
     }
     private val newsDao = FakeNewsDao()
-    private val nodesRepository = NodesRepository(NodesRemoteDS(env.client), env.nodeCacheDS)
+    private val nodesRepository = NodesRepository(NodesRemoteDS(env.client), env.nodeCacheDS, testApiEndpoint)
     private val newsRepository = NewsRepository(newsDao, NewsRemoteDS(env.client), nodesRepository, testApiEndpoint)
     private val useCase = RefreshAllDataUseCase(
         nodesRepository = nodesRepository,
@@ -146,7 +146,9 @@ class RefreshAllDataUseCaseTest {
 
         useCase()
 
-        assertEquals(navarra, nodesRepository.getSelectedNode())
+        val refreshed = nodesRepository.getSelectedNode()!!
+        assertEquals(navarra.name, refreshed.name)
+        assertEquals(navarra.enabledLangs, refreshed.enabledLangs)
     }
 
     @Test

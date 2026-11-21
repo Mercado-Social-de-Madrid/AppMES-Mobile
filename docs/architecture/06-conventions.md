@@ -102,12 +102,14 @@ Festiverso has no tests; MES tests the real code against fake infrastructure:
 - **Konsist**: no `android.*` / `java.*` / `platform.*` imports in `commonMain`; package == folder; files in
   `ui/` don't import `*Response`, `*Request` or `*Entity`; no `androidx.compose.material.` (Material 2)
   imports; naming of `*RemoteDS`, `*Dao`, `*Repository`, `*UseCase`, `*ViewModel`.
+- **Strings**: `StringResourcesTest` fails when a key exists in `values/strings.xml` but not in `values-eu/` (or the
+  other way round).
 - **detekt** with the Compose rules set runs in CI once it exists.
 
 ### Device tests (`androidDeviceTest`)
 
 Platform implementations that need a real Android runtime (the Keystore behind `AndroidSecureStorage`,
-`LocaleManager`/`AppCompatDelegate` behind `AndroidLanguageProvider`) are tested with AndroidX Test on an
+`LocaleManager`/`AppCompatDelegate` behind `AndroidLanguageProvider`, the package manager behind `AndroidAppInfo`) are tested with AndroidX Test on an
 emulator: `./gradlew :shared:connectedAndroidDeviceTest`. The source set is in the `test` tree, so
 `commonTest` also runs on the device. Run version-dependent code on an emulator from each side of the
 API split (for the language provider: one below 33 and one at 33+).

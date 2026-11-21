@@ -138,6 +138,13 @@ maps, app info, update checks, and later scanners, printers and so on) is define
 `commonMain`**, implemented in each platform source set, and bound in `platformModule`. Check first
 whether Compose already offers it in common code (e.g. `LocalUriHandler` opens web links).
 
+Links: screens always call `LocalUriHandler.current`. `App()` provides the app's own handler,
+`rememberAppUriHandler()` (a composable `expect`, `util/AppUriHandler.kt`): web links open in an in-app browser
+(Custom Tabs on Android with `androidx.browser`, `SFSafariViewController` on iOS) and other schemes (`mailto:`)
+go to the system. It throws `IllegalArgumentException` when nothing can open the link, like Compose's default;
+callers use `tryOpenUri(uri)`, which returns `false` instead, and queue a `UserMessage`. On iOS every non-web
+scheme the app opens must be listed in `LSApplicationQueriesSchemes` (`Info.plist`) for `canOpenURL`.
+
 ```kotlin
 // commonMain/util/SecureStorage.kt
 /** Encrypted key-value storage for secrets (session token, member-card credentials). */
@@ -167,6 +174,7 @@ Implementations:
 | `SecureStorage` | `AndroidSecureStorage(context)`: AES-GCM key in the Android Keystore, ciphertext in a dedicated SharedPreferences file. If a value cannot be decrypted (e.g. after a restore to another device), it is deleted and `null` is returned, which simply means "log in again". | `IosSecureStorage`: wraps `KeychainSettings` from multiplatform-settings. |
 | `ConnectivityChecker` | `AndroidConnectivityChecker(context)`: `callbackFlow` over `ConnectivityManager.registerDefaultNetworkCallback` | `IosConnectivityChecker`: `callbackFlow` over `NWPathMonitor` |
 | `LanguageProvider` | `AndroidLanguageProvider(context)`: per-app locale, else `es` (legacy `LangUtils`). Android 13+: `LocaleManager.applicationLocales` (`AppCompatDelegate.getApplicationLocales()` is empty there without an `AppCompatActivity`); below 13: AppCompat's value | `IosLanguageProvider`: first `NSLocale.preferredLanguages` entry |
+| `AppInfo` | `AndroidAppInfo(context)`: `versionName` and `PackageInfoCompat.getLongVersionCode` from the package manager | `IosAppInfo`: `CFBundleShortVersionString` / `CFBundleVersion` |
 
 The secure-storage SharedPreferences file is excluded from Android backups
 (`dataExtractionRules` / `fullBackupContent` in the manifest), because Keystore keys are never backed up.
@@ -182,6 +190,7 @@ actual val platformModule = module {
     single<SecureStorage> { AndroidSecureStorage(androidContext()) }
     single<ConnectivityChecker> { AndroidConnectivityChecker(androidContext()) }
     single<LanguageProvider> { AndroidLanguageProvider(androidContext()) }
+    single<AppInfo> { AndroidAppInfo(androidContext()) }
 }
 
 // iosMain/di.ios.kt
@@ -192,6 +201,7 @@ actual val platformModule = module {
     single<SecureStorage> { IosSecureStorage() }
     single<ConnectivityChecker> { IosConnectivityChecker() }
     single<LanguageProvider> { IosLanguageProvider() }
+    single<AppInfo> { IosAppInfo() }
 }
 ```
 
@@ -206,7 +216,8 @@ actual val platformModule = module {
 - `expect val platformModule`.
 - `expect fun getPlatform(): Platform`.
 - **Composable** platform functions, e.g. `@Composable expect fun AppBackHandler(enabled: Boolean, onBack: () -> Unit)`,
-  or platform-specific composables such as a map view. (A common back-handling API from
+  `@Composable expect fun rememberAppUriHandler(): UriHandler` (it needs the current `Context` / view
+  controller), or platform-specific composables such as a map view. (A common back-handling API from
   `navigationevent-compose` may replace `AppBackHandler` later; it is kept for now.)
 
 Don't use `expect object` with a `lateinit` Context that is initialized from `Application` (see doc 08).

@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import mes_mobile_app.shared.generated.resources.Res
 import mes_mobile_app.shared.generated.resources.invalid_link
+import mes_mobile_app.shared.generated.resources.no_app_to_open_link
 import net.mercadosocial.moneda.features.news.data.NewsRepository
 import net.mercadosocial.moneda.features.news.domain.News
 import net.mercadosocial.moneda.shared.ui.UiError
@@ -50,6 +51,9 @@ class NewsDetailViewModel(
         if (url != null) _action.value = UiAction.OpenLink(url)
         else messages.update { it + UserMessage(UiError.Resource(Res.string.invalid_link)) }
     }
+
+    /** The screen could not open the more-info link (no app handles it). */
+    fun onLinkNotOpened() = messages.update { it + UserMessage(UiError.Resource(Res.string.no_app_to_open_link)) }
 
     fun onMessageShown(id: Long) = messages.update { list -> list.filterNot { it.id == id } }
 

@@ -9,6 +9,7 @@ import net.mercadosocial.moneda.features.nodes.domain.Node
 import net.mercadosocial.moneda.testutil.TestEnvironment
 import net.mercadosocial.moneda.testutil.respondJson
 import net.mercadosocial.moneda.testutil.TEST_BASE_URL
+import net.mercadosocial.moneda.testutil.testApiEndpoint
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -17,7 +18,7 @@ import kotlin.test.assertNull
 class NodesRepositoryTest {
 
     private val env = TestEnvironment { respondJson(NODES_JSON) }
-    private val repository = NodesRepository(NodesRemoteDS(env.client), env.nodeCacheDS)
+    private val repository = NodesRepository(NodesRemoteDS(env.client), env.nodeCacheDS, testApiEndpoint)
 
     @Test
     fun syncStoresVisibleNodesInApiOrder() = runTest {
@@ -27,7 +28,10 @@ class NodesRepositoryTest {
         repository.nodes.test {
             val nodes = awaitItem()
             assertEquals(listOf("nav", "mad", "larioja", "ara", "mur"), nodes.map { it.shortname })
-            assertEquals(Node(id = 3, name = "Navarra", shortname = "nav", enabledLangs = listOf("es", "eu")), nodes.first())
+            val navarra = nodes.first()
+            assertEquals(3, navarra.id)
+            assertEquals("Navarra", navarra.name)
+            assertEquals(listOf("es", "eu"), navarra.enabledLangs)
         }
     }
 
@@ -53,7 +57,21 @@ class NodesRepositoryTest {
 
     @Test
     fun missingEnabledLangsMeansSpanishOnly() {
-        val node = NodeResponse(id = 2, name = "Madrid", shortname = "mad", visible = true, enabledLangs = null).toDomainNode()
+        val node = NodeResponse(id = 2, name = "Madrid", shortname = "mad", visible = true, enabledLangs = null)
+            .toDomainNode(testApiEndpoint.mediaUrl)
         assertEquals(listOf("es"), node.enabledLangs)
+    }
+
+    @Test
+    fun syncRefreshesTheSelectedNodeWithTheMenuFields() = runTest {
+        // A node stored before the menu fields existed (Phase 0b) only has the basic ones.
+        repository.selectNode(Node(id = 2, name = "Madrid", shortname = "mad"))
+
+        repository.syncNodes()
+
+        val madrid = repository.getSelectedNode()!!
+        assertEquals("https://www.mercadosocial.madrid/", madrid.webpageLink)
+        assertEquals("${TEST_BASE_URL}2/info", madrid.infoPageUrl)
+        assertEquals("${TEST_BASE_URL}media/logos_redes_sociales/youtube.png", madrid.socialProfiles.first().logoUrl)
     }
 }

@@ -6,6 +6,9 @@ import net.mercadosocial.moneda.api.ApiEndpoint
 import net.mercadosocial.moneda.api.SessionHolder
 import net.mercadosocial.moneda.api.createHttpClient
 import net.mercadosocial.moneda.database.AppDatabase
+import net.mercadosocial.moneda.features.home.data.WhatsNewCacheDS
+import net.mercadosocial.moneda.features.home.domain.WhatsNewUseCase
+import net.mercadosocial.moneda.features.home.ui.HomeViewModel
 import net.mercadosocial.moneda.features.news.data.NewsDao
 import net.mercadosocial.moneda.features.news.data.NewsRemoteDS
 import net.mercadosocial.moneda.features.news.data.NewsRepository
@@ -56,6 +59,10 @@ val dataModule = module {
         )
     }
 
+    // --- home ---
+    singleOf(::WhatsNewCacheDS)
+    factoryOf(::WhatsNewUseCase)
+
     // --- news ---
     single<NewsDao> { get<AppDatabase>().newsDao() }
     singleOf(::NewsRemoteDS)
@@ -75,6 +82,7 @@ val dataModule = module {
 
 val viewModelsModule = module {
     viewModelOf(::NavigationViewModel)
+    viewModelOf(::HomeViewModel)
     viewModelOf(::NodeSelectionViewModel)
     viewModelOf(::NewsViewModel)
     viewModelOf(::NewsDetailViewModel)

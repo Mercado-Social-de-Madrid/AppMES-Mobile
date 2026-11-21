@@ -11,6 +11,8 @@ import net.mercadosocial.moneda.database.getDatabaseBuilder
 import net.mercadosocial.moneda.migration.LegacyDataMigration
 import net.mercadosocial.moneda.util.AndroidLanguageProvider
 import net.mercadosocial.moneda.util.AndroidSecureStorage
+import net.mercadosocial.moneda.util.AndroidAppInfo
+import net.mercadosocial.moneda.util.AppInfo
 import net.mercadosocial.moneda.util.LanguageProvider
 import net.mercadosocial.moneda.util.SecureStorage
 import org.koin.android.ext.koin.androidContext
@@ -27,12 +29,14 @@ actual val platformModule: Module = module {
     }
     single<SecureStorage> { AndroidSecureStorage(androidContext()) }
     single<LanguageProvider> { AndroidLanguageProvider(androidContext()) }
+    single<AppInfo> { AndroidAppInfo(androidContext()) }
     single {
         val legacyPrefsName = "${androidContext().packageName}_preferences"   // legacy default SharedPreferences
         LegacyDataMigration(
             legacyPrefs = SharedPreferencesSettings(androidContext().getSharedPreferences(legacyPrefsName, Context.MODE_PRIVATE)),
             nodeCacheDS = get(),
             json = get(),
+            apiEndpoint = get(),
         )
     }
 }

@@ -3,16 +3,19 @@ package net.mercadosocial.moneda.migration
 import com.russhwolf.settings.MapSettings
 import net.mercadosocial.moneda.features.nodes.data.NodeCacheDS
 import net.mercadosocial.moneda.features.nodes.domain.Node
+import net.mercadosocial.moneda.testutil.TEST_BASE_URL
+import net.mercadosocial.moneda.testutil.testApiEndpoint
 import net.mercadosocial.moneda.testutil.testJson
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 class LegacyDataMigrationTest {
 
     private val legacyPrefs = MapSettings()
     private val nodeCacheDS = NodeCacheDS(MapSettings(), testJson)
-    private val migration = LegacyDataMigration(legacyPrefs, nodeCacheDS, testJson)
+    private val migration = LegacyDataMigration(legacyPrefs, nodeCacheDS, testJson, testApiEndpoint)
 
     /** Shape written by the legacy app (Gson over `model/Node.java`), trimmed. */
     private val legacyNavarra = """
@@ -28,6 +31,38 @@ class LegacyDataMigrationTest {
 
         assertEquals(Node(id = 3, name = "Navarra", shortname = "nav", enabledLangs = listOf("es", "eu")), nodeCacheDS.getSelectedNode())
         assertNull(legacyPrefs.getStringOrNull(LegacyDataMigration.LEGACY_CURRENT_NODE))
+    }
+
+    @Test
+    fun legacyNodeKeepsItsMenuFields() {
+        // Gson over `model/Node.java` writes the API names (`@SerializedName`).
+        legacyPrefs.putString(LegacyDataMigration.LEGACY_CURRENT_NODE, """
+            {"id":2,"name":"Madrid","shortname":"mad","visible":true,"contact_email":"info@example.org",
+             "webpage_link":"https://example.org/","info_page_url":"https://example.org/info",
+             "self_register_allowed":true,"member_card_enabled":false,
+             "social_profiles":[{"name":"Youtube","url":"https://youtube.com/x","logo":"logos_redes_sociales/youtube.png"}]}
+        """.trimIndent())
+
+        migration.migrate()
+
+        val madrid = nodeCacheDS.getSelectedNode()!!
+        assertEquals("info@example.org", madrid.contactEmail)
+        assertEquals("https://example.org/", madrid.webpageLink)
+        assertEquals("https://example.org/info", madrid.infoPageUrl)
+        assertEquals(true, madrid.selfRegisterAllowed)
+        assertFalse(madrid.memberCardEnabled)
+        assertEquals("${TEST_BASE_URL}media/logos_redes_sociales/youtube.png", madrid.socialProfiles.single().logoUrl)
+    }
+
+    @Test
+    fun legacyVersionChangesRecordIsDropped() {
+        legacyPrefs.putInt(LegacyDataMigration.LEGACY_LAST_VERSION_CHANGES_SEEN, 1002)
+        legacyPrefs.putBoolean("net.mercadosocial.moneda.shared_intro_seen_3", true)
+
+        migration.migrate()
+
+        assertFalse(legacyPrefs.hasKey(LegacyDataMigration.LEGACY_LAST_VERSION_CHANGES_SEEN))
+        assertEquals(true, legacyPrefs.getBooleanOrNull("net.mercadosocial.moneda.shared_intro_seen_3"))   // owned by U15
     }
 
     @Test

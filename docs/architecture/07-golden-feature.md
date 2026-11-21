@@ -248,17 +248,15 @@ package net.mercadosocial.moneda.features.news.ui.list
 class NewsViewModel(
     newsRepository: NewsRepository,
     private val refreshAllData: RefreshAllDataUseCase,
-    nodesRepository: NodesRepository,
 ) : ViewModel() {
 
     val state: StateFlow<UiState> =
-        combine(newsRepository.news, refreshAllData.syncStateFlow, nodesRepository.selectedNode) { news, sync, node ->
+        combine(newsRepository.news, refreshAllData.syncStateFlow) { news, sync ->
             val nothingStored = news.isEmpty()
             UiState(
                 loading = nothingStored && sync.syncing,
                 news = news,
                 error = if (nothingStored && !sync.syncing) sync.failures[SyncedContent.News]?.toUiError() else null,
-                nodeName = node?.name.orEmpty(),
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState(loading = true))
 
@@ -266,7 +264,6 @@ class NewsViewModel(
         val loading: Boolean = false,
         val news: List<News> = emptyList(),
         val error: UiError? = null,
-        val nodeName: String = "",
     ) {
         val isEmpty: Boolean get() = !loading && error == null && news.isEmpty()
     }
@@ -282,21 +279,20 @@ class NewsViewModel(
 ```kotlin
 package net.mercadosocial.moneda.features.news.ui.list
 
+/** The node's news; shown as the home screen's "Highlighted" tab until offers join it (U6). */
 @Composable
 fun NewsScreen(
     viewModel: NewsViewModel = koinViewModel(),
     onNewsClick: (News) -> Unit,
-    onChangeNodeClick: () -> Unit,
+    onMenu: (() -> Unit)? = null,
+    contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     AppScaffold(
-        title = { TopBarTitle(stringResource(Res.string.news_title, state.nodeName)) },
-        actions = {
-            IconButton(onClick = onChangeNodeClick) {
-                Icon(Icons.Filled.LocationOn, contentDescription = stringResource(Res.string.change_social_market))
-            }
-        },
+        title = { TopBarTitle(stringResource(Res.string.highlighted)) },
+        onMenu = onMenu,
+        contentWindowInsets = contentWindowInsets,
     ) { padding ->
         val error = state.error
         val contentModifier = Modifier.fillMaxSize().padding(padding)
@@ -482,13 +478,9 @@ private fun NewsDetailContentPreview() {
 ```kotlin
 package net.mercadosocial.moneda.features.news.ui
 
+// The list is not a route: it is the body of the home screen's "Highlighted" tab (features/home), which
+// pushes Routes.NewsDetail. A list that is its own destination gets an entry here like the detail.
 fun EntryProviderScope<NavKey>.newsEntries(backStack: NavBackStack<NavKey>) {
-    entry<Routes.News> {
-        NewsScreen(
-            onNewsClick = { backStack.add(Routes.NewsDetail(id = it.id)) },
-            onChangeNodeClick = { backStack.add(Routes.NodeSelection) },
-        )
-    }
     entry<Routes.NewsDetail> { route ->
         NewsDetailScreen(
             viewModel = koinViewModel(parameters = { parametersOf(route.id) }),
@@ -539,11 +531,12 @@ viewModelOf(::NewsViewModel)
 viewModelOf(::NewsDetailViewModel)
 
 // shared/navigation/Routes.kt
-@Serializable data object News : Routes
 @Serializable data class NewsDetail(val id: String) : Routes
 // ...and in navSavedStateConfiguration:
-subclass(Routes.News::class, Routes.News.serializer())
 subclass(Routes.NewsDetail::class, Routes.NewsDetail.serializer())
+
+// features/home/ui/HomeScreen.kt — a feature whose list is a home tab plugs its screen in here
+HomeTab.Highlighted -> NewsScreen(onNewsClick = onNewsClick, onMenu = openDrawer, contentWindowInsets = tabContentInsets)
 
 // shared/navigation/Navigation.kt — inside entryProvider { }
 newsEntries(backStack)
@@ -587,7 +580,7 @@ class NewsRepositoryTest {
 
     private val env = TestEnvironment { respondJson(NEWS_JSON) }
     private val dao = FakeNewsDao()
-    private val nodesRepository = NodesRepository(NodesRemoteDS(env.client), env.nodeCacheDS)
+    private val nodesRepository = NodesRepository(NodesRemoteDS(env.client), env.nodeCacheDS, testApiEndpoint)
     private val repository = NewsRepository(dao, NewsRemoteDS(env.client), nodesRepository, testApiEndpoint)
 
     @Test

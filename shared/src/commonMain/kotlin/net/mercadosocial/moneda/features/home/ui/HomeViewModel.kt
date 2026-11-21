@@ -1,0 +1,143 @@
+package net.mercadosocial.moneda.features.home.ui
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import mes_mobile_app.shared.generated.resources.Res
+import mes_mobile_app.shared.generated.resources.no_app_to_open_link
+import net.mercadosocial.moneda.features.home.domain.WhatsNewUseCase
+import net.mercadosocial.moneda.features.nodes.data.NodesRepository
+import net.mercadosocial.moneda.features.nodes.domain.Node
+import net.mercadosocial.moneda.features.nodes.domain.SocialProfile
+import net.mercadosocial.moneda.shared.ui.UiError
+import net.mercadosocial.moneda.shared.ui.UserMessage
+import net.mercadosocial.moneda.util.AppInfo
+
+/** Bottom-bar tabs, in the legacy order. */
+enum class HomeTab { MemberCard, Entities, Highlighted }
+
+/** What the drawer shows for the selected node (spec `app-shell`). */
+data class DrawerModel(
+    val nodeName: String,
+    val showAccountHeader: Boolean,
+    val infoPageUrl: String?,
+    val contactEmail: String?,
+    val webpageLink: String?,
+    val socialProfiles: List<SocialProfile>,
+    val appVersion: String,
+) {
+    val showContact: Boolean get() = contactEmail != null || webpageLink != null
+}
+
+sealed interface WhatsNewDialog {
+    /** Shown once after an update to a version with notes. */
+    data class CurrentVersion(val notes: VersionNotes) : WhatsNewDialog
+    /** Opened from the drawer. */
+    data class AllVersions(val notes: List<VersionNotes>) : WhatsNewDialog
+}
+
+/**
+ * The home screen's tabs and drawer, driven by the selected node. The selected tab is kept in
+ * [SavedStateHandle], so it survives process death.
+ */
+class HomeViewModel(
+    nodesRepository: NodesRepository,
+    private val whatsNew: WhatsNewUseCase,
+    appInfo: AppInfo,
+    private val savedState: SavedStateHandle,
+) : ViewModel() {
+
+    companion object {
+        private const val SELECTED_TAB = "selected_tab"
+    }
+
+    private val selectedTab = savedState.getStateFlow(SELECTED_TAB, HomeTab.Entities.name)
+    private val whatsNewDialog = MutableStateFlow<WhatsNewDialog?>(null)
+    private val messages = MutableStateFlow<List<UserMessage>>(emptyList())
+
+    data class UiState(
+        val tabs: List<HomeTab> = listOf(HomeTab.Entities, HomeTab.Highlighted),
+        val selectedTab: HomeTab = HomeTab.Entities,
+        /** The selected node; the screen keys the tabs' saved state on it. */
+        val nodeId: Long? = null,
+        /** Null until a node is stored. */
+        val drawer: DrawerModel? = null,
+        val whatsNew: WhatsNewDialog? = null,
+        val messages: List<UserMessage> = emptyList(),
+    )
+
+    val state: StateFlow<UiState> =
+        combine(nodesRepository.selectedNode, selectedTab, whatsNewDialog, messages) { node, tabName, dialog, messages ->
+            val tabs = tabsFor(node)
+            UiState(
+                tabs = tabs,
+                selectedTab = HomeTab.entries.firstOrNull { it.name == tabName && it in tabs } ?: HomeTab.Entities,
+                nodeId = node?.id,
+                drawer = node?.let { drawerFor(it, appInfo.versionName) },
+                whatsNew = dialog,
+                messages = messages,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState())
+
+    init {
+        whatsNew.pendingVersion(versionNotes.map { it.versionCode })?.let { code ->
+            whatsNew.markSeen(code)
+            whatsNewDialog.value = WhatsNewDialog.CurrentVersion(versionNotes.first { it.versionCode == code })
+        }
+        // Back to Entities when another node is chosen (legacy: node change → entities tab), and when the
+        // selected tab disappears (the node disabled the member card), for good, as the legacy app did.
+        // The home entry is kept across a node change (same route), so this ViewModel sees it.
+        viewModelScope.launch {
+            var lastNodeId: Long? = null
+            nodesRepository.selectedNode.collect { node ->
+                val nodeChanged = lastNodeId != null && node?.id != lastNodeId
+                lastNodeId = node?.id
+                if (nodeChanged || selectedTab.value !in tabsFor(node).map { it.name }) {
+                    savedState[SELECTED_TAB] = HomeTab.Entities.name
+                }
+            }
+        }
+    }
+
+    fun onTabSelected(tab: HomeTab) {
+        savedState[SELECTED_TAB] = tab.name
+    }
+
+    fun onWhatsNewClick() {
+        whatsNewDialog.value = WhatsNewDialog.AllVersions(versionNotes)
+    }
+
+    fun onWhatsNewDismissed() {
+        whatsNewDialog.value = null
+    }
+
+    /** The screen could not open a drawer link (no app handles it). */
+    fun onLinkNotOpened() {
+        messages.update { it + UserMessage(UiError.Resource(Res.string.no_app_to_open_link)) }
+    }
+
+    fun onMessageShown(id: Long) = messages.update { list -> list.filterNot { it.id == id } }
+
+    private fun tabsFor(node: Node?): List<HomeTab> = buildList {
+        if (node?.memberCardEnabled == true) add(HomeTab.MemberCard)
+        add(HomeTab.Entities)
+        add(HomeTab.Highlighted)
+    }
+
+    private fun drawerFor(node: Node, appVersion: String) = DrawerModel(
+        nodeName = node.name,
+        showAccountHeader = node.selfRegisterAllowed,
+        infoPageUrl = node.infoPageUrl,
+        contactEmail = node.contactEmail,
+        webpageLink = node.webpageLink,
+        socialProfiles = node.socialProfiles,
+        appVersion = appVersion,
+    )
+}

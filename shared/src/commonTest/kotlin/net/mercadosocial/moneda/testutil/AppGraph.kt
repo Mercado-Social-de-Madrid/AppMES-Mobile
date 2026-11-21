@@ -17,7 +17,7 @@ class AppGraph {
         if (request.url.encodedPath.endsWith("/nodes/")) respondJson(NODES_JSON) else respondJson(NEWS_JSON)
     }
     val newsDao = FakeNewsDao()
-    val nodesRepository = NodesRepository(NodesRemoteDS(env.client), env.nodeCacheDS)
+    val nodesRepository = NodesRepository(NodesRemoteDS(env.client), env.nodeCacheDS, testApiEndpoint)
     val newsRepository = NewsRepository(newsDao, NewsRemoteDS(env.client), nodesRepository, testApiEndpoint)
     val refreshAllData = RefreshAllDataUseCase(nodesRepository, newsRepository, SyncCacheDS(env.settings, testJson), env.contentLanguage)
     val changeNode = ChangeNodeUseCase(nodesRepository, refreshAllData)

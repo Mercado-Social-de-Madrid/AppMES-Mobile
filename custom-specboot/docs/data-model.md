@@ -18,7 +18,7 @@ Settings) → domain model (`<X>`), per `docs/architecture/02-data-layer.md`.
 
 | Entity | API source | KMP storage (target) | Description |
 |--------|-----------|----------------------|-------------|
-| Node | `nodes/`, `nodes/{id}` | Settings via `NodeCacheDS`: `selected_node` and the visible-node list `nodes` (JSON) | A territorial Social Market; scopes all content |
+| Node | `nodes/` (the list carries every field; `nodes/{id}` is not needed) | Settings via `NodeCacheDS`: `selected_node` and the visible-node list `nodes` (JSON); stored fields: id, name, shortname, enabled langs, contact e-mail, website, info page, self-register and member-card flags, social profiles (logo URL resolved against the media URL) | A territorial Social Market; scopes all content |
 | Entity (provider) | `nodes/{n}/providers/`, `.../{id}`, `provider/` | Room | ESS business/organisation with location, categories, gallery, benefit |
 | Category | `nodes/{n}/categories/` | Room | Entity category (with colour); default set bundled in `assets/data/categories_default.json` |
 | Offer | `nodes/{n}/offers/?limit=100`, `.../{id}` | Room | Discount/offer published by an entity ("novelty") |
@@ -189,6 +189,7 @@ erDiagram
    The KMP Android app ships with the same `applicationId`, so each key must be explicitly
    **migrated or deliberately dropped** (documented in the feature's change) — never silently ignored.
    Migrations run once from `MesApp` in `migration/LegacyDataMigration` (androidMain; doc 05).
-   Status: `current_node` → migrated to `NodeCacheDS` (a legacy node without `enabled_langs` counts as
-   `["es"]`). All other keys: pending, owned by the features not yet migrated.
+   Status: `current_node` → migrated to `NodeCacheDS` with its menu fields (a legacy node without
+   `enabled_langs` counts as `["es"]`); `last_version_changes_seen` → dropped (removed). All other keys:
+   pending, owned by the features not yet migrated.
 5. Room schema changes always bump the version with a commented `AutoMigration`; no destructive migration.

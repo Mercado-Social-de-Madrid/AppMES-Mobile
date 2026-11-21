@@ -13,7 +13,7 @@ fun EntryProviderScope<NavKey>.nodesEntries(backStack: NavBackStack<NavKey>, onN
         NodeSelectionScreen(
             onNodeSelected = { node ->
                 onNodeSelected(node)
-                backStack.replaceAll(listOf(Routes.News))           // back from the news list leaves the app
+                backStack.replaceAll(listOf(Routes.Home))           // back leaves the app; HomeViewModel returns to Entities
             },
             onBack = if (backStack.size > 1) ({ backStack.removeLastOrNull() }) else null,
         )

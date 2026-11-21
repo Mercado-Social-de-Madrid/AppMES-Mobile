@@ -1,6 +1,7 @@
 package net.mercadosocial.moneda
 
 import android.content.Context
+import androidx.lifecycle.SavedStateHandle
 import com.russhwolf.settings.Settings
 import net.mercadosocial.moneda.migration.LegacyDataMigration
 import org.koin.core.annotation.KoinExperimentalAPI
@@ -19,7 +20,10 @@ class KoinGraphTest {
         module {
             includes(appModule(AppConfig(isDebug = true)), dataModule, viewModelsModule, platformModule)
         }.verify(
-            extraTypes = listOf(Context::class),               // provided by androidContext() at start
+            extraTypes = listOf(
+                Context::class,                                // provided by androidContext() at start
+                SavedStateHandle::class,                       // provided by the ViewModel store when created
+            ),
             // Values passed explicitly inside these lambda definitions only, so a missing Boolean or Settings
             // binding anywhere else still fails. (Koin's verify always accepts String, e.g. ApiEndpoint's baseUrl.)
             injections = injectedParameters(

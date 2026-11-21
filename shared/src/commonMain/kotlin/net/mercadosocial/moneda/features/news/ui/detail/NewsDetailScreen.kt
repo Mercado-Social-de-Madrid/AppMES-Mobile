@@ -35,6 +35,7 @@ import net.mercadosocial.moneda.shared.ui.TopBarTitle
 import net.mercadosocial.moneda.shared.ui.UnknownErrorView
 import net.mercadosocial.moneda.shared.ui.asString
 import net.mercadosocial.moneda.theme.AppTheme
+import net.mercadosocial.moneda.util.tryOpenUri
 import net.mercadosocial.moneda.util.preview_demo_data.news1
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -52,7 +53,7 @@ fun NewsDetailScreen(
     LaunchedEffect(action) {
         val handled = action
         when (handled) {
-            is NewsDetailViewModel.UiAction.OpenLink -> uriHandler.openUri(handled.url)
+            is NewsDetailViewModel.UiAction.OpenLink -> if (!uriHandler.tryOpenUri(handled.url)) viewModel.onLinkNotOpened()
             NewsDetailViewModel.UiAction.None -> return@LaunchedEffect
         }
         viewModel.onActionDone(handled)

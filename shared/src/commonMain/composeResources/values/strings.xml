@@ -13,10 +13,30 @@
     <string name="change_social_market">Cambiar Mercado Social</string>
     <string name="nodes_empty">No hay ningún Mercado Social disponible.</string>
     <!-- News -->
-    <string name="news_title">Noticias · %1$s</string>
     <string name="news_mes">Noticia del MES</string>
     <string name="news_empty">De momento no hay noticias.\n¡En breve lanzaremos la primera!</string>
     <string name="news_not_found">No se ha encontrado la noticia</string>
     <string name="news_image">Imagen de la noticia</string>
     <string name="invalid_link">El enlace no es válido</string>
+    <!-- Shared UI -->
+    <string name="no_app_to_open_link">No hay ninguna aplicación que pueda abrir este enlace</string>
+    <!-- Home -->
+    <string name="entities">Entidades</string>
+    <string name="highlighted">Destacados</string>
+    <string name="member_card">Carnet soci@</string>
+    <string name="coming_soon">Próximamente en esta versión de la app</string>
+    <string name="open_menu">Abrir menú</string>
+    <string name="enter">Entrar</string>
+    <string name="social_market">Mercado Social: %1$s</string>
+    <string name="contact">Contacto</string>
+    <string name="email">Email</string>
+    <string name="web">Página web</string>
+    <string name="contact_email_subject">Contacto desde la app</string>
+    <string name="about_app">Sobre la app</string>
+    <string name="whats_new">Novedades de la versión</string>
+    <string name="whats_new_last_versions">Novedades en las últimas versiones</string>
+    <string name="whats_new_current_version">Novedades en la versión actual</string>
+    <string name="version_x">Versión: %1$s</string>
+    <string name="changes_4_8_0">- Nueva identidad. Cambio de logo e imágenes\n- Mejorada la interfaz en pantallas grandes</string>
+    <string name="changes_4_7_4">- Búsqueda semántica de entidades por productos o servicios (para más información abre el filtro en el icono de la lupa)\n- Añadida información de categorías de entidades\n- Mejorada la velocidad en la carga de entidades\n- Se añade esta misma ventana de información si hay novedades importantes en una nueva versión de la app\n- Adaptación del diseño "borde a borde" para teléfonos con últimas versiones de Android</string>
 </resources>

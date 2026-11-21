@@ -20,6 +20,6 @@ class DeepLinkHolder {
 
 /**
  * Maps a supported URL to the back stack to show, or null for an unknown URL. No URL is mapped yet:
- * invitation, news and offer links are added by the features that own them.
+ * member-check (`/socia/`), news and offer links are added by the features that own them.
  */
 fun parseDeepLink(url: String): List<Routes>? = null

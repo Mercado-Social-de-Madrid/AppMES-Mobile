@@ -5,7 +5,7 @@ context: |
 
   Kotlin Multiplatform (Android + iOS, Compose Multiplatform) app for the Mercado Social network of the
   Social and Solidarity Economy: browse entities (list, map, filters, semantic search), news and offers,
-  member card, profile and invitations, scoped per territorial node. It is an incremental migration of the
+  member card and profile, scoped per territorial node. It is an incremental migration of the
   legacy Java Android app (/home/julio/AndroidstudioProjects/MES_Android, read-only reference) following the
   binding architecture spec in docs/architecture/ and the phased plan in docs/plan.md.
 
@@ -13,7 +13,7 @@ context: |
 
   | Repo/Module | Stack | Change frequency |
   |-------------|-------|-----------------|
-  | MES_Mobile_App/shared | KMP library: Compose MP + Material 3, Ktor, Room 3, Settings, Koin, Napier | High |
+  | MES_Mobile_App/shared | KMP library: Compose MP + Material 3, Ktor, Room 3, Settings, Koin, Kermit | High |
   | MES_Mobile_App/androidApp | Android app module (Application, MainActivity, manifest only) | Low |
   | MES_Mobile_App/iosApp | Xcode project, Swift entry point calling MainViewController() | Low |
   | MES_Mobile_App/docs | Architecture spec (binding) and migration plan/status | Medium |

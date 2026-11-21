@@ -11,7 +11,7 @@ incrementally, replicating the architecture of the Festiverso KMP project (`~/KM
 | 0b. Validate spec with a real feature in `:shared` | ✅ Android (2026-11-20) — News + Nodes built, 89 host + 7 device tests, verified on emulators (Android 8.1 and 15); ⏳ iOS needs a Mac |
 | 1. Inventory of the Java app | ✅ Inventory written (2026-11-20, `docs/migration/inventory.md`); decisions in §7, all questions settled |
 | 2. Release pipeline (internal testing track) | ⬜ Not started |
-| 3. Feature-by-feature migration to parity | ⬜ Not started |
+| 3. Feature-by-feature migration to parity | 🔄 U1 app shell done on Android (2026-11-20, `migrate-app-shell`); next U2 + U3 |
 | 4. Parity release replacing the legacy app | ⬜ Not started |
 
 ### Done so far
@@ -133,4 +133,4 @@ When every unit is done:
 
 1. Verify iOS on a Mac: `./gradlew :shared:iosSimulatorArm64Test`, then build and run `iosApp` in Xcode.
 2. Phase 2: signing and the Play internal testing track.
-3. Start Phase 3 with unit U1 (app shell and node menu), following the order in the inventory §4.
+3. Continue Phase 3 with U2 + U3 (categories and entities list), following the order in the inventory §4.

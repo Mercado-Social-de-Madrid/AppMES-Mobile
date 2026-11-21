@@ -26,7 +26,7 @@ class NewsViewModelTest : ViewModelTest() {
     private val graph = AppGraph().apply {
         nodesRepository.selectNode(Node(id = 2, name = "Madrid", shortname = "mad"))
     }
-    private val viewModel = NewsViewModel(graph.newsRepository, graph.refreshAllData, graph.nodesRepository)
+    private val viewModel = NewsViewModel(graph.newsRepository, graph.refreshAllData)
 
     private suspend fun ReceiveTurbine<NewsViewModel.UiState>.awaitUntil(predicate: (NewsViewModel.UiState) -> Boolean): NewsViewModel.UiState {
         var state = awaitItem()
@@ -59,7 +59,6 @@ class NewsViewModelTest : ViewModelTest() {
             assertEquals("96", state.news.first().id)
             assertFalse(state.loading)
             assertFalse(state.isEmpty)
-            assertEquals("Madrid", state.nodeName)
         }
     }
 

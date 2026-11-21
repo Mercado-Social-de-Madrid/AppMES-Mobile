@@ -20,4 +20,17 @@ data class NodeResponse(
     @SerialName("shortname") val shortname: String,
     @SerialName("visible") val visible: Boolean = true,
     @SerialName("enabled_langs") val enabledLangs: List<String>? = null,
+    @SerialName("contact_email") val contactEmail: String? = null,
+    @SerialName("webpage_link") val webpageLink: String? = null,
+    @SerialName("info_page_url") val infoPageUrl: String? = null,
+    @SerialName("self_register_allowed") val selfRegisterAllowed: Boolean = false,
+    @SerialName("member_card_enabled") val memberCardEnabled: Boolean = true,
+    @SerialName("social_profiles") val socialProfiles: List<SocialProfileResponse>? = null,
+)
+
+@Serializable
+data class SocialProfileResponse(
+    @SerialName("name") val name: String = "",
+    @SerialName("url") val url: String? = null,
+    @SerialName("logo") val logo: String? = null,
 )

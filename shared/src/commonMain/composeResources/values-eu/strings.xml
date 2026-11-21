@@ -13,10 +13,30 @@
     <string name="change_social_market">Merkatu Soziala Aldatu</string>
     <string name="nodes_empty">Ez dago Merkatu Sozialik eskuragarri.</string>
     <!-- News -->
-    <string name="news_title">Albisteak · %1$s</string>
     <string name="news_mes">MESen albistea</string>
     <string name="news_empty">Oraingoz ez dago albisterik.\nLaster lehenengoa abiaraziko dugu!</string>
     <string name="news_not_found">Ez da albistea aurkitu</string>
     <string name="news_image">Albistearen irudia</string>
     <string name="invalid_link">Esteka baliogabea da</string>
+    <!-- Shared UI -->
+    <string name="no_app_to_open_link">Ez dago esteka hau ireki dezakeen aplikaziorik</string>
+    <!-- Home -->
+    <string name="entities">Entitateak</string>
+    <string name="highlighted">Nabarmenduak</string>
+    <string name="member_card">Bazkide txartela</string>
+    <string name="coming_soon">Laster aplikazioaren bertsio honetan</string>
+    <string name="open_menu">Menua ireki</string>
+    <string name="enter">Sartu</string>
+    <string name="social_market">Merkatu Soziala: %1$s</string>
+    <string name="contact">Kontaktua</string>
+    <string name="email">Emaila</string>
+    <string name="web">Webgunea</string>
+    <string name="contact_email_subject">Aplikaziotik kontaktua</string>
+    <string name="about_app">Aplikazioari buruz</string>
+    <string name="whats_new">Bertsioaren berriak</string>
+    <string name="whats_new_last_versions">Azken bertsioetako berriak</string>
+    <string name="whats_new_current_version">Uneko bertsioaren berriak</string>
+    <string name="version_x">Bertsioa: %1$s</string>
+    <string name="changes_4_8_0">- Identitate berria. Logotipo eta irudi aldaketak.\n- Pantaila handietan interfazea hobetu da.</string>
+    <string name="changes_4_7_4">- Erakundeen bilaketa semantikoa produktu edo zerbitzuen arabera (informazio gehiagorako ireki filtroa luparen ikonoan)\n- Erakundeen kategoria informazioa gehituta\n- Erakundeen karga abiadura hobetuta\n- Informazio leiho hau bera gehitzen da aplikazioaren bertsio berri batean berrikuntza garrantzitsuak badaude\n- Android-en azken bertsioak dituzten telefonoetarako ertzetik ertzerako diseinua egokitu da</string>
 </resources>

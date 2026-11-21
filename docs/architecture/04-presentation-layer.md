@@ -287,7 +287,7 @@ fun ProductsScreen(
 
 | Component | Role |
 |---|---|
-| `AppScaffold` | `Scaffold` + top app bar (title, back button, `actions`) + `snackbarHostState` + optional drawer/bottom bar |
+| `AppScaffold` | `Scaffold` + top app bar (title, back **or** menu button: `onBack` / `onMenu`, `actions`) + `snackbarHostState` + `contentWindowInsets` (a home tab drops the bottom side, see "Home screen") |
 | `TopBarTitle` | Standard title text for the top bar |
 | `LoadingIndicator(enabled)` | Centered progress indicator |
 | `UnknownErrorView` | Error placeholder with optional retry |
@@ -404,8 +404,9 @@ fun Navigation(viewModel: NavigationViewModel = koinViewModel()) {
         ),
         entryProvider = entryProvider {
             nodesEntries(backStack, onNodeSelected = viewModel::onNodeSelected)
-            authEntries(backStack)
+            homeEntries(backStack)
             newsEntries(backStack)
+            authEntries(backStack)
         },
     )
 }
@@ -417,8 +418,8 @@ leaves the back stack. The entries receive it as a callback (`onNodeSelected`).
 
 `NavigationViewModel`:
 
-- `startRoute`: `Routes.NodeSelection` while no node is selected (first launch), otherwise `Routes.Home`
-  (`Routes.News` until a home screen exists). When it starts with a node, it also runs `RefreshAllDataUseCase`.
+- `startRoute`: `Routes.NodeSelection` while no node is selected (first launch), otherwise `Routes.Home`.
+  When it starts with a node, it also runs `RefreshAllDataUseCase`.
   It is computed synchronously from `NodesRepository` (Settings reads are synchronous), so there is no
   loading state. The node can be changed later from the menu (`ChangeNodeUseCase`, doc 03).
 - `onResumed()`: called on every resume. Changing the app language recreates the activity but keeps this
@@ -429,6 +430,26 @@ leaves the back stack. The entries receive it as a callback (`onNodeSelected`).
   login (and, once the auth feature exists, runs `LogoutUseCase` to clear user data). If anonymous browsing is allowed, this becomes
   "back to Home + push Login"; settle it when the auth feature is migrated.
 - Observes `DeepLinkHolder` and emits `UiAction.OpenDeepLink(routes)` (below).
+
+### Home screen (`features/home/`)
+
+`Routes.Home` is the start destination once a node is selected. `HomeScreen` owns the node drawer
+(`ModalNavigationDrawer` + `AppDrawer`) and a `Scaffold` with the bottom bar (`NavigationBar`); the tabs are
+**not routes**. `HomeViewModel` decides which tabs exist (from node flags) and keeps the selected one in
+`SavedStateHandle`. Rules:
+
+- A feature whose list is a tab passes its screen to `HomeScreen`'s `when (state.selectedTab)`; the screen
+  keeps its own `AppScaffold` with `onMenu` (opens the drawer) and `contentWindowInsets` without the bottom
+  side, because the outer `Scaffold` (`contentWindowInsets = WindowInsets(0, 0, 0, 0)`) already pads for the
+  bottom bar. Tab ViewModels live in the `Home` entry's store.
+- Each tab body is wrapped in `rememberSaveableStateHolder().SaveableStateProvider("<nodeId>:<tab>")`, so its
+  scroll survives tab switches and a new node starts fresh.
+- Details are pushed on the app back stack above `Home`; back from `Home` leaves the app.
+- `replaceAll(listOf(Routes.Home))` while a `Home` entry exists **keeps that entry** (a `data object` route is
+  the same key), with its ViewModel and saved state. Whatever must reset on a node change is reset by the
+  ViewModel when the node id changes (`HomeViewModel` returns to the Entities tab).
+- `drawerContent` always renders a `ModalDrawerSheet`, even before the node is read: an empty drawer content
+  measures 0 wide and the drawer then starts on screen.
 
 Transitions: `NavDisplay`'s defaults. Customize with `transitionSpec` / `popTransitionSpec` only when a
 screen needs it.
