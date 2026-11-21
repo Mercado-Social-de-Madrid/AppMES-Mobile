@@ -30,9 +30,10 @@ open on the "Entities" tab.
 
 ### Requirement: Tab contents
 
-The "Highlighted" tab SHALL show the node's news list. Until their units are migrated, the "Entities" and
-"Member card" tabs SHALL show a placeholder saying the section is coming soon. Each tab SHALL keep its
-state (such as the scroll position) when the user switches tabs and comes back.
+The "Highlighted" tab SHALL show the node's news list and the "Entities" tab SHALL show the node's
+entities list. Until its unit is migrated, the "Member card" tab SHALL show a placeholder saying the section
+is coming soon. Each tab SHALL keep its state (such as the scroll position and, on "Entities", the applied
+filter) when the user switches tabs and comes back.
 
 #### Scenario: Highlighted shows the news
 
@@ -40,9 +41,14 @@ state (such as the scroll position) when the user switches tabs and comes back.
 - **THEN** the node's news list is shown, and opening an item shows its detail; back returns to
   "Highlighted"
 
-#### Scenario: Placeholder tab
+#### Scenario: Entities shows the entities list
 
 - **WHEN** the user selects "Entities"
+- **THEN** the node's entities list is shown
+
+#### Scenario: Placeholder tab
+
+- **WHEN** the user selects "Member card"
 - **THEN** a "coming soon" placeholder is shown
 
 #### Scenario: Back from the home screen
