@@ -113,8 +113,9 @@ topics (FCM), QR scanning, maps, image picking. `expect/actual` only for Room's 
 - Shared test infrastructure (`commonTest/.../testutil/`): `TestEnvironment` (the real `createHttpClient`
   over a `MockEngine` with a swappable `handler`, `MapSettings`, `NodeCacheDS`, fake language/secure
   storage), `AppGraph` (the whole data layer for ViewModel tests), `ViewModelTest` (sets
-  `Dispatchers.Main`), `FakeSecureStorage`, `FakeLanguageProvider`, `FakeAppInfo`, and `fixtureNode(shortname)` (a
-  fixture node as stored after a sync). Reuse them instead of re-wiring.
+  `Dispatchers.Main`), `FakeSecureStorage`, `FakeLanguageProvider`, `FakeAppInfo`, `fixtureNode(shortname)` (a
+  fixture node as stored after a sync), and `respondFixture(request)` (`FakeServer.kt`: the live-API fixtures by
+  path, what a full sync receives; add each newly synced resource there). Reuse them instead of re-wiring.
 - API fixtures live in `commonTest/.../fixtures/` as Kotlin string constants (common tests have no
   resource loading), captured from the live API with the capture date in the KDoc; synthetic additions
   are labelled as such.

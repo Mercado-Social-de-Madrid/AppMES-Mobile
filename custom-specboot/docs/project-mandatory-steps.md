@@ -26,7 +26,8 @@ Multiplatform, Android + iOS), beyond the generic ones in
   adding it. Versions go only in `gradle/libs.versions.toml`.
 - **Room schema change**: bump `AppDatabase.version`, add `AutoMigration(from = N, to = N+1)` with a
   one-line comment, build to regenerate `shared/schemas/`, and commit the new schema JSON.
-  Never use destructive migration.
+  Never use destructive migration. Add a verification task that upgrades over the previous version's build
+  on an emulator (doc 02, until `room3-testing` is approved).
 - **Koin wiring**: register every new DAO, RemoteDS, repository and use case in `dataModule` and
   every ViewModel in `viewModelsModule` (grouped by `// --- feature ---`); platform services in
   both `platformModule`s (`androidMain` **and** `iosMain`).

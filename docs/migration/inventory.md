@@ -35,8 +35,8 @@ U13 (invitations) and U14 (fediverse) were removed from the product and are list
 |---|---|---|---|---|---|
 | U0 | Foundations, nodes, sync, news | `App`, `NodeInteractor`, `SelectMESView`/`DialogSelectMES`, `NewsInteractor`, `NoveltyDetailActivity` (news part) | `nodes/`, `nodes/{id}`, `nodes/{n}/news/`, `.../{id}` | Node picker; content in the app language with the node's fallback (`Accept-Language`) | ✅ Phase 0b (Android) |
 | U1 | App shell and node menu | `MainActivity`, `MainPresenter`, `view_header_menu`, `NodeSocialProfileAdapter`, `InfoMesActivity`, `VersionChangesUtil` | none: the `nodes/` list already carries every node field (no `nodes/{id}` refresh) | Bottom bar (member card, entities, highlighted) and drawer; items shown per node flags: member card (`member_card_enabled`), account header (`self_register_allowed`), "The Social Market" page (`info_page_url`, opened in the in-app browser, 7.4), web (`webpage_link`); contact email (`contact_email`), node social profiles, "What's new" (all versions, and once after an update with notes), app version. Dropped: the hidden "user guide" and "open source repository" items, and the info screen's "Where to consume" button. The `/qr…` App Link dialog moved to U12 | ✅ `migrate-app-shell` (Android; iOS pending a Mac) |
-| U2 | Categories | `CategoriesInteractor`, `Category` | `nodes/{n}/categories/` | Default set bundled as `assets/data/categories_default.json` until the first sync; categories carry a colour | ⬜ |
-| U3 | Entities list, search and filters | `EntitiesFragment`, `EntitiesPresenter`, `EntitiesListFragment`, `EntitiesAdapter`, `FilterEntitiesFragment`, `FilterEntitiesPresenter`, `CategoriesFilterAdapter`, `EntityInteractor` | `nodes/{n}/providers/?search=&categories__in=` | Unfiltered list comes from the cache, **shuffled on each load**, and a background sync does not reshuffle the visible list. Text search is server-side semantic search (`similarity`, `exact_match`), shown in the server's order and never cached. Category filter is server-side (comma-separated ids). "Only favourites", "with benefits" and "with balance badge" are local filters. Clearing the filter reloads the cache | ⬜ |
+| U2 | Categories | `CategoriesInteractor`, `Category` | `nodes/{n}/categories/` | Default set bundled as `assets/data/categories_default.json` until the first sync; categories carry a colour. **Not ported:** the legacy app never read the bundled set (a wrapped object parsed as a list) and its ids are obsolete; categories are synced into Room with the other content, in API order | ✅ `migrate-entities-list` (Android; iOS pending a Mac) |
+| U3 | Entities list, search and filters | `EntitiesFragment`, `EntitiesPresenter`, `EntitiesListFragment`, `EntitiesAdapter`, `FilterEntitiesFragment`, `FilterEntitiesPresenter`, `CategoriesFilterAdapter`, `EntityInteractor` | `nodes/{n}/providers/?search=&categories__in=` | Unfiltered list comes from the cache, **shuffled on each load**, and a background sync does not reshuffle the visible list. Text search is server-side semantic search (`similarity`, `exact_match`), shown in the server's order and never cached. Category filter is server-side (comma-separated ids). "Only favourites", "with benefits" and "with balance badge" are local filters. Clearing the filter reloads the cache. **Deliberate differences:** inactive entities are hidden; the order is random per app session and node (stable across tabs, detail, remove filter and syncs; new entities slot in) instead of per load; the filter survives tab switches and is cleared on a node change; a filter with only benefits/badge filters the stored list without a request, so it works offline; the filter panel is a bottom sheet. Favourites wait for U10 | ✅ `migrate-entities-list` (Android; iOS pending a Mac) |
 | U4 | Entity detail | `EntityInfoActivity`, `EntityInfoPresenter`, `EntitiyOffersAdapter`, `ProviderSocialProfileAdapter`, gallery (`GalleryPagerFragment`, `GalleryFullScreenActivity`) | none: the entity comes from the cached list (`getEntityById` exists but is unused) | Info, categories, photo gallery with full-screen pager, the entity's offers, social profiles, node balance badge. **"Open in maps" in any maps app** (7.2). **Benefit is public** (7.1): shown to everyone, logged in or not. Benefit link: a web URL opens, an e-mail opens a mail (subject with the member id when logged in), anything else shows "invalid link" | ⬜ |
 | U5 | Entities map | `EntitiesMapFragment` (Google Maps) | same list as U3 | Markers for entities with coordinates, camera fitted to all markers, marker → detail. No "my location". Rendered with MapLibre Compose and OpenStreetMap-based tiles (7.3) | ⬜ |
 | U6 | Offers and the "Highlighted" list | `OfferInteractor`, `NoveltiesFragment`, `NoveltiesPresenter`, `NoveltiesAdapter`, `NoveltyDetailActivity` (offer part), `Novelty` | `nodes/{n}/offers/?limit=100`, `.../{id}` | One list merging offers and news, newest first by published date; offer detail with discount (% or price), validity dates, banner and provider. Asks for the notification permission (Android 13+) on this tab | ⬜ (news part done in U0) |
@@ -129,8 +129,8 @@ approved KMP library.
 ```mermaid
 flowchart LR
     U0[U0 Foundations ✅] --> U1[U1 App shell ✅]
-    U0 --> U2[U2 Categories]
-    U2 --> U3[U3 Entities list]
+    U0 --> U2[U2 Categories ✅]
+    U2 --> U3[U3 Entities list ✅]
     U3 --> U4[U4 Entity detail]
     U3 --> U5[U5 Map]
     U0 --> U6[U6 Offers + Highlighted]
@@ -151,7 +151,8 @@ Proposed order (each step usable on its own):
 
 1. ✅ **U1 App shell**: bottom bar + drawer with the node flags, so every later unit has a place. Brought
    the node's menu fields (the balance badge comes with U4) and the in-app browser.
-2. **U2 + U3 Categories and entities list** (the app's start tab in the legacy app).
+2. ✅ **U2 + U3 Categories and entities list** (the app's start tab in the legacy app). Brought the first
+   Room migration (version 2) and the first Compose UI tests.
 3. **U4 Entity detail** (public benefit, `MapLauncher`), then **U6 Offers + Highlighted** (offers embed
    their provider).
 4. **U7 Login/session** with the session migration (5.2).
@@ -178,8 +179,8 @@ Prefix `P` = `net.mercadosocial.moneda.`. Every key is either migrated or delibe
 | `P` + `shared_intro_seen_3` | bool | **Migrate** (do not show onboarding again) | U15 |
 | `P` + `member_card_intro_seen` | bool | **Migrate** | U11 |
 | `last_version_changes_seen` (no prefix) | int versionCode | ✅ Dropped (removed) by `LegacyDataMigration`; the KMP app keeps `whats_new_seen_version_code` | U1 |
-| `P` + `shared_categories_saved` | Category list JSON | Drop (cache; resynced) | U2 |
-| `P` + `shared_entities_cache` | Entity list JSON | Drop (cache; resynced into Room) | U3 |
+| `P` + `shared_categories_saved` | Category list JSON | ✅ Dropped (removed) by `LegacyDataMigration`; resynced into Room | U2 |
+| `P` + `shared_entities_cache` | Entity list JSON | ✅ Dropped (removed) by `LegacyDataMigration`; resynced into Room | U3 |
 | `P` + `shared_token_firebase_sent`, `P` + `shared_force_send_token_fcm_device` | bools | Drop (the token is never sent to the server) | U17 |
 | `P` + `multilang_topics_updated` | bool | Drop, but U17 must unsubscribe the pre-multilang topics `<shortname>_news` / `<shortname>_offers` once | U17 |
 | `shared_valid_test_code` | bool (dead `BlockActivity`) | Drop | — |
@@ -220,7 +221,7 @@ recorded from the live API, as in Phase 0b) for the rules below.
 
 | Unit | Rule |
 |---|---|
-| U3 | Unfiltered list: cache first, shuffled per load, background sync without reshuffle; search results in server order and never cached; local filters (favourites, benefits, badge) applied after server filters; categories joined by id |
+| U3 | ✅ Pinned (`ProvidersMappersTest`, `EntitiesRulesTest`, `EntitiesViewModelTest`, `ProvidersRepositoryTest`): stored list first, random per session (not per load), sync without reshuffle; search results in server order and never stored; local filters (benefits, badge) applied after server filters; categories joined by id; cover image, active benefit and search-marker rules. Favourites wait for U10 |
 | U4 | Benefit visibility (7.1): an active benefit is shown with and without a session; an inactive or missing one shows "no benefit currently". Benefit link classification (URL / e-mail / invalid); e-mail subject with or without a member id. `MapLauncher` URI building (7.2) |
 | U6 | Merge of offers and news sorted by published date, newest first; both parsed with the API datetime format |
 | U7 | `incorrect` → localized message; failed login keeps no session; session data without a token counts as logged out; node change logs out |

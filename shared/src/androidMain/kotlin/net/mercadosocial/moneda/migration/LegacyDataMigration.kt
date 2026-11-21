@@ -15,6 +15,7 @@ import net.mercadosocial.moneda.features.nodes.data.toDomainNode
  *
  * - `current_node` → migrated into [NodeCacheDS] (with its menu fields), then removed.
  * - `last_version_changes_seen` → dropped: the app keeps its own "What's new" record.
+ * - `shared_categories_saved`, `shared_entities_cache` → dropped: caches the first sync replaces (Room).
  * - Other legacy keys are left untouched until the feature that owns them is migrated.
  */
 class LegacyDataMigration(
@@ -28,11 +29,17 @@ class LegacyDataMigration(
         const val LEGACY_CURRENT_NODE = "net.mercadosocial.moneda.current_node"
         /** Written without the package prefix by the legacy `VersionChangesUtil`. */
         const val LEGACY_LAST_VERSION_CHANGES_SEEN = "last_version_changes_seen"
+        /** Legacy categories cache (JSON list, `CategoriesInteractor`). */
+        const val LEGACY_CATEGORIES_SAVED = "net.mercadosocial.moneda.shared_categories_saved"
+        /** Legacy entities cache (JSON list, `EntityInteractor`); can be about 1 MB. */
+        const val LEGACY_ENTITIES_CACHE = "net.mercadosocial.moneda.shared_entities_cache"
     }
 
     fun migrate() {
         migrateCurrentNode()
         legacyPrefs.remove(LEGACY_LAST_VERSION_CHANGES_SEEN)
+        legacyPrefs.remove(LEGACY_CATEGORIES_SAVED)
+        legacyPrefs.remove(LEGACY_ENTITIES_CACHE)
     }
 
     private fun migrateCurrentNode() {

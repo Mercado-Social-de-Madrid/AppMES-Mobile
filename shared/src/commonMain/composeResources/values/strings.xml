@@ -39,4 +39,24 @@
     <string name="version_x">Versión: %1$s</string>
     <string name="changes_4_8_0">- Nueva identidad. Cambio de logo e imágenes\n- Mejorada la interfaz en pantallas grandes</string>
     <string name="changes_4_7_4">- Búsqueda semántica de entidades por productos o servicios (para más información abre el filtro en el icono de la lupa)\n- Añadida información de categorías de entidades\n- Mejorada la velocidad en la carga de entidades\n- Se añade esta misma ventana de información si hay novedades importantes en una nueva versión de la app\n- Adaptación del diseño "borde a borde" para teléfonos con últimas versiones de Android</string>
+
+    <!-- entities (legacy texts) -->
+    <string name="search">Buscar</string>
+    <string name="with_benefits">Con ventajas para socias</string>
+    <string name="with_badge">Con distintivo</string>
+    <string name="categories">Categorías</string>
+    <string name="apply_filters">Aplicar filtros</string>
+    <string name="remove_filter">Borrar filtro</string>
+    <string name="empty_state_text_entities">No se ha encontrado ninguna entidad con esos criterios de búsqueda…</string>
+    <string name="search_result">Resultado de la búsqueda</string>
+    <string name="search_result_exact_match">Resultado por coincidencia exacta de la palabra buscada en el nombre, descripción o productos/servicios de la entidad</string>
+    <string name="search_result_similarity">Resultado por similitud semántica. Grado de aproximación: %1$s</string>
+    <string name="similarity_level_low">Bajo</string>
+    <string name="similarity_level_medium">Medio</string>
+    <string name="similarity_level_high">Alto</string>
+    <string name="similarity_level_unknown">---</string>
+    <string name="semantic_search">Búsqueda semántica</string>
+    <string name="semantic_search_info">Esta función mejora notablemente los resultados de búsquedas ya que no solo busca por palabras exactas si no que permite encontrar entidades por aproximaciones en el significado de sus productos y servicios.\n\nAl hacer búsquedas de texto, ahora aparecerán los resultados de entidades por orden de relevancia y nuevos iconos indicadores. Pulsando en ellos podrás ver la explicación de ese resultado.</string>
+    <!-- entities (new) -->
+    <string name="entity_image">Imagen de la entidad</string>
 </resources>

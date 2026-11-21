@@ -10,17 +10,20 @@ legacy app's Gson models (`MES_Android/app/src/main/java/net/mercadosocial/moned
 In the KMP app each entity below becomes DTO (`<X>Response`) → storage (Room `<X>Entity` or
 Settings) → domain model (`<X>`), per `docs/architecture/02-data-layer.md`.
 
-> Names below are the **domain** names. Room types carry the `Entity` suffix, so the provider
-> entity's Room type is `EntityEntity` unless a feature chooses a clearer domain name — decide it
-> once in the `entities` feature and record it here.
+> Names below are the **domain** names as the users and the legacy app say them. **Code naming of the
+> provider entity** (decided in the `entities` feature, U3): the data and domain types are called
+> `Provider` (`ProviderResponse`, `ProviderEntity`, `ProvidersDao`, `ProvidersRemoteDS`,
+> `ProvidersRepository`, `Provider`), after the API resource `providers/` and the offers' `provider`
+> field. That avoids `EntityEntity` and a clash with Room's `@Entity`. Screens, routes and strings keep the
+> user-facing word "entities" (`features/entities/`, `EntitiesScreen`, `Routes.EntityDetail`).
 
 ## Core Entities
 
 | Entity | API source | KMP storage (target) | Description |
 |--------|-----------|----------------------|-------------|
 | Node | `nodes/` (the list carries every field; `nodes/{id}` is not needed) | Settings via `NodeCacheDS`: `selected_node` and the visible-node list `nodes` (JSON); stored fields: id, name, shortname, enabled langs, contact e-mail, website, info page, self-register and member-card flags, social profiles (logo URL resolved against the media URL) | A territorial Social Market; scopes all content |
-| Entity (provider) | `nodes/{n}/providers/`, `.../{id}`, `provider/` | Room | ESS business/organisation with location, categories, gallery, benefit |
-| Category | `nodes/{n}/categories/` | Room | Entity category (with colour); default set bundled in `assets/data/categories_default.json` |
+| Entity (provider) | `nodes/{n}/providers/` (plain list, no paging: about 1.1 MB for 215 entities), `.../{id}`, `provider/` | Room (`ProviderEntity`): id, name, category ids (JSON list), cover image path (first gallery photo, else profile image), has-active-benefit flag, balance URL, latitude/longitude; detail fields are added by U4. **Inactive entities (`is_active: false`) are dropped** before storing and from search results (a deliberate change: the legacy app listed them) | ESS business/organisation with location, categories, gallery, benefit |
+| Category | `nodes/{n}/categories/` (plain list) | Room (`CategoryEntity`): id, name, colour, position (API order) | Entity category (with colour). The legacy bundled default set (`assets/data/categories_default.json`) is **not ported**: the legacy app never managed to read it (a wrapped object parsed as a list) and its ids are obsolete |
 | Offer | `nodes/{n}/offers/?limit=100`, `.../{id}` | Room | Discount/offer published by an entity ("novelty") |
 | News | `nodes/{n}/news/?limit=100`, `.../{id}/` | Room (`NewsEntity`) | News item published by the node ("novelty") |
 | Person (consumer) | `consumer/` | Settings (session) | Member consumer account |
@@ -165,7 +168,8 @@ erDiagram
     PERSON }o--o{ ENTITY : "fav_entities"
 ```
 
-- Categories are referenced by id from entities and resolved in the repository/mapper.
+- Categories are referenced by id from entities and resolved in the repository/mapper (`combine` of the two
+  DAO flows); ids not among the stored categories are dropped from the domain model.
 - Offers embed their provider entity; when stored, keep the provider id and resolve on read.
 - Favourites (`fav_entities`) are server-side on the account; any local-only favourite/read state
   goes in a separate entity (keyed by `nodeId`) so `replaceAll` doesn't wipe it.
@@ -190,6 +194,7 @@ erDiagram
    **migrated or deliberately dropped** (documented in the feature's change) — never silently ignored.
    Migrations run once from `MesApp` in `migration/LegacyDataMigration` (androidMain; doc 05).
    Status: `current_node` → migrated to `NodeCacheDS` with its menu fields (a legacy node without
-   `enabled_langs` counts as `["es"]`); `last_version_changes_seen` → dropped (removed). All other keys:
-   pending, owned by the features not yet migrated.
+   `enabled_langs` counts as `["es"]`); `last_version_changes_seen`, `shared_categories_saved` and
+   `shared_entities_cache` → dropped (removed; the first sync refills Room). All other keys: pending, owned
+   by the features not yet migrated.
 5. Room schema changes always bump the version with a commented `AutoMigration`; no destructive migration.

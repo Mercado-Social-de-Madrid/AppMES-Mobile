@@ -282,6 +282,14 @@ fun ProductsScreen(
 - A screen that must intercept the back gesture (e.g. a form with unsaved changes) uses `AppBackHandler`
   (doc 05). Ordinary back navigation is handled by `NavDisplay`.
 - Use Material 3 components only (see doc 08).
+- A side panel of filters (legacy end-side drawers) is a `ModalBottomSheet` (`skipPartiallyExpanded = true`):
+  Material 3 has no end-side modal drawer, and mirroring the start drawer through the layout direction breaks
+  RTL. The sheet edits a **draft** kept in `rememberSaveable`; only its "Apply" button hands the filter to the
+  ViewModel. Panel and dialog visibility are screen-local `rememberSaveable` state, not `UiState`.
+- When the state combines a user choice (a filter) with a result computed from it, the result carries the
+  choice it was computed for, so `UiState` never shows a new filter next to the previous list
+  (`EntitiesViewModel.ListResult`).
+- Keep a list's `LazyListState` above the loading/error `when`, so a reload keeps its scroll position.
 
 ### Shared UI (`shared/ui/`)
 
@@ -447,7 +455,9 @@ leaves the back stack. The entries receive it as a callback (`onNodeSelected`).
 - Details are pushed on the app back stack above `Home`; back from `Home` leaves the app.
 - `replaceAll(listOf(Routes.Home))` while a `Home` entry exists **keeps that entry** (a `data object` route is
   the same key), with its ViewModel and saved state. Whatever must reset on a node change is reset by the
-  ViewModel when the node id changes (`HomeViewModel` returns to the Entities tab).
+  ViewModel when the node id changes: `HomeViewModel` returns to the Entities tab, and a tab ViewModel
+  resets its own state (`EntitiesViewModel` clears the filter and draws a new order). The pattern is a
+  collector on `nodesRepository.selectedNode` started in `init` that remembers the last node id.
 - `drawerContent` always renders a `ModalDrawerSheet`, even before the node is read: an empty drawer content
   measures 0 wide and the drawer then starts on screen.
 

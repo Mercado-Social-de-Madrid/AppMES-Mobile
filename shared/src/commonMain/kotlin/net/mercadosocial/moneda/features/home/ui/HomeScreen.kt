@@ -52,6 +52,8 @@ import mes_mobile_app.shared.generated.resources.member_card
 import mes_mobile_app.shared.generated.resources.version_x
 import mes_mobile_app.shared.generated.resources.whats_new_current_version
 import mes_mobile_app.shared.generated.resources.whats_new_last_versions
+import net.mercadosocial.moneda.features.entities.domain.Provider
+import net.mercadosocial.moneda.features.entities.ui.EntitiesScreen
 import net.mercadosocial.moneda.features.news.domain.News
 import net.mercadosocial.moneda.features.news.ui.list.NewsScreen
 import net.mercadosocial.moneda.shared.ui.AppBackHandler
@@ -75,6 +77,7 @@ private val tabContentInsets: WindowInsets
 fun HomeScreen(
     viewModel: HomeViewModel = koinViewModel(),
     onNewsClick: (News) -> Unit,
+    onEntityClick: (Provider) -> Unit,
     onLoginClick: () -> Unit,
     onChangeNodeClick: () -> Unit,
 ) {
@@ -137,7 +140,11 @@ fun HomeScreen(
                             onMenu = openDrawer,
                             contentWindowInsets = tabContentInsets,
                         )
-                        HomeTab.Entities -> ComingSoonTab(Res.string.entities, onMenu = openDrawer)
+                        HomeTab.Entities -> EntitiesScreen(
+                            onEntityClick = onEntityClick,
+                            onMenu = openDrawer,
+                            contentWindowInsets = tabContentInsets,
+                        )
                         HomeTab.MemberCard -> ComingSoonTab(Res.string.member_card, onMenu = openDrawer)
                     }
                 }
@@ -177,7 +184,7 @@ private val HomeTab.icon: ImageVector
         HomeTab.Highlighted -> Icons.Filled.Star
     }
 
-/** Placeholder for the tabs whose unit is not migrated yet (U3 entities, U11 member card). */
+/** Placeholder for the tabs whose unit is not migrated yet (U11 member card). */
 @Composable
 private fun ComingSoonTab(title: StringResource, onMenu: () -> Unit) {
     AppScaffold(

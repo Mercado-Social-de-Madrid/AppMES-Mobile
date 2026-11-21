@@ -112,10 +112,21 @@ kotlin {
             implementation(libs.koin.test)
             implementation(libs.konsist)
         }
-        getByName("androidDeviceTest").dependencies {
-            implementation(libs.kotlin.test)
-            implementation(libs.androidx.testRunner)
-            implementation(libs.androidx.testExt.junit)
+        getByName("androidDeviceTest") {
+            kotlin.srcDir("src/composeUiTest/kotlin")          // Compose UI tests: device and iOS, never the JVM host
+            dependencies {
+                implementation(libs.kotlin.test)
+                implementation(libs.androidx.testRunner)
+                implementation(libs.androidx.testExt.junit)
+                implementation(libs.compose.uiTest)
+                implementation(libs.compose.uiTestManifest)
+            }
+        }
+        iosTest {
+            kotlin.srcDir("src/composeUiTest/kotlin")
+            dependencies {
+                implementation(libs.compose.uiTest)
+            }
         }
     }
 }

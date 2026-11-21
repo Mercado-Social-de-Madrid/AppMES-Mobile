@@ -39,4 +39,24 @@
     <string name="version_x">Bertsioa: %1$s</string>
     <string name="changes_4_8_0">- Identitate berria. Logotipo eta irudi aldaketak.\n- Pantaila handietan interfazea hobetu da.</string>
     <string name="changes_4_7_4">- Erakundeen bilaketa semantikoa produktu edo zerbitzuen arabera (informazio gehiagorako ireki filtroa luparen ikonoan)\n- Erakundeen kategoria informazioa gehituta\n- Erakundeen karga abiadura hobetuta\n- Informazio leiho hau bera gehitzen da aplikazioaren bertsio berri batean berrikuntza garrantzitsuak badaude\n- Android-en azken bertsioak dituzten telefonoetarako ertzetik ertzerako diseinua egokitu da</string>
+
+    <!-- entities (legacy texts) -->
+    <string name="search">Bilatu</string>
+    <string name="with_benefits">Bazkideentzako abantailekin</string>
+    <string name="with_badge">Ikurrarekin</string>
+    <string name="categories">Kategoriak</string>
+    <string name="apply_filters">Iragazkiak aplikatu</string>
+    <string name="remove_filter">Iragazkia ezabatu</string>
+    <string name="empty_state_text_entities">Ez da irizpide horiekin entitaterik aurkitu...</string>
+    <string name="search_result">Bilaketaren emaitza</string>
+    <string name="search_result_exact_match">Bilatutako hitzaren izen, deskribapen edo erakundearen produktu/zerbitzuetan bat datorren emaitza</string>
+    <string name="search_result_similarity">Antzekotasun semantikoaren arabera lortutako emaitza. Hurbiltasun maila: %1$s</string>
+    <string name="similarity_level_low">Baxua</string>
+    <string name="similarity_level_medium">Ertaina</string>
+    <string name="similarity_level_high">Altua</string>
+    <string name="similarity_level_unknown">---</string>
+    <string name="semantic_search">Bilaketa semantikoa…</string>
+    <string name="semantic_search_info">Funtzio honek nabarmen hobetzen ditu bilaketaren emaitzak, ez baitu hitz zehatzak bakarrik bilatzen, baizik eta erakundeak haien produktu eta zerbitzuen esanahiaren hurbiltasunagatik aurkitzea ahalbidetzen du.\n\nTestu bilaketak egiterakoan, orain erakundeen emaitzak garrantziaren arabera agertuko dira eta adierazle ikono berriak. Haiek sakatuz emaitza horren azalpena ikus dezakezu.</string>
+    <!-- entities (new) -->
+    <string name="entity_image">Entitatearen irudia</string>
 </resources>

@@ -287,7 +287,9 @@ data class ProductEntity(
   **separate entity/DAO** (`EventFav`/`EventFavDao`, `NewsReadEntity`/`NewsReadDao`), so
   `replaceAll` doesn't wipe it. When it refers to node-scoped content, its key includes `nodeId`.
 - Lists or nested objects in a column use a `@ColumnTypeConverter` in `database/converters.kt`
-  (comma-separated for `List<Int>`, JSON via kotlinx-serialization for objects).
+  (comma-separated for `List<Int>`, JSON via kotlinx-serialization for objects), registered on `AppDatabase`
+  with `@ColumnTypeConverters`. Free-text ids (`List<String>`) use the JSON `StringListConverter`, since no
+  separator is safe in them.
 - A feature with several DAOs puts them in `data/db/`.
 
 ### `AppDatabase`
@@ -325,7 +327,9 @@ fun getAppDatabase(builder: RoomDatabase.Builder<AppDatabase>): AppDatabase = bu
   `AutoMigrationSpec` (`@RenameColumn`, `@DeleteColumn`…) or, as a last resort, a manual `Migration`.
   **Never use destructive migration.**
 - Once the first migration exists, each new version gets a migration test against the committed
-  `schemas/` (Room's `MigrationTestHelper`).
+  `schemas/` (Room's `MigrationTestHelper`). Its artifact (`room3-testing`) is not in the catalog yet (doc 01);
+  until it is approved, each migration is verified on an emulator by installing the previous version's build,
+  storing content, and installing the new build over it, offline and online (first done for version 2).
 - Room 3 lives in the `androidx.room3` package (`room3-runtime`, `room3-compiler`, Gradle plugin
   `androidx.room3`). `Dispatchers.IO` in `commonMain` needs `import kotlinx.coroutines.IO`.
 - `getDatabaseBuilder(...)` is a plain function per platform (`androidMain` takes a `Context`; `iosMain` puts
@@ -444,6 +448,13 @@ Rules:
   and refreshed with a `loadX()` function after each write.
 - Values that are derived from configuration (such as `apiEndpoint.mediaUrl`) are passed to the mapper;
   mappers stay pure.
+- A server-side search that is shown but **not stored** (the entities search) is a plain
+  `suspend fun search(...): ApiResult<List<X>>` on the repository; it maps with the stored related data
+  (`categoriesRepository.getCategories()`) and never writes to Room.
+- Payload sizes: the API has no paging for node lists. The largest, `providers/`, is about 1.1 MB for
+  215 entities and is downloaded on every sync, like the legacy app. Ktor's timeouts above are enough, and
+  `RefreshAllDataUseCase` records each kind of content's failure on its own, so a timeout there never discards
+  the news.
 
 ### Content scope: territorial node and language
 

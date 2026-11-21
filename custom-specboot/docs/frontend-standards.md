@@ -67,6 +67,10 @@ wide windows; use window size classes when a layout needs to adapt.
   stored**; stored data is always shown (pattern: `NewsViewModel`).
 - Work that must outlive a screen (changing node and its sync) runs in `NavigationViewModel`: an entry's
   ViewModel is cleared when the entry leaves the back stack. The entry receives it as a callback.
+- A filter with server-side criteria (text search, categories) shows a one-shot request's result in the server's
+  order and never stores it; criteria the stored rows can answer are applied on the device, after the server
+  ones, so a filter with only those works offline (pattern: `EntitiesViewModel`). The applied filter lives in
+  `SavedStateHandle` (JSON), and a retry repeats the same request.
 - Remote images use Coil 3 `AsyncImage`; the singleton `ImageLoader` with `KtorNetworkFetcherFactory` is set
   once in `App()`.
 
@@ -75,7 +79,10 @@ wide windows; use window size classes when a layout needs to adapt.
 - ViewModel tests in `commonTest` (`kotlin-test`, `kotlinx-coroutines-test`, Turbine; real
   repositories over `MockEngine` + fake DAOs): state transitions, error mapping, messages, action
   emission and `onActionDone(handled)`. `parseDeepLink` is tested too.
-- No UI test framework is in the catalog yet; propose one before adding it.
+- Compose UI tests (`runComposeUiTest`, `org.jetbrains.compose.ui:ui-test`) live in `shared/src/composeUiTest/kotlin`,
+  compiled into the device and iOS test source sets only (doc 06). They drive a stateless `XContent(state, actions)`
+  with a hand-built state, find nodes by visible text or content description (a `testTag` constant only for nodes
+  with neither), and run with `./gradlew :shared:connectedAndroidDeviceTest`.
 
 ## Build and Type Checking
 
@@ -116,6 +123,11 @@ the environment it was verified against.
   screen before the first Custom Tab ("Use without an account"), and verified app links (YouTube) open the
   installed app instead of the tab. Both are expected; check the launching intent with
   `adb logcat -d | grep "START u0"`.
+- **Every list looks janky in `gfxinfo`** (2026-11-21, Android 15 and 8.1 emulators) → the emulators render with
+  SwiftShader (software GL): about 90% janky frames even on the simple news list → frame metrics on these
+  emulators say nothing about a list; check smoothness on real hardware.
+- **Typing into a Compose text field** (2026-11-21) → `adb shell input text pan` types into the focused field and
+  `adb shell input keyevent 66` sends the IME action (e.g. "Search").
 - **Planting legacy preferences** to test `LegacyDataMigration` on a debug build:
   `adb push file.xml /data/local/tmp/` then
   `adb shell run-as net.mercadosocial.moneda cp /data/local/tmp/file.xml shared_prefs/net.mercadosocial.moneda_preferences.xml`.

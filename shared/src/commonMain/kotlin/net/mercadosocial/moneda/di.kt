@@ -6,6 +6,13 @@ import net.mercadosocial.moneda.api.ApiEndpoint
 import net.mercadosocial.moneda.api.SessionHolder
 import net.mercadosocial.moneda.api.createHttpClient
 import net.mercadosocial.moneda.database.AppDatabase
+import net.mercadosocial.moneda.features.categories.data.CategoriesDao
+import net.mercadosocial.moneda.features.categories.data.CategoriesRemoteDS
+import net.mercadosocial.moneda.features.categories.data.CategoriesRepository
+import net.mercadosocial.moneda.features.entities.data.ProvidersDao
+import net.mercadosocial.moneda.features.entities.data.ProvidersRemoteDS
+import net.mercadosocial.moneda.features.entities.data.ProvidersRepository
+import net.mercadosocial.moneda.features.entities.ui.EntitiesViewModel
 import net.mercadosocial.moneda.features.home.data.WhatsNewCacheDS
 import net.mercadosocial.moneda.features.home.domain.WhatsNewUseCase
 import net.mercadosocial.moneda.features.home.ui.HomeViewModel
@@ -59,6 +66,16 @@ val dataModule = module {
         )
     }
 
+    // --- categories ---
+    single<CategoriesDao> { get<AppDatabase>().categoriesDao() }
+    singleOf(::CategoriesRemoteDS)
+    singleOf(::CategoriesRepository)
+
+    // --- entities ---
+    single<ProvidersDao> { get<AppDatabase>().providersDao() }
+    singleOf(::ProvidersRemoteDS)
+    singleOf(::ProvidersRepository)
+
     // --- home ---
     singleOf(::WhatsNewCacheDS)
     factoryOf(::WhatsNewUseCase)
@@ -83,6 +100,7 @@ val dataModule = module {
 val viewModelsModule = module {
     viewModelOf(::NavigationViewModel)
     viewModelOf(::HomeViewModel)
+    viewModelOf(::EntitiesViewModel)
     viewModelOf(::NodeSelectionViewModel)
     viewModelOf(::NewsViewModel)
     viewModelOf(::NewsDetailViewModel)

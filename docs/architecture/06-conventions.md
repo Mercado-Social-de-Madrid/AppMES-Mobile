@@ -114,6 +114,19 @@ emulator: `./gradlew :shared:connectedAndroidDeviceTest`. The source set is in t
 `commonTest` also runs on the device. Run version-dependent code on an emulator from each side of the
 API split (for the language provider: one below 33 and one at 33+).
 
+### Compose UI tests (`src/composeUiTest`)
+
+Compose UI tests use `runComposeUiTest` (`org.jetbrains.compose.ui:ui-test`). They need a real UI runtime,
+which the JVM host test lacks without Robolectric (not approved), so they live in their own folder,
+`shared/src/composeUiTest/kotlin`. `shared/build.gradle.kts` adds that folder to the `androidDeviceTest`
+and `iosTest` source sets (`kotlin.srcDir`), not to `commonTest`, so `testAndroidHostTest` never sees them.
+
+- Run them with the device tests: `./gradlew :shared:connectedAndroidDeviceTest` (set `ANDROID_SERIAL`
+  to an emulator), and on macOS with `./gradlew :shared:iosSimulatorArm64Test`.
+- Test stateless composables (`XContent(state, actions)`) with a hand-built state: no Koin, no ViewModel.
+- Name the classes `<X>UiTest`. Find nodes by the visible text or a content description, as a user would; use a
+  `testTag` (a `const val` next to the composable) only for a node nothing visible identifies, such as a badge dot.
+
 ## New-feature checklist
 
 1. `features/<feature>/domain/<X>.kt` with the domain model (and `emptyX()` for previews).

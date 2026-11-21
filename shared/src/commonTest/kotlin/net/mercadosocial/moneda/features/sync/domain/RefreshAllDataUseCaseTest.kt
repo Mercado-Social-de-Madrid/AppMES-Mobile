@@ -15,6 +15,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import net.mercadosocial.moneda.api.ApiResult
+import net.mercadosocial.moneda.features.categories.data.CategoriesRemoteDS
+import net.mercadosocial.moneda.features.categories.data.CategoriesRepository
+import net.mercadosocial.moneda.features.categories.data.FakeCategoriesDao
+import net.mercadosocial.moneda.features.entities.data.FakeProvidersDao
+import net.mercadosocial.moneda.features.entities.data.ProvidersRemoteDS
+import net.mercadosocial.moneda.features.entities.data.ProvidersRepository
 import net.mercadosocial.moneda.features.news.data.FakeNewsDao
 import net.mercadosocial.moneda.features.news.data.NewsRemoteDS
 import net.mercadosocial.moneda.features.news.data.NewsRepository
@@ -23,9 +29,9 @@ import net.mercadosocial.moneda.features.nodes.data.NodesRepository
 import net.mercadosocial.moneda.features.nodes.domain.ChangeNodeUseCase
 import net.mercadosocial.moneda.features.nodes.domain.Node
 import net.mercadosocial.moneda.features.sync.data.SyncCacheDS
-import net.mercadosocial.moneda.fixtures.NEWS_JSON
 import net.mercadosocial.moneda.fixtures.NODES_JSON
 import net.mercadosocial.moneda.testutil.TestEnvironment
+import net.mercadosocial.moneda.testutil.respondFixture
 import net.mercadosocial.moneda.testutil.respondJson
 import net.mercadosocial.moneda.testutil.testApiEndpoint
 import net.mercadosocial.moneda.testutil.testJson
@@ -40,15 +46,20 @@ class RefreshAllDataUseCaseTest {
     private val navarra = Node(id = 3, name = "Navarra", shortname = "nav", enabledLangs = listOf("es", "eu"))
     private val madrid = Node(id = 2, name = "Madrid", shortname = "mad", enabledLangs = listOf("es"))
 
-    private val env = TestEnvironment { request ->
-        if (request.url.encodedPath.endsWith("/nodes/")) respondJson(NODES_JSON) else respondJson(NEWS_JSON)
-    }
+    private val env = TestEnvironment { request -> respondFixture(request) }
     private val newsDao = FakeNewsDao()
+    private val categoriesDao = FakeCategoriesDao()
+    private val providersDao = FakeProvidersDao()
     private val nodesRepository = NodesRepository(NodesRemoteDS(env.client), env.nodeCacheDS, testApiEndpoint)
     private val newsRepository = NewsRepository(newsDao, NewsRemoteDS(env.client), nodesRepository, testApiEndpoint)
+    private val categoriesRepository = CategoriesRepository(categoriesDao, CategoriesRemoteDS(env.client), nodesRepository)
     private val useCase = RefreshAllDataUseCase(
         nodesRepository = nodesRepository,
         newsRepository = newsRepository,
+        categoriesRepository = categoriesRepository,
+        providersRepository = ProvidersRepository(
+            providersDao, ProvidersRemoteDS(env.client), categoriesRepository, nodesRepository, testApiEndpoint,
+        ),
         syncCacheDS = SyncCacheDS(env.settings, testJson),
         contentLanguage = env.contentLanguage,
     )
@@ -56,13 +67,51 @@ class RefreshAllDataUseCaseTest {
     private fun newsRequests() = env.requests.filter { it.url.encodedPath.contains("/news/") }
 
     @Test
-    fun syncsNodesThenTheSelectedNodesNews() = runTest {
+    fun syncsNodesThenTheSelectedNodesNewsCategoriesAndEntities() = runTest {
         nodesRepository.selectNode(navarra)
 
         assertTrue(useCase().isEmpty())
 
-        assertEquals(listOf("/api/v2/nodes/", "/api/v2/nodes/3/news/"), env.requests.map { it.url.encodedPath })
+        assertEquals(
+            listOf("/api/v2/nodes/", "/api/v2/nodes/3/news/", "/api/v2/nodes/3/categories/", "/api/v2/nodes/3/providers/"),
+            env.requests.map { it.url.encodedPath },
+        )
         assertEquals(7, newsDao.rows.value.size)
+        assertEquals(24, categoriesDao.rows.value.size)
+        assertEquals(7, providersDao.rows.value.size)
+    }
+
+    @Test
+    fun eachKindOfContentFailsOnItsOwn() = runTest {
+        nodesRepository.selectNode(madrid)
+        useCase()
+        env.handler = { request ->
+            if (request.url.encodedPath.endsWith("/providers/")) respondJson("{}", HttpStatusCode.NotFound)
+            else respondFixture(request)
+        }
+        newsDao.deleteAll()
+
+        val failures = useCase()
+
+        assertIs<ApiResult.Error>(failures.single())
+        assertEquals(setOf(SyncedContent.Providers), useCase.syncStateFlow.value.failures.keys)
+        assertEquals(7, newsDao.rows.value.size, "the news is stored although the entities failed")
+        assertEquals(7, providersDao.rows.value.size, "the stored entities stay")
+    }
+
+    @Test
+    fun scopeChangeAlsoClearsCategoriesAndEntities() = runTest {
+        nodesRepository.selectNode(madrid)
+        useCase()
+        val started = CompletableDeferred<Unit>()
+        env.handler = { started.complete(Unit); awaitCancellation() }
+
+        val job = launch { ChangeNodeUseCase(nodesRepository, useCase)(navarra) }
+        started.await()
+
+        assertTrue(categoriesDao.rows.value.isEmpty())
+        assertTrue(providersDao.rows.value.isEmpty())
+        job.cancelAndJoin()
     }
 
     @Test
@@ -77,10 +126,15 @@ class RefreshAllDataUseCaseTest {
 
         val failures = useCase()
 
-        assertIs<ApiResult.Error>(failures.single())
-        assertEquals(setOf(SyncedContent.News), useCase.syncStateFlow.value.failures.keys)
+        assertEquals(3, failures.size)
+        assertEquals(
+            setOf(SyncedContent.News, SyncedContent.Categories, SyncedContent.Providers),
+            useCase.syncStateFlow.value.failures.keys,
+        )
         assertEquals("eu", newsRequests().last().headers[HttpHeaders.AcceptLanguage])
         assertTrue(newsDao.rows.value.isEmpty(), "Spanish news must be deleted when the content language changes")
+        assertTrue(categoriesDao.rows.value.isEmpty())
+        assertTrue(providersDao.rows.value.isEmpty())
     }
 
     @Test
@@ -92,6 +146,8 @@ class RefreshAllDataUseCaseTest {
         useCase()
 
         assertEquals(7, newsDao.rows.value.size)
+        assertEquals(24, categoriesDao.rows.value.size)
+        assertEquals(7, providersDao.rows.value.size)
     }
 
     @Test
@@ -116,13 +172,13 @@ class RefreshAllDataUseCaseTest {
             maxRunning = maxOf(maxRunning, running)
             delay(30)
             running--
-            if (request.url.encodedPath.endsWith("/nodes/")) respondJson(NODES_JSON) else respondJson(NEWS_JSON)
+            respondFixture(request)
         }
 
         listOf(async { useCase() }, async { useCase() }).awaitAll()
 
         assertEquals(1, maxRunning)
-        assertEquals(4, env.requests.size)
+        assertEquals(8, env.requests.size)
         assertEquals(7, newsDao.rows.value.size)
     }
 
@@ -174,7 +230,7 @@ class RefreshAllDataUseCaseTest {
             when {
                 request.url.encodedPath.endsWith("/nodes/") -> respondJson(NODES_JSON)
                 request.url.encodedPath.contains("/nodes/2/") -> { madridSyncInFlight.complete(Unit); awaitCancellation() }
-                else -> respondJson(NEWS_JSON)
+                else -> respondFixture(request)
             }
         }
         val runningSync = launch { useCase() }                      // e.g. the start-up sync on a slow network

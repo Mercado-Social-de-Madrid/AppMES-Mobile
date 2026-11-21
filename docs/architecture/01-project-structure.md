@@ -115,6 +115,7 @@ satisfy; `lifecycle-viewmodel-navigation3` 2.11.0 matches the project's lifecycl
 | DI graph check | `koin-test` (`verify()`, JVM only → `androidHostTest`) |
 | Architecture rules | Konsist (JVM only → `androidHostTest`) |
 | Device tests | AndroidX Test (`androidx.test:runner`, `androidx.test.ext:junit`) → `androidDeviceTest` |
+| Compose UI tests | `org.jetbrains.compose.ui:ui-test` (`runComposeUiTest`) + `androidx.compose.ui:ui-test-manifest` on Android (approved 2026-11-21) → `src/composeUiTest`, compiled into `androidDeviceTest` and `iosTest` |
 | Static analysis | detekt + the Compose rules set (in CI once it exists) |
 
 ### Approved when needed (add only when a feature requires it)

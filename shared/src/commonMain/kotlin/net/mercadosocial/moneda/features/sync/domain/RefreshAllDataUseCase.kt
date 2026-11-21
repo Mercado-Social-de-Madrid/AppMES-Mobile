@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import net.mercadosocial.moneda.api.ApiResult
+import net.mercadosocial.moneda.features.categories.data.CategoriesRepository
+import net.mercadosocial.moneda.features.entities.data.ProvidersRepository
 import net.mercadosocial.moneda.features.news.data.NewsRepository
 import net.mercadosocial.moneda.features.nodes.data.ContentLanguageProvider
 import net.mercadosocial.moneda.features.nodes.data.NodesRepository
@@ -15,6 +17,8 @@ import net.mercadosocial.moneda.features.sync.data.SyncCacheDS
 class RefreshAllDataUseCase(
     private val nodesRepository: NodesRepository,
     private val newsRepository: NewsRepository,
+    private val categoriesRepository: CategoriesRepository,
+    private val providersRepository: ProvidersRepository,
     private val syncCacheDS: SyncCacheDS,
     private val contentLanguage: ContentLanguageProvider,
 ) {
@@ -39,6 +43,8 @@ class RefreshAllDataUseCase(
                 put(SyncedContent.Nodes, nodesRepository.syncNodes())   // refreshes the node's enabled languages…
                 clearIfScopeChanged()                                   // …which can change the content language
                 put(SyncedContent.News, newsRepository.syncNews())
+                put(SyncedContent.Categories, categoriesRepository.syncCategories())  // before the entities that refer to them
+                put(SyncedContent.Providers, providersRepository.syncProviders())
             }
             val failures = results.filterValues { it is ApiResult.Failure }.mapValues { it.value as ApiResult.Failure }
 
@@ -60,6 +66,8 @@ class RefreshAllDataUseCase(
         val current = ContentScope(nodesRepository.getSelectedNodeId(), contentLanguage.current())
         if (syncCacheDS.getLastScope() != current) {
             newsRepository.deleteAll()
+            categoriesRepository.deleteAll()
+            providersRepository.deleteAll()
             syncCacheDS.setLastScope(current)
         }
     }

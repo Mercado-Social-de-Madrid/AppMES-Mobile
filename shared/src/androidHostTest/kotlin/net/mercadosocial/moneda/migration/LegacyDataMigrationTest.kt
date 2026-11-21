@@ -66,6 +66,19 @@ class LegacyDataMigrationTest {
     }
 
     @Test
+    fun legacyCategoriesAndEntitiesCachesAreDropped() {
+        legacyPrefs.putString(LegacyDataMigration.LEGACY_CATEGORIES_SAVED, """[{"id":"a","name":"A"}]""")
+        legacyPrefs.putString(LegacyDataMigration.LEGACY_ENTITIES_CACHE, """[{"id":"x","name":"X"}]""")
+        legacyPrefs.putBoolean("net.mercadosocial.moneda.shared_intro_seen_3", true)
+
+        migration.migrate()
+
+        assertFalse(legacyPrefs.hasKey(LegacyDataMigration.LEGACY_CATEGORIES_SAVED))
+        assertFalse(legacyPrefs.hasKey(LegacyDataMigration.LEGACY_ENTITIES_CACHE))
+        assertEquals(true, legacyPrefs.getBooleanOrNull("net.mercadosocial.moneda.shared_intro_seen_3"))   // owned by U15
+    }
+
+    @Test
     fun legacyNodeWithoutEnabledLangsIsSpanishOnly() {
         // node_mad.json, the legacy default, has no enabled_langs.
         legacyPrefs.putString(LegacyDataMigration.LEGACY_CURRENT_NODE, """{"id":2,"name":"Madrid","shortname":"mad","visible":false}""")

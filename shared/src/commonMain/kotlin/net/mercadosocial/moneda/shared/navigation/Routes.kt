@@ -13,6 +13,8 @@ sealed interface Routes : NavKey {
     @Serializable data object Login : Routes
     @Serializable data object Home : Routes
     @Serializable data class NewsDetail(val id: String) : Routes
+    /** [name] is carried because search results are not stored; U4 may reshape the route. */
+    @Serializable data class EntityDetail(val id: String, val name: String) : Routes
 }
 
 /** On iOS route objects cannot be saved by reflection, so every route is registered here. */
@@ -23,6 +25,7 @@ val navSavedStateConfiguration = SavedStateConfiguration {
             subclass(Routes.Login::class, Routes.Login.serializer())
             subclass(Routes.Home::class, Routes.Home.serializer())
             subclass(Routes.NewsDetail::class, Routes.NewsDetail.serializer())
+            subclass(Routes.EntityDetail::class, Routes.EntityDetail.serializer())
         }
     }
 }

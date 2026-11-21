@@ -1,5 +1,7 @@
 package net.mercadosocial.moneda.database
 
+import androidx.room3.AutoMigration
+import androidx.room3.ColumnTypeConverters
 import androidx.room3.ConstructedBy
 import androidx.room3.Database
 import androidx.room3.RoomDatabase
@@ -7,20 +9,29 @@ import androidx.room3.RoomDatabaseConstructor
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import net.mercadosocial.moneda.features.categories.data.CategoriesDao
+import net.mercadosocial.moneda.features.categories.data.CategoryEntity
+import net.mercadosocial.moneda.features.entities.data.ProviderEntity
+import net.mercadosocial.moneda.features.entities.data.ProvidersDao
 import net.mercadosocial.moneda.features.news.data.NewsDao
 import net.mercadosocial.moneda.features.news.data.NewsEntity
 
 const val DATABASE_NAME = "mes.db"
 
 @Database(
-    version = 1,
-    entities = [NewsEntity::class],
-    autoMigrations = [],
+    version = 2,
+    entities = [NewsEntity::class, CategoryEntity::class, ProviderEntity::class],
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2), // categories and providers tables
+    ],
     exportSchema = true,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
+@ColumnTypeConverters(StringListConverter::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun newsDao(): NewsDao
+    abstract fun categoriesDao(): CategoriesDao
+    abstract fun providersDao(): ProvidersDao
 }
 
 @Suppress("KotlinNoActualForExpect")
