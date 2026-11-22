@@ -29,16 +29,16 @@ SHALL be the app language (`es` or `eu`) when the selected node enables it, and 
 
 ### Requirement: Content is synced into local storage
 
-The app SHALL download the selected node's content — its news, its categories and its active entities —
-and store it on the device, and screens SHALL show the stored content. A sync SHALL run when the app starts
-with a selected node and right after the user selects a node. Each kind of content SHALL succeed or fail on
-its own: a failure of one SHALL NOT discard another that was downloaded.
+The app SHALL download the selected node's content — its news, its categories, its active entities and its
+offers — and store it on the device, and screens SHALL show the stored content. A sync SHALL run when the
+app starts with a selected node and right after the user selects a node. Each kind of content SHALL succeed
+or fail on its own: a failure of one SHALL NOT discard another that was downloaded.
 
 #### Scenario: Sync on start
 
 - **WHEN** the app starts with a selected node and the device is online
-- **THEN** the node's news, categories and active entities are downloaded and stored, and the news and
-  entities lists show them
+- **THEN** the node's news, categories, active entities and offers are downloaded and stored, and the
+  Highlighted and entities lists show them
 
 #### Scenario: Sync fails with stored content
 
@@ -59,6 +59,17 @@ its own: a failure of one SHALL NOT discard another that was downloaded.
 
 - **WHEN** during a sync the entities request fails and the news request succeeds
 - **THEN** the new news is stored and shown, and the stored entities stay unchanged
+
+#### Scenario: Offers request fails
+
+- **WHEN** during a sync the offers request fails and the other requests succeed
+- **THEN** the stored offers stay unchanged, and the news, categories and entities are updated
+
+#### Scenario: Offers of the previous node
+
+- **WHEN** the user selects another node
+- **THEN** the previous node's offers are no longer shown, and the new node's offers are stored after its
+  sync
 
 ### Requirement: Stored content matches the current node and language
 

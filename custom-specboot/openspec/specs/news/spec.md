@@ -9,9 +9,9 @@ list of news items and a detail view of each one with its full text and "more in
 
 ### Requirement: News list
 
-The news list SHALL show the stored news of the selected node, newest first by publication date. Each
-item SHALL show its title, its publication date as `dd/MM/yyyy`, its short description as plain text, and
-its banner image when it has one.
+The node's stored news SHALL be listed in the Highlighted list (capability `highlighted`), together with
+the current offers, newest first by publication date. Each news item SHALL show its title, its publication
+date as `dd/MM/yyyy`, its short description as plain text, and its banner image when it has one.
 
 #### Scenario: News ordered by date
 
@@ -33,33 +33,6 @@ its banner image when it has one.
 - **WHEN** an item's banner image is a relative path such as `news/abc.jpg`
 - **THEN** the image is loaded from the server's media URL followed by that path; an absolute `http(s)`
   URL is loaded as is
-
-### Requirement: News list states
-
-The news list SHALL show a loading indicator while the first sync of the node runs and nothing is stored;
-an empty-state message when the sync finished and the node has no news; and an error with a retry action
-when the sync failed and nothing is stored. When news is stored, it SHALL be shown regardless of the
-state of the last sync.
-
-#### Scenario: First sync in progress
-
-- **WHEN** the user has just selected a node and its first sync is running
-- **THEN** a loading indicator is shown instead of an empty-state message
-
-#### Scenario: Node without news
-
-- **WHEN** the sync succeeds and the node has no news
-- **THEN** an empty-state message is shown
-
-#### Scenario: First sync fails
-
-- **WHEN** the first sync of a node fails and no news is stored
-- **THEN** an error message is shown with a retry action, and retrying runs the sync again
-
-#### Scenario: Offline with stored news
-
-- **WHEN** the app starts offline and news of the selected node is stored
-- **THEN** the stored news is listed and no error replaces it
 
 ### Requirement: News detail
 

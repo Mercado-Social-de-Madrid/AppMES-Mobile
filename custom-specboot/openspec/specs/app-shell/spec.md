@@ -30,16 +30,17 @@ open on the "Entities" tab.
 
 ### Requirement: Tab contents
 
-The "Highlighted" tab SHALL show the node's news list and the "Entities" tab SHALL show the node's
-entities list. Until its unit is migrated, the "Member card" tab SHALL show a placeholder saying the section
-is coming soon. Each tab SHALL keep its state (such as the scroll position and, on "Entities", the applied
-filter) when the user switches tabs and comes back.
+The "Highlighted" tab SHALL show the node's Highlighted list (current offers and news, capability
+`highlighted`) and the "Entities" tab SHALL show the node's entities list. Until its unit is migrated, the
+"Member card" tab SHALL show a placeholder saying the section is coming soon. Each tab SHALL keep its state
+(such as the scroll position and, on "Entities", the applied filter) when the user switches tabs and comes
+back.
 
 #### Scenario: Highlighted shows the news
 
 - **WHEN** the user selects "Highlighted"
-- **THEN** the node's news list is shown, and opening an item shows its detail; back returns to
-  "Highlighted"
+- **THEN** the node's current offers and news are listed, and opening an item shows its detail; back
+  returns to "Highlighted"
 
 #### Scenario: Entities shows the entities list
 
