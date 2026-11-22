@@ -226,14 +226,12 @@ message when the list, filtered or not, is empty.
 
 ### Requirement: Open an entity
 
-Tapping an entity SHALL open its detail. Until the detail is migrated, the detail SHALL be a placeholder
-with the entity's name saying the section is coming soon; back SHALL return to the list.
+Tapping an entity SHALL open its detail (capability `entity-detail`); back SHALL return to the list.
 
 #### Scenario: Tap an entity
 
 - **WHEN** the user taps an entity in the list or in search results
-- **THEN** its detail placeholder is shown, and back returns to the list with its filter, order and scroll
-  position
+- **THEN** its detail is shown, and back returns to the list with its filter, order and scroll position
 
 ### Requirement: Filter follows the node
 
