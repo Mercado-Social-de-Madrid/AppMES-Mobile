@@ -24,7 +24,7 @@ Settings) → domain model (`<X>`), per `docs/architecture/02-data-layer.md`.
 | Node | `nodes/` (the list carries every field; `nodes/{id}` is not needed) | Settings via `NodeCacheDS`: `selected_node` and the visible-node list `nodes` (JSON); stored fields: id, name, shortname, enabled langs, contact e-mail, website, info page, self-register and member-card flags, social profiles (logo URL resolved against the media URL), balance badge image URL | A territorial Social Market; scopes all content |
 | Entity (provider) | `nodes/{n}/providers/` (plain list, no paging: about 1.1 MB for 215 entities), `.../{id}`, `provider/` | Room (`ProviderEntity`): the list's fields as columns (id, name, category ids as a JSON list, cover image path — first gallery photo, else profile image —, has-active-benefit flag, balance URL, latitude/longitude) and the detail's in one nullable JSON column `details` (`ProviderDetails`: profile image, gallery photo paths, short description, description and services HTML, website, e-mail, phone, social profiles, benefit, embedded offers). **Not stored**: `cif`, `member_id`, `owner`, `legal_form`, `registration_date`, address, city and the `*_es`/`*_eu` copies (the plain field is already in the content language). **Inactive entities (`is_active: false`) are dropped** before storing and from search results (a deliberate change: the legacy app listed them) | ESS business/organisation with location, categories, gallery, benefit |
 | Category | `nodes/{n}/categories/` (plain list) | Room (`CategoryEntity`): id, name, colour, position (API order) | Entity category (with colour). The legacy bundled default set (`assets/data/categories_default.json`) is **not ported**: the legacy app never managed to read it (a wrapped object parsed as a list) and its ids are obsolete |
-| Offer | `nodes/{n}/offers/?limit=100`, `.../{id}`; also embedded in each provider (`offers`) | Room (U6); the embedded ones are stored inside `ProviderEntity.details` (id, active, title, banner, end date) | Discount/offer published by an entity ("novelty") |
+| Offer | `nodes/{n}/offers/?limit=100` (every offer, current or not: Madrid 96, of which 12 current), `.../{id}` (U17); also embedded in each provider (`offers`) | Room (`OfferEntity`, U6): id, active, title (nullable), description HTML, banner path, the embedded provider's id and name, discount percent and discounted price, end and published dates as text. **Not stored**: `begin_date`, the provider's logo and website, the `*_es`/`*_eu` copies. Every offer is stored; "current" (active, end date today or later or none) is decided on read. The embedded copies are also stored inside `ProviderEntity.details` (id, active, title, banner, end date) for the entity detail | Discount/offer published by an entity ("novelty") |
 | News | `nodes/{n}/news/?limit=100`, `.../{id}/` | Room (`NewsEntity`) | News item published by the node ("novelty") |
 | Person (consumer) | `consumer/` | Settings (session) | Member consumer account |
 | Session | `login/` → `data` | `SecureStorage` (`api_key`) + Settings (rest) | `api_key` + `username` + `entity` **or** `person` |
@@ -143,6 +143,12 @@ returns every item, not strictly in date order (sort locally, newest first); the
 HTML; `more_info_url` is free text: a URL, a bare host (`elarenero.org`), an email, `""` or prose — only web
 addresses are opened (legacy `WebUtils.isValidLink`), the rest shows "invalid link".
 
+Offers (live API, 2026-11-22): `title` is `null` for 3 of Madrid's 96 (the app shows the entity's name),
+`description` can be `""`, `banner_image` can be `""`, `discount_percent` and `discounted_price` are
+`0.0` (none), `null` or a value (`7.69`, `40.5`), and may contradict the offer's own text (an offer titled
+"10% descuento" with `discount_percent` 50). The provider embedded in an offer may be missing from the
+providers list (an inactive entity). The list comes newest first by `published_date`.
+
 Legacy date formats: API date `yyyy-MM-dd`, API datetime `yyyy-MM-dd'T'HH:mm:ss.SSS`
 (microseconds in practice), user date `dd/MM/yyyy`, user datetime `dd/MM/yyyy - HH:mm`.
 Use `kotlinx-datetime`; pin parsing with characterization tests.
@@ -177,7 +183,8 @@ erDiagram
 
 - Categories are referenced by id from entities and resolved in the repository/mapper (`combine` of the two
   DAO flows); ids not among the stored categories are dropped from the domain model.
-- Offers embed their provider entity; when stored, keep the provider id and resolve on read.
+- Offers embed their provider entity; the offer row keeps the provider's id and name (so an offer of an entity
+  that is not stored still shows it), and the entity detail is opened by that id.
 - Favourites (`fav_entities`) are server-side on the account; any local-only favourite/read state
   goes in a separate entity (keyed by `nodeId`) so `replaceAll` doesn't wipe it.
 

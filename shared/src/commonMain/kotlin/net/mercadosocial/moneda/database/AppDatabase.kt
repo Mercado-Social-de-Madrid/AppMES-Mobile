@@ -15,15 +15,18 @@ import net.mercadosocial.moneda.features.entities.data.ProviderEntity
 import net.mercadosocial.moneda.features.entities.data.ProvidersDao
 import net.mercadosocial.moneda.features.news.data.NewsDao
 import net.mercadosocial.moneda.features.news.data.NewsEntity
+import net.mercadosocial.moneda.features.offers.data.OfferEntity
+import net.mercadosocial.moneda.features.offers.data.OffersDao
 
 const val DATABASE_NAME = "mes.db"
 
 @Database(
-    version = 3,
-    entities = [NewsEntity::class, CategoryEntity::class, ProviderEntity::class],
+    version = 4,
+    entities = [NewsEntity::class, CategoryEntity::class, ProviderEntity::class, OfferEntity::class],
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // categories and providers tables
         AutoMigration(from = 2, to = 3), // providers.details column
+        AutoMigration(from = 3, to = 4), // offers table
     ],
     exportSchema = true,
 )
@@ -33,6 +36,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun newsDao(): NewsDao
     abstract fun categoriesDao(): CategoriesDao
     abstract fun providersDao(): ProvidersDao
+    abstract fun offersDao(): OffersDao
 }
 
 @Suppress("KotlinNoActualForExpect")

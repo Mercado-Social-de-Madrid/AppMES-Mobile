@@ -2,6 +2,7 @@ package net.mercadosocial.moneda.features.entities.domain
 
 import kotlinx.datetime.LocalDate
 import net.mercadosocial.moneda.util.toWebUrlOrNull
+import net.mercadosocial.moneda.features.offers.domain.isCurrentOffer
 
 private val DOUBLED_SCHEME = Regex("^https?://(?=https?://)", RegexOption.IGNORE_CASE)
 private val EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
@@ -45,7 +46,7 @@ fun classifyBenefitLink(raw: String): BenefitLink =
  * legacy app listed them all, expired and inactive included (a deliberate difference).
  */
 fun currentOffers(offers: List<ProviderOffer>, today: LocalDate): List<ProviderOffer> =
-    offers.filter { it.active && (it.endDate == null || it.endDate >= today) }
+    offers.filter { isCurrentOffer(it.active, it.endDate, today) }
 
 /** Blank texts are dropped; the entities text only when it differs from the members one (ignoring spacing). */
 fun benefitTexts(members: String?, entities: String?): BenefitTexts {

@@ -28,6 +28,9 @@ import net.mercadosocial.moneda.features.nodes.data.NodesRemoteDS
 import net.mercadosocial.moneda.features.nodes.data.NodesRepository
 import net.mercadosocial.moneda.features.nodes.domain.ChangeNodeUseCase
 import net.mercadosocial.moneda.features.nodes.domain.Node
+import net.mercadosocial.moneda.features.offers.data.FakeOffersDao
+import net.mercadosocial.moneda.features.offers.data.OffersRemoteDS
+import net.mercadosocial.moneda.features.offers.data.OffersRepository
 import net.mercadosocial.moneda.features.sync.data.SyncCacheDS
 import net.mercadosocial.moneda.fixtures.NODES_JSON
 import net.mercadosocial.moneda.testutil.TestEnvironment
@@ -50,6 +53,7 @@ class RefreshAllDataUseCaseTest {
     private val newsDao = FakeNewsDao()
     private val categoriesDao = FakeCategoriesDao()
     private val providersDao = FakeProvidersDao()
+    private val offersDao = FakeOffersDao()
     private val nodesRepository = NodesRepository(NodesRemoteDS(env.client), env.nodeCacheDS, testApiEndpoint)
     private val newsRepository = NewsRepository(newsDao, NewsRemoteDS(env.client), nodesRepository, testApiEndpoint)
     private val categoriesRepository = CategoriesRepository(categoriesDao, CategoriesRemoteDS(env.client), nodesRepository)
@@ -60,6 +64,7 @@ class RefreshAllDataUseCaseTest {
         providersRepository = ProvidersRepository(
             providersDao, ProvidersRemoteDS(env.client), categoriesRepository, nodesRepository, testApiEndpoint,
         ),
+        offersRepository = OffersRepository(offersDao, OffersRemoteDS(env.client), nodesRepository, testApiEndpoint),
         syncCacheDS = SyncCacheDS(env.settings, testJson),
         contentLanguage = env.contentLanguage,
     )
@@ -67,18 +72,40 @@ class RefreshAllDataUseCaseTest {
     private fun newsRequests() = env.requests.filter { it.url.encodedPath.contains("/news/") }
 
     @Test
-    fun syncsNodesThenTheSelectedNodesNewsCategoriesAndEntities() = runTest {
+    fun syncsNodesThenTheSelectedNodesNewsCategoriesEntitiesAndOffers() = runTest {
         nodesRepository.selectNode(navarra)
 
         assertTrue(useCase().isEmpty())
 
         assertEquals(
-            listOf("/api/v2/nodes/", "/api/v2/nodes/3/news/", "/api/v2/nodes/3/categories/", "/api/v2/nodes/3/providers/"),
+            listOf(
+                "/api/v2/nodes/", "/api/v2/nodes/3/news/", "/api/v2/nodes/3/categories/", "/api/v2/nodes/3/providers/",
+                "/api/v2/nodes/3/offers/",
+            ),
             env.requests.map { it.url.encodedPath },
         )
         assertEquals(7, newsDao.rows.value.size)
         assertEquals(24, categoriesDao.rows.value.size)
         assertEquals(7, providersDao.rows.value.size)
+        assertEquals(7, offersDao.rows.value.size, "every offer is stored, current or not")
+    }
+
+    @Test
+    fun offersFailingAloneLeaveTheRestUpdated() = runTest {
+        nodesRepository.selectNode(madrid)
+        useCase()
+        env.handler = { request ->
+            if (request.url.encodedPath.endsWith("/offers/")) respondJson("{}", HttpStatusCode.NotFound)
+            else respondFixture(request)
+        }
+        newsDao.deleteAll()
+
+        val failures = useCase()
+
+        assertIs<ApiResult.Error>(failures.single())
+        assertEquals(setOf(SyncedContent.Offers), useCase.syncStateFlow.value.failures.keys)
+        assertEquals(7, newsDao.rows.value.size, "the news is stored although the offers failed")
+        assertEquals(7, offersDao.rows.value.size, "the stored offers stay")
     }
 
     @Test
@@ -100,7 +127,7 @@ class RefreshAllDataUseCaseTest {
     }
 
     @Test
-    fun scopeChangeAlsoClearsCategoriesAndEntities() = runTest {
+    fun scopeChangeAlsoClearsCategoriesEntitiesAndOffers() = runTest {
         nodesRepository.selectNode(madrid)
         useCase()
         val started = CompletableDeferred<Unit>()
@@ -111,6 +138,7 @@ class RefreshAllDataUseCaseTest {
 
         assertTrue(categoriesDao.rows.value.isEmpty())
         assertTrue(providersDao.rows.value.isEmpty())
+        assertTrue(offersDao.rows.value.isEmpty())
         job.cancelAndJoin()
     }
 
@@ -126,15 +154,16 @@ class RefreshAllDataUseCaseTest {
 
         val failures = useCase()
 
-        assertEquals(3, failures.size)
+        assertEquals(4, failures.size)
         assertEquals(
-            setOf(SyncedContent.News, SyncedContent.Categories, SyncedContent.Providers),
+            setOf(SyncedContent.News, SyncedContent.Categories, SyncedContent.Providers, SyncedContent.Offers),
             useCase.syncStateFlow.value.failures.keys,
         )
         assertEquals("eu", newsRequests().last().headers[HttpHeaders.AcceptLanguage])
         assertTrue(newsDao.rows.value.isEmpty(), "Spanish news must be deleted when the content language changes")
         assertTrue(categoriesDao.rows.value.isEmpty())
         assertTrue(providersDao.rows.value.isEmpty())
+        assertTrue(offersDao.rows.value.isEmpty())
     }
 
     @Test
@@ -178,7 +207,7 @@ class RefreshAllDataUseCaseTest {
         listOf(async { useCase() }, async { useCase() }).awaitAll()
 
         assertEquals(1, maxRunning)
-        assertEquals(8, env.requests.size)
+        assertEquals(10, env.requests.size)                  // 5 requests per sync, one sync after the other
         assertEquals(7, newsDao.rows.value.size)
     }
 

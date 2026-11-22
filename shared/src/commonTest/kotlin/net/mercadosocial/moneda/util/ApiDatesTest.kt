@@ -1,4 +1,4 @@
-package net.mercadosocial.moneda.features.news.domain
+package net.mercadosocial.moneda.util
 
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -6,7 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-class NewsFormattingTest {
+class ApiDatesTest {
 
     @Test
     fun datesAreShownAsDayMonthYear() {
@@ -29,5 +29,12 @@ class NewsFormattingTest {
     fun unreadableDatesAreNull() {
         assertNull(parseApiDate(""))
         assertNull(parseApiDate("21/05/2024"))
+    }
+
+    @Test
+    fun apiDatesWithoutTimeAreParsed() {
+        assertEquals(LocalDate(2027, 11, 20), parseApiLocalDate("2027-11-20"))
+        assertNull(parseApiLocalDate("31/12/2099"))
+        assertNull(parseApiLocalDate(""))
     }
 }

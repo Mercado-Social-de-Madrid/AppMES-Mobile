@@ -12,6 +12,7 @@ import net.mercadosocial.moneda.features.entities.data.ProvidersRepository
 import net.mercadosocial.moneda.features.news.data.NewsRepository
 import net.mercadosocial.moneda.features.nodes.data.ContentLanguageProvider
 import net.mercadosocial.moneda.features.nodes.data.NodesRepository
+import net.mercadosocial.moneda.features.offers.data.OffersRepository
 import net.mercadosocial.moneda.features.sync.data.SyncCacheDS
 
 class RefreshAllDataUseCase(
@@ -19,6 +20,7 @@ class RefreshAllDataUseCase(
     private val newsRepository: NewsRepository,
     private val categoriesRepository: CategoriesRepository,
     private val providersRepository: ProvidersRepository,
+    private val offersRepository: OffersRepository,
     private val syncCacheDS: SyncCacheDS,
     private val contentLanguage: ContentLanguageProvider,
 ) {
@@ -45,6 +47,7 @@ class RefreshAllDataUseCase(
                 put(SyncedContent.News, newsRepository.syncNews())
                 put(SyncedContent.Categories, categoriesRepository.syncCategories())  // before the entities that refer to them
                 put(SyncedContent.Providers, providersRepository.syncProviders())
+                put(SyncedContent.Offers, offersRepository.syncOffers())
             }
             val failures = results.filterValues { it is ApiResult.Failure }.mapValues { it.value as ApiResult.Failure }
 
@@ -68,6 +71,7 @@ class RefreshAllDataUseCase(
             newsRepository.deleteAll()
             categoriesRepository.deleteAll()
             providersRepository.deleteAll()
+            offersRepository.deleteAll()
             syncCacheDS.setLastScope(current)
         }
     }

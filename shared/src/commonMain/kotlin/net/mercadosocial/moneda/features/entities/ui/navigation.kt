@@ -16,6 +16,7 @@ fun EntryProviderScope<NavKey>.entitiesEntries(backStack: NavBackStack<NavKey>) 
             viewModel = koinViewModel(parameters = { parametersOf(route.id) }),
             onBack = { backStack.removeLastOrNull() },
             onOpenGallery = { photoUrls, page -> backStack.add(Routes.EntityGallery(photoUrls, page)) },
+            onOpenOffer = { offerId -> backStack.add(Routes.OfferDetail(id = offerId)) },
         )
     }
     entry<Routes.EntityGallery> { route ->

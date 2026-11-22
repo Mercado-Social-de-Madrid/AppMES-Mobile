@@ -61,6 +61,10 @@ Shared infrastructure: `api/` (`ApiEndpoint`, `HttpClientFactory`, `ApiWrapper`)
   to node content, so syncs don't wipe it.
 - Room holds content for one (node, content language). `RefreshAllDataUseCase` clears node-scoped
   tables and resyncs when either changes (doc 02, "Content scope").
+- A new synced resource needs four things: a `SyncedContent` value (its failure is kept on its own), a step in
+  `RefreshAllDataUseCase` (after what it refers to), its `deleteAll()` in `clearIfScopeChanged()`, and its fixture in
+  `respondFixture`. Its repository discards a response for a node that is no longer selected (pattern:
+  `OffersRepository`). Store what the API returns and decide date-dependent rules ("current") on read.
 - **Schema changes**: bump `AppDatabase.version`, add an `AutoMigration(from, to)` with a one-line
   comment (`AutoMigrationSpec` or a manual `Migration` only when needed), commit the exported
   `shared/schemas/` JSON and pin its `identityHash` in `SchemaHistoryTest`. **Destructive migration is

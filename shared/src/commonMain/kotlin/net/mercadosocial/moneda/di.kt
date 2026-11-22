@@ -16,16 +16,20 @@ import net.mercadosocial.moneda.features.entities.ui.EntitiesViewModel
 import net.mercadosocial.moneda.features.entities.ui.detail.EntityDetailViewModel
 import net.mercadosocial.moneda.features.home.data.WhatsNewCacheDS
 import net.mercadosocial.moneda.features.home.domain.WhatsNewUseCase
+import net.mercadosocial.moneda.features.highlighted.ui.HighlightedViewModel
 import net.mercadosocial.moneda.features.home.ui.HomeViewModel
 import net.mercadosocial.moneda.features.news.data.NewsDao
 import net.mercadosocial.moneda.features.news.data.NewsRemoteDS
 import net.mercadosocial.moneda.features.news.data.NewsRepository
 import net.mercadosocial.moneda.features.news.ui.detail.NewsDetailViewModel
-import net.mercadosocial.moneda.features.news.ui.list.NewsViewModel
 import net.mercadosocial.moneda.features.nodes.data.ContentLanguageProvider
 import net.mercadosocial.moneda.features.nodes.data.NodeCacheDS
 import net.mercadosocial.moneda.features.nodes.data.NodesRemoteDS
 import net.mercadosocial.moneda.features.nodes.data.NodesRepository
+import net.mercadosocial.moneda.features.offers.data.OffersDao
+import net.mercadosocial.moneda.features.offers.data.OffersRemoteDS
+import net.mercadosocial.moneda.features.offers.data.OffersRepository
+import net.mercadosocial.moneda.features.offers.ui.detail.OfferDetailViewModel
 import net.mercadosocial.moneda.features.nodes.domain.ChangeNodeUseCase
 import net.mercadosocial.moneda.features.nodes.ui.NodeSelectionViewModel
 import net.mercadosocial.moneda.features.sync.data.SyncCacheDS
@@ -89,6 +93,11 @@ val dataModule = module {
     singleOf(::NewsRemoteDS)
     singleOf(::NewsRepository)
 
+    // --- offers ---
+    single<OffersDao> { get<AppDatabase>().offersDao() }
+    singleOf(::OffersRemoteDS)
+    singleOf(::OffersRepository)
+
     // --- nodes ---
     singleOf(::NodeCacheDS)
     singleOf(::ContentLanguageProvider)
@@ -107,8 +116,9 @@ val viewModelsModule = module {
     viewModelOf(::EntitiesViewModel)
     viewModelOf(::EntityDetailViewModel)
     viewModelOf(::NodeSelectionViewModel)
-    viewModelOf(::NewsViewModel)
     viewModelOf(::NewsDetailViewModel)
+    viewModelOf(::HighlightedViewModel)
+    viewModelOf(::OfferDetailViewModel)
 }
 
 expect val platformModule: Module

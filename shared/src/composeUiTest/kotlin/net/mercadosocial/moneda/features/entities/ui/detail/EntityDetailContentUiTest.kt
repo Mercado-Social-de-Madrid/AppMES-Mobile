@@ -136,6 +136,17 @@ class EntityDetailContentUiTest {
     }
 
     @Test
+    fun anOfferTapOpensItsDetail() = runComposeUiTest {
+        val opened = mutableListOf<String>()
+        show(previewProviderDetail, EntityDetailActions(onOfferClick = { opened += it }))
+        val offer = previewProviderDetail.offers.first()
+
+        onNodeWithText(offer.title).performScrollTo().performClick()
+
+        assertEquals(listOf(offer.id), opened)
+    }
+
+    @Test
     fun galleryArrowsChangeThePageAndATapOpensIt() = runComposeUiTest {
         var openedPage: Int? = null
         show(

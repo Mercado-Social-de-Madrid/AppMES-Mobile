@@ -2,7 +2,7 @@ package net.mercadosocial.moneda.features.news.data
 
 import be.digitalia.compose.htmlconverter.htmlToString
 import net.mercadosocial.moneda.features.news.domain.News
-import net.mercadosocial.moneda.features.news.domain.parseApiDate
+import net.mercadosocial.moneda.util.parseApiDate
 
 fun NewsResponse.toDbNews(): NewsEntity = NewsEntity(
     id = id,

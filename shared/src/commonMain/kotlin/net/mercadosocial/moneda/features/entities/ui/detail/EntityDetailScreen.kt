@@ -32,7 +32,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,12 +39,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import be.digitalia.compose.htmlconverter.htmlToAnnotatedString
 import coil3.compose.AsyncImage
 import mes_mobile_app.shared.generated.resources.Res
 import mes_mobile_app.shared.generated.resources.balance_badge
@@ -76,8 +73,9 @@ import mes_mobile_app.shared.generated.resources.visit_website
 import net.mercadosocial.moneda.features.entities.domain.BenefitInfo
 import net.mercadosocial.moneda.features.entities.domain.ProviderDetail
 import net.mercadosocial.moneda.features.entities.domain.ProviderOffer
-import net.mercadosocial.moneda.features.news.domain.formatDate
+import net.mercadosocial.moneda.util.formatDate
 import net.mercadosocial.moneda.shared.ui.AppScaffold
+import net.mercadosocial.moneda.shared.ui.HtmlText
 import net.mercadosocial.moneda.shared.ui.LoadingIndicator
 import net.mercadosocial.moneda.shared.ui.SocialProfilesRow
 import net.mercadosocial.moneda.shared.ui.TopBarTitle
@@ -101,6 +99,8 @@ data class EntityDetailActions(
     val onPhotoClick: (page: Int) -> Unit = {},
     val onMapClick: () -> Unit = {},
     val onBenefitLinkClick: (link: String) -> Unit = {},
+    /** Opens the offer detail (spec `entity-detail`, "Entity offers"). */
+    val onOfferClick: (offerId: String) -> Unit = {},
     /** Website, e-mail, phone, social profiles, the badge and links inside the texts. */
     val onOpenLink: (uri: String) -> Unit = {},
 )
@@ -111,6 +111,7 @@ fun EntityDetailScreen(
     viewModel: EntityDetailViewModel = koinViewModel(),
     onBack: () -> Unit,
     onOpenGallery: (photoUrls: List<String>, page: Int) -> Unit,
+    onOpenOffer: (offerId: String) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val action by viewModel.action.collectAsStateWithLifecycle()
@@ -154,6 +155,7 @@ fun EntityDetailScreen(
                     onPhotoClick = { page -> onOpenGallery(detail.photoUrls, page) },
                     onMapClick = viewModel::onMapClick,
                     onBenefitLinkClick = viewModel::onBenefitLinkClick,
+                    onOfferClick = onOpenOffer,
                     onOpenLink = openLink,
                 ),
                 modifier = contentModifier,
@@ -185,7 +187,7 @@ fun EntityDetailContent(
             // Unknown until the first sync after the update from version 2 (design D1): hidden, never "none".
             if (detail.detailsLoaded) {
                 BenefitSection(detail.benefit, actions)
-                OffersSection(detail.offers)
+                OffersSection(detail.offers, actions.onOfferClick)
             }
         }
     }
@@ -322,21 +324,25 @@ private fun AvailabilityMark(label: String, available: Boolean) {
 }
 
 @Composable
-private fun OffersSection(offers: List<ProviderOffer>) {
+private fun OffersSection(offers: List<ProviderOffer>, onOfferClick: (String) -> Unit) {
     HorizontalDivider()
     SectionTitle(stringResource(Res.string.entity_offers))
     if (offers.isEmpty()) {
         Text(stringResource(Res.string.no_offers_right_now), style = MaterialTheme.typography.bodyLarge)
         return
     }
-    offers.forEach { offer -> OfferRow(offer) }
+    offers.forEach { offer -> OfferRow(offer, onClick = { onOfferClick(offer.id) }) }
 }
 
-/** Not tappable until U6 brings the offer detail. */
+/** Opens the offer detail; the offers table may not hold it yet, and the detail then says so (design D2). */
 @Composable
-private fun OfferRow(offer: ProviderOffer) {
+private fun OfferRow(offer: ProviderOffer, onClick: () -> Unit) {
     val banner = painterResource(Res.drawable.img_default_banner)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         AsyncImage(
             model = offer.imageUrl,
             contentDescription = stringResource(Res.string.entity_image),
@@ -362,16 +368,6 @@ private fun OfferRow(offer: ProviderOffer) {
 @Composable
 private fun SectionTitle(text: String) {
     Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-}
-
-/** API HTML, formatted; its links go through [onOpenLink] so a link no app can open shows a message. */
-@Composable
-private fun HtmlText(html: String, onOpenLink: (String) -> Unit) {
-    val currentOnOpenLink by rememberUpdatedState(onOpenLink)
-    val text = remember(html) {
-        htmlToAnnotatedString(html, linkInteractionListener = { link -> (link as? LinkAnnotation.Url)?.let { currentOnOpenLink(it.url) } })
-    }
-    Text(text, style = MaterialTheme.typography.bodyLarge)
 }
 
 @Preview

@@ -39,7 +39,7 @@ U13 (invitations) and U14 (fediverse) were removed from the product and are list
 | U3 | Entities list, search and filters | `EntitiesFragment`, `EntitiesPresenter`, `EntitiesListFragment`, `EntitiesAdapter`, `FilterEntitiesFragment`, `FilterEntitiesPresenter`, `CategoriesFilterAdapter`, `EntityInteractor` | `nodes/{n}/providers/?search=&categories__in=` | Unfiltered list comes from the cache, **shuffled on each load**, and a background sync does not reshuffle the visible list. Text search is server-side semantic search (`similarity`, `exact_match`), shown in the server's order and never cached. Category filter is server-side (comma-separated ids). "Only favourites", "with benefits" and "with balance badge" are local filters. Clearing the filter reloads the cache. **Deliberate differences:** inactive entities are hidden; the order is random per app session and node (stable across tabs, detail, remove filter and syncs; new entities slot in) instead of per load; the filter survives tab switches and is cleared on a node change; a filter with only benefits/badge filters the stored list without a request, so it works offline; the filter panel is a bottom sheet. Favourites wait for U10 | ✅ `migrate-entities-list` (Android; iOS pending a Mac) |
 | U4 | Entity detail | `EntityInfoActivity`, `EntityInfoPresenter`, `EntitiyOffersAdapter`, `ProviderSocialProfileAdapter`, gallery (`GalleryPagerFragment`, `GalleryFullScreenActivity`) | none: the entity comes from the cached list (`getEntityById` exists but is unused) | Info, categories, photo gallery with full-screen pager, the entity's offers, social profiles, node balance badge. **"Open in maps" in any maps app** (7.2). **Benefit is public** (7.1): shown to everyone, logged in or not. Benefit link: a web URL opens, an e-mail opens a mail (subject with the member id when logged in), anything else shows "invalid link" | ✅ `migrate-entity-detail` (2026-11-21, Android). Read from storage (the providers list already carries every detail field; stored in one JSON column, Room version 3). **Deliberate differences:** only active offers that have not ended are listed (the legacy app listed expired and inactive ones too), and they are not tappable until U6; the benefit e-mail subject has no member id until U7; the intercoop note reuses `benefits_not_for_intercoop` (7.1); each benefit link button sits under its own text; a website with a doubled scheme (`http://https://…`) is repaired; the phone action dials the first of several numbers |
 | U5 | Entities map | `EntitiesMapFragment` (Google Maps) | same list as U3 | Markers for entities with coordinates, camera fitted to all markers, marker → detail. No "my location". Rendered with MapLibre Compose and OpenStreetMap-based tiles (7.3) | ⬜ |
-| U6 | Offers and the "Highlighted" list | `OfferInteractor`, `NoveltiesFragment`, `NoveltiesPresenter`, `NoveltiesAdapter`, `NoveltyDetailActivity` (offer part), `Novelty` | `nodes/{n}/offers/?limit=100`, `.../{id}` | One list merging offers and news, newest first by published date; offer detail with discount (% or price), validity dates, banner and provider. Asks for the notification permission (Android 13+) on this tab | ⬜ (news part done in U0) |
+| U6 | Offers and the "Highlighted" list | `OfferInteractor`, `NoveltiesFragment`, `NoveltiesPresenter`, `NoveltiesAdapter`, `NoveltyDetailActivity` (offer part), `Novelty` | `nodes/{n}/offers/?limit=100`, `.../{id}` | One list merging offers and news, newest first by published date; offer detail with discount (% or price), validity dates, banner and provider. Asks for the notification permission (Android 13+) on this tab | ✅ `migrate-offers` (2026-11-22, Android). Offers synced from `nodes/{n}/offers/` into their own table (Room version 4); the Highlighted list merges the news and the offers; the offer detail opens from the list and from the entity detail. **Deliberate differences:** only current offers are listed (active and not ended; the legacy list showed all 96 Madrid offers, 84 of them ended); the detail shows the discount (percentage and discounted price above 0), which the legacy detail never did; an offer without a title shows its entity's name; the notification permission moves to U17, when push exists; `offers/{id}` (open by id) waits for U17 too |
 | U7 | Login and session | `LoginActivity`, `LoginPresenter`, `AuthInteractor`, `Data`, `App.saveUserData` | `login/`, `reset_password/` | Login with username and password; server message `incorrect` → "access data incorrect"; reset password by e-mail, then offer to open the mail app; logout clears the session. **Changing node logs the user out** (kept, Q7: an account belongs to one node). After login, the profile is refreshed (`consumer/` or `provider/`) | ⬜ (login placeholder only) |
 | U8 | Registration | `RegisterWebActivity` | none | Two buttons that open the node's `register_consumer_url` / `register_provider_url` when valid. In-app registration (`register/`, `AuthInteractor.register`) is unused | ⬜ |
 | U9 | Profile | `ProfileActivity`, `ProfilePresenter`, `UserInteractor` | `consumer/` (GET, PUT), `provider/` (GET), `profile_image/` (PUT) | Person: edit name, surname and NIF. Entity: read-only. Profile photo from camera or gallery, resized to 400 px wide, EXIF rotation applied, JPEG, sent as base64. Logout from the profile screen. `PUT consumer/` carries the authorization TODO (7.8) | ⬜ |
@@ -115,7 +115,7 @@ approved KMP library.
 | Map with markers | Google Maps SDK + API key (`google_geo_apikey`, git-ignored `secret.xml`) | U5 | MapLibre Compose (common); no API key (7.3) |
 | Open a location in a maps app | `maps.google.com` URL | U4 | `MapLauncher` (7.2) |
 | Camera / gallery image | EasyImage, EXIF rotation, resize to 400 px | U9 | FileKit + common resize (or platform `ImageResizer`) |
-| Runtime permissions | Dexter: `CAMERA`, `POST_NOTIFICATIONS` | U6, U9, U12, U17 | moko-permissions |
+| Runtime permissions | Dexter: `CAMERA`, `POST_NOTIFICATIONS` | U9, U12, U17 (U6's notification prompt moved to U17) | moko-permissions |
 | Push notifications | FCM service, notification channel, foreground broadcast | U17 | KMPNotifier; keep channel id `channel_payments_notifs` |
 | App Links | `https://<host>/socia/…` (autoVerify) and `https://<host>/qr…` | U12 | Manifest intent filters + iOS associated domains; parsed by `parseDeepLink` (doc 04) |
 | Open mail / web | `Intent.ACTION_SENDTO` / `ACTION_VIEW` | U1, U4, U7 | `LocalUriHandler` with `mailto:` / `https:` |
@@ -133,7 +133,7 @@ flowchart LR
     U2 --> U3[U3 Entities list ✅]
     U3 --> U4[U4 Entity detail ✅]
     U3 --> U5[U5 Map]
-    U0 --> U6[U6 Offers + Highlighted]
+    U0 --> U6[U6 Offers + Highlighted ✅]
     U1 --> U7[U7 Login/session]
     U7 --> U8[U8 Registration]
     U7 --> U9[U9 Profile]
@@ -155,12 +155,15 @@ Proposed order (each step usable on its own):
    Room migration (version 2) and the first Compose UI tests.
 3. ✅ **U4 Entity detail** (public benefit, `MapLauncher`, balance badge). Brought Room version 3 (one JSON
    column for display-only fields) and the first platform service with an iOS UI (the maps picker).
-   Next: **U6 Offers + Highlighted** (offers embed their provider; U6 makes the detail's offers tappable).
-4. **U7 Login/session** with the session migration (5.2).
-5. **U11 Member card**, **U12 Member check**, **U9 Profile**, **U10 Favourites**, **U8 Registration**.
-6. **U5 Map**, **U15 Onboarding**, **U16 Language picker**, **U18 App update notice**.
-7. **U17 Push** last among features: it needs the news and offer detail routes and deep links.
-8. Crash reporting before the first release (7.7).
+4. ✅ **U6 Offers + Highlighted** (the merged list, the offer detail with its discount, the entity detail's
+   offers tappable). Brought Room version 4 (offers table) and the first migration covered by
+   `room3-testing`. Next: **U7 Login/session**.
+5. **U7 Login/session** with the session migration (5.2).
+6. **U11 Member card**, **U12 Member check**, **U9 Profile**, **U10 Favourites**, **U8 Registration**.
+7. **U5 Map**, **U15 Onboarding**, **U16 Language picker**, **U18 App update notice**.
+8. **U17 Push** last among features: it needs the news and offer detail routes and deep links, opens an
+   offer by id (`offers/{id}`) and asks for the notification permission (moved from U6).
+9. Crash reporting before the first release (7.7).
 
 ## 5. Data compatibility
 
@@ -224,7 +227,7 @@ recorded from the live API, as in Phase 0b) for the rules below.
 |---|---|
 | U3 | ✅ Pinned (`ProvidersMappersTest`, `EntitiesRulesTest`, `EntitiesViewModelTest`, `ProvidersRepositoryTest`): stored list first, random per session (not per load), sync without reshuffle; search results in server order and never stored; local filters (benefits, badge) applied after server filters; categories joined by id; cover image, active benefit and search-marker rules. Favourites wait for U10 |
 | U4 | ✅ Pinned (`EntityDetailRulesTest`, `ProviderDetailsMappersTest`, `EntityDetailViewModelTest`, `MapUrisTest`, `ProviderDetailsConverterTest`): an active benefit is shown without a session; an inactive or missing one shows "no benefit currently"; identical texts shown once; benefit link classification (URL / e-mail / invalid); website, e-mail and phone validation; current offers by end date; `MapLauncher` URI building. The e-mail subject *with* a member id waits for U7 |
-| U6 | Merge of offers and news sorted by published date, newest first; both parsed with the API datetime format |
+| U6 | ✅ Pinned (`HighlightedRulesTest`, `HighlightedViewModelTest`, `OfferRulesTest`, `OffersMappersTest`, `OffersRepositoryTest`, `OfferDetailViewModelTest`): offers and news merged by published date, newest first, both parsed with the API datetime format; undated items last; only current offers; discount and price formatting; a missing title falls back to the entity's name; a failure of the offers sync alone keeps the rest |
 | U7 | `incorrect` → localized message; failed login keeps no session; session data without a token counts as logged out; node change logs out |
 | U10 | Favourites sent only for persons; local save at once, server update on pause |
 | U11 | QR URL format `https://<host>/socia/?city=<shortname>&member_id=<id>`; member type label |

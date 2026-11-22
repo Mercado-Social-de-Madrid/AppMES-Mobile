@@ -6,6 +6,12 @@ territorial node and synced from the API into Room. Every snippet below is the c
 by unit tests, the architecture checks and a run on an Android emulator against the live API.
 When you create a feature, copy this structure and rename.
 
+> **Since U6** (`migrate-offers`) the app lists the news inside `features/highlighted/` (merged with the
+> offers, `HighlightedViewModel` / `HighlightedScreen`), so `news/ui/list/` and its test no longer exist, and
+> the date helpers moved from `news/domain/NewsFormatting.kt` to `util/ApiDates.kt`. The list snippets below
+> stay as the pattern for a list with one source; `features/highlighted/` is the pattern for a list that
+> combines several repositories.
+
 ```
 features/news/
 ├── data/
@@ -87,7 +93,8 @@ fun formatDate(date: LocalDateTime): String {
 
 Generic link rules used by several features live in `util/`: `toWebUrlOrNull(raw)` (`util/WebUrls.kt`,
 the legacy `WebUtils.isValidLink` rule: `http(s)` kept, a bare host gets `https://`, anything else is
-rejected), `mailtoUri`, and the map links in `util/MapUris.kt`. `News.moreInfoWebUrl` imports it.
+rejected), `mailtoUri`, and the map links in `util/MapUris.kt`. `News.moreInfoWebUrl` imports it. The
+API date helpers above (`parseApiDate`, `parseApiLocalDate`, `formatDate`) now live in `util/ApiDates.kt`.
 
 ## data/NewsRemoteDS.kt
 

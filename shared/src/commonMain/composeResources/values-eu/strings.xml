@@ -14,7 +14,6 @@
     <string name="nodes_empty">Ez dago Merkatu Sozialik eskuragarri.</string>
     <!-- News -->
     <string name="news_mes">MESen albistea</string>
-    <string name="news_empty">Oraingoz ez dago albisterik.\nLaster lehenengoa abiaraziko dugu!</string>
     <string name="news_not_found">Ez da albistea aurkitu</string>
     <string name="news_image">Albistearen irudia</string>
     <string name="invalid_link">Esteka baliogabea da</string>
@@ -86,4 +85,12 @@
     <string name="next_photo">Hurrengo argazkia</string>
     <string name="entity_map_location">Erakundearen kokapena mapan</string>
     <string name="cancel">Utzi</string>
+    <!-- Offers and Highlighted (U6, legacy texts) -->
+    <string name="offer">Eskaintza</string>
+    <string name="no_novelties">Oraingoz ez daude albiste edo eskaintzarik.\nLaster lehenengoa abiaraziko dugu!</string>
+    <string name="novelty_image">Eskaintza edo berriaren irudia</string>
+    <!-- Offer detail (U6, new: native Basque review pending) -->
+    <string name="offer_discount_x">Deskontua: %1$s</string>
+    <string name="offer_discounted_price_x">Deskontudun prezioa: %1$s</string>
+    <string name="offer_not_available">Eskaintza hau ez dago eskuragarri</string>
 </resources>

@@ -17,6 +17,8 @@ sealed interface Routes : NavKey {
     @Serializable data class EntityDetail(val id: String) : Routes
     /** Carries its photos (at most a few dozen URLs), so the full-screen gallery needs no ViewModel. */
     @Serializable data class EntityGallery(val photoUrls: List<String>, val page: Int) : Routes
+    /** The detail reads the stored offer by [id] (spec `offers`). */
+    @Serializable data class OfferDetail(val id: String) : Routes
 }
 
 /** On iOS route objects cannot be saved by reflection, so every route is registered here. */
@@ -29,6 +31,7 @@ val navSavedStateConfiguration = SavedStateConfiguration {
             subclass(Routes.NewsDetail::class, Routes.NewsDetail.serializer())
             subclass(Routes.EntityDetail::class, Routes.EntityDetail.serializer())
             subclass(Routes.EntityGallery::class, Routes.EntityGallery.serializer())
+            subclass(Routes.OfferDetail::class, Routes.OfferDetail.serializer())
         }
     }
 }

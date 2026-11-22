@@ -65,7 +65,9 @@ wide windows; use window size classes when a layout needs to adapt.
 - Pull-to-refresh (legacy `SwipeRefreshLayout`) maps to Material 3 `PullToRefreshBox` calling a sync.
 - A list whose data comes from the app-wide sync combines its repository `Flow` with
   `RefreshAllDataUseCase.syncStateFlow`: loading and error replace the content **only while nothing is
-  stored**; stored data is always shown (pattern: `NewsViewModel`).
+  stored**; stored data is always shown. A list that merges several synced contents applies this to what it lists
+  (after its own filters, such as "current offers only"), and shows the failure of any of its contents
+  (pattern: `HighlightedViewModel`; the merge rule is a pure domain function, `mergeHighlighted`).
 - Work that must outlive a screen (changing node and its sync) runs in `NavigationViewModel`: an entry's
   ViewModel is cleared when the entry leaves the back stack. The entry receives it as a callback.
 - A filter with server-side criteria (text search, categories) shows a one-shot request's result in the server's
@@ -76,11 +78,14 @@ wide windows; use window size classes when a layout needs to adapt.
   once in `App()`.
 - A detail of synced content reads the stored row by id (`observeX(id): Flow<X?>`), so it opens offline and follows
   syncs; `null` once loaded means "not available" (removed by a sync), shown with `UnknownErrorView` and no retry
-  (patterns: `NewsDetailViewModel`, `EntityDetailViewModel`). Date rules that depend on "today" take the injected
-  `kotlin.time.Clock`, so tests fix the date.
+  (patterns: `NewsDetailViewModel`, `EntityDetailViewModel`, `OfferDetailViewModel`). Date rules that depend on
+  "today" take the injected `kotlin.time.Clock`, so tests fix the date. Put the screen's state switch (loading /
+  not available / content) in a stateless `XBody(state, actions)`, so a UI test covers "not available" without a
+  ViewModel (pattern: `OfferDetailBody`).
 - API HTML is rendered with `htmlToAnnotatedString` (`be.digitalia.compose.htmlconverter`, a pure-Kotlin parser, so
   the same on Android and iOS). Pass `linkInteractionListener` and open the URL with `tryOpenUri`: the default
-  handling calls `openUri`, which throws when no app opens a `mailto:`.
+  handling calls `openUri`, which throws when no app opens a `mailto:`. Use `shared/ui/HtmlText(html, onOpenLink)`,
+  which does both.
 
 ## Testing
 

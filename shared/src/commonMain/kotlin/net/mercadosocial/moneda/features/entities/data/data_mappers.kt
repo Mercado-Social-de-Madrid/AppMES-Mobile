@@ -1,7 +1,5 @@
 package net.mercadosocial.moneda.features.entities.data
 
-import co.touchlab.kermit.Logger
-import kotlinx.datetime.LocalDate
 import net.mercadosocial.moneda.features.categories.domain.Category
 import net.mercadosocial.moneda.features.entities.domain.BenefitInfo
 import net.mercadosocial.moneda.features.entities.domain.Provider
@@ -16,6 +14,7 @@ import net.mercadosocial.moneda.features.nodes.data.SocialProfileResponse
 import net.mercadosocial.moneda.features.nodes.data.toDomainSocialProfile
 import net.mercadosocial.moneda.features.entities.domain.SearchMatch
 import net.mercadosocial.moneda.features.entities.domain.SimilarityLevel
+import net.mercadosocial.moneda.util.parseApiLocalDate
 
 /** Inactive entities (`is_active: false`) are never stored nor shown (spec `entities-list`). */
 val ProviderResponse.isListed: Boolean get() = isActive != false
@@ -146,17 +145,9 @@ private fun StoredOffer.toProviderOffer(mediaUrl: String) = ProviderOffer(
     id = id,
     title = title,
     imageUrl = bannerImage?.absoluteUrl(mediaUrl),
-    endDate = endDate?.let(::parseOfferDate),
+    endDate = endDate?.let(::parseApiLocalDate),
     active = active != false,
 )
-
-/** An unreadable end date counts as none (the offer stays listed), and is logged. */
-private fun parseOfferDate(raw: String): LocalDate? = try {
-    LocalDate.parse(raw)
-} catch (e: IllegalArgumentException) {
-    Logger.w(e) { "Unreadable offer end date: $raw" }
-    null
-}
 
 private fun String.absoluteUrl(mediaUrl: String): String = if (startsWith("http")) this else mediaUrl + this
 

@@ -14,7 +14,6 @@
     <string name="nodes_empty">No hay ningún Mercado Social disponible.</string>
     <!-- News -->
     <string name="news_mes">Noticia del MES</string>
-    <string name="news_empty">De momento no hay noticias.\n¡En breve lanzaremos la primera!</string>
     <string name="news_not_found">No se ha encontrado la noticia</string>
     <string name="news_image">Imagen de la noticia</string>
     <string name="invalid_link">El enlace no es válido</string>
@@ -86,4 +85,12 @@
     <string name="next_photo">Foto siguiente</string>
     <string name="entity_map_location">Localización de la entidad en el mapa</string>
     <string name="cancel">Cancelar</string>
+    <!-- Offers and Highlighted (U6, legacy texts) -->
+    <string name="offer">Oferta</string>
+    <string name="no_novelties">De momento no hay noticias y ofertas.\n¡En breve lanzaremos la primera!</string>
+    <string name="novelty_image">Imagen de la oferta o noticia</string>
+    <!-- Offer detail (U6, new: native Basque review pending) -->
+    <string name="offer_discount_x">Descuento: %1$s</string>
+    <string name="offer_discounted_price_x">Precio con descuento: %1$s</string>
+    <string name="offer_not_available">Esta oferta ya no está disponible</string>
 </resources>

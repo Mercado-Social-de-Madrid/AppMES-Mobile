@@ -55,7 +55,8 @@ import mes_mobile_app.shared.generated.resources.whats_new_last_versions
 import net.mercadosocial.moneda.features.entities.domain.Provider
 import net.mercadosocial.moneda.features.entities.ui.EntitiesScreen
 import net.mercadosocial.moneda.features.news.domain.News
-import net.mercadosocial.moneda.features.news.ui.list.NewsScreen
+import net.mercadosocial.moneda.features.offers.domain.Offer
+import net.mercadosocial.moneda.features.highlighted.ui.HighlightedScreen
 import net.mercadosocial.moneda.shared.ui.AppBackHandler
 import net.mercadosocial.moneda.shared.ui.AppScaffold
 import net.mercadosocial.moneda.shared.ui.TopBarTitle
@@ -77,6 +78,7 @@ private val tabContentInsets: WindowInsets
 fun HomeScreen(
     viewModel: HomeViewModel = koinViewModel(),
     onNewsClick: (News) -> Unit,
+    onOfferClick: (Offer) -> Unit,
     onEntityClick: (Provider) -> Unit,
     onLoginClick: () -> Unit,
     onChangeNodeClick: () -> Unit,
@@ -135,8 +137,9 @@ fun HomeScreen(
             Box(modifier = Modifier.fillMaxSize().padding(padding)) {
                 tabStates.SaveableStateProvider("${state.nodeId}:${state.selectedTab.name}") {   // a new node starts fresh
                     when (state.selectedTab) {
-                        HomeTab.Highlighted -> NewsScreen(
+                        HomeTab.Highlighted -> HighlightedScreen(
                             onNewsClick = onNewsClick,
+                            onOfferClick = onOfferClick,
                             onMenu = openDrawer,
                             contentWindowInsets = tabContentInsets,
                         )

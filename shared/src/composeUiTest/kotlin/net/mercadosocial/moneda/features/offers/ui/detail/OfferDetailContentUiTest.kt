@@ -1,0 +1,92 @@
+package net.mercadosocial.moneda.features.offers.ui.detail
+
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.runComposeUiTest
+import net.mercadosocial.moneda.features.offers.domain.Offer
+import net.mercadosocial.moneda.theme.AppTheme
+import net.mercadosocial.moneda.util.preview_demo_data.offer1
+import net.mercadosocial.moneda.util.preview_demo_data.offerMinimal
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** The offer detail's UI over hand-built offers (Spanish texts: the default resources). */
+@OptIn(ExperimentalTestApi::class)
+class OfferDetailContentUiTest {
+
+    private fun ComposeUiTest.show(offer: Offer?, actions: OfferDetailActions = OfferDetailActions()) = setContent {
+        AppTheme { OfferDetailBody(state = OfferDetailViewModel.UiState(offer = offer), actions = actions) }
+    }
+
+    @Test
+    fun fullOfferShowsEverySection() = runComposeUiTest {
+        show(offer1)
+
+        onNodeWithContentDescription("Imagen de la oferta o noticia").assertExists()
+        onNodeWithText("Descubre la cosmética natural de JABONES MAMI").assertExists()
+        onNodeWithText("Jabones Mami").assertExists()
+        onNodeWithText("Válida hasta: 20/11/2027").assertExists()
+        onNodeWithText("Descuento: 10%").assertExists()
+        onNodeWithText("Precio con descuento: 12,50 €").assertExists()
+        onNodeWithText("MERCADOSOCIAL", substring = true).assertExists()             // the formatted description
+    }
+
+    @Test
+    fun offerWithoutBannerTitleOrDiscount() = runComposeUiTest {
+        show(offerMinimal)
+
+        onAllNodesWithContentDescription("Imagen de la oferta o noticia").assertCountEquals(0)
+        onAllNodesWithText("KUADERNOtaller").assertCountEquals(2)                     // the title, and the entity button
+        onAllNodesWithText("Descuento", substring = true).assertCountEquals(0)
+        onAllNodesWithText("Precio con descuento", substring = true).assertCountEquals(0)
+        onAllNodesWithText("Válida hasta", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun percentageOnly() = runComposeUiTest {
+        show(offer1.copy(discountPercent = 10.0, discountedPrice = 0.0))
+
+        onNodeWithText("Descuento: 10%").assertExists()
+        onAllNodesWithText("Precio con descuento", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun percentageAndPrice() = runComposeUiTest {
+        show(offer1.copy(discountPercent = 15.0, discountedPrice = 12.5))
+
+        onNodeWithText("Descuento: 15%").assertExists()
+        onNodeWithText("Precio con descuento: 12,50 €").assertExists()
+    }
+
+    @Test
+    fun noDiscount() = runComposeUiTest {
+        show(offer1.copy(discountPercent = null, discountedPrice = 0.0))
+
+        onAllNodesWithText("Descuento", substring = true).assertCountEquals(0)
+        onAllNodesWithText("Precio con descuento", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun offerNotStoredIsNotAvailable() = runComposeUiTest {
+        show(offer = null)
+
+        onNodeWithText("Esta oferta ya no está disponible").assertExists()
+    }
+
+    @Test
+    fun entityAndBannerTapsAreForwarded() = runComposeUiTest {
+        val opened = mutableListOf<String>()
+        show(offer1, OfferDetailActions(onBannerClick = { opened += "banner:$it" }, onEntityClick = { opened += "entity:$it" }))
+
+        onNodeWithText("Jabones Mami").performClick()
+        onNodeWithContentDescription("Imagen de la oferta o noticia").performClick()
+
+        assertEquals(listOf("entity:${offer1.providerId}", "banner:${offer1.bannerUrl}"), opened)
+    }
+}

@@ -22,6 +22,7 @@ class SchemaHistoryTest {
         1 to "886a49cf76ca5e9ef16a725b083212ef",
         2 to "972cc7e788db79b3a66297b171682722",
         3 to "338e2bdcedb0ce798bb72b901856f6b8",
+        4 to "33f12567926770da02c759ac4b0abede",
     )
 
     private val folder = File("schemas/${AppDatabase::class.qualifiedName}")
