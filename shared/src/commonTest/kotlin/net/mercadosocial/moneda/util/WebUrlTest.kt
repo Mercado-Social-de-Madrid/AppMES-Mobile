@@ -1,4 +1,4 @@
-package net.mercadosocial.moneda.features.news.domain
+package net.mercadosocial.moneda.util
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -15,6 +15,9 @@ interface ProvidersDao : BaseDao<ProviderEntity> {
     @Query("SELECT * FROM ProviderEntity")
     fun observeProviders(): Flow<List<ProviderEntity>>
 
+    @Query("SELECT * FROM ProviderEntity WHERE id = :id")
+    fun observeProvider(id: String): Flow<ProviderEntity?>
+
     @Query("DELETE FROM ProviderEntity WHERE id NOT IN (:ids)")
     suspend fun deleteAllExcept(ids: List<String>)
 
@@ -29,7 +32,7 @@ interface ProvidersDao : BaseDao<ProviderEntity> {
     }
 }
 
-/** The list's fields only; the detail (U4) adds its own columns with a migration. */
+/** The list's fields as columns, and the detail's in one JSON column ([details], design D1 of U4). */
 @Entity
 data class ProviderEntity(
     @PrimaryKey val id: String,
@@ -41,4 +44,6 @@ data class ProviderEntity(
     val balanceUrl: String?,
     val latitude: Double?,
     val longitude: Double?,
+    /** Null for a row stored by version 2 until the next sync, or when the stored JSON no longer decodes. */
+    val details: ProviderDetails? = null,
 )

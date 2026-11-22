@@ -120,6 +120,7 @@ kotlin {
                 implementation(libs.androidx.testExt.junit)
                 implementation(libs.compose.uiTest)
                 implementation(libs.compose.uiTestManifest)
+                implementation(libs.room3.testing)                 // MigrationTestHelper
             }
         }
         iosTest {

@@ -24,10 +24,14 @@ Multiplatform, Android + iOS), beyond the generic ones in
 - **New libraries**: if the change needs a library, check it against the catalog in
   `docs/architecture/01-project-structure.md`. If it is not listed, stop and ask the user before
   adding it. Versions go only in `gradle/libs.versions.toml`.
-- **Room schema change**: bump `AppDatabase.version`, add `AutoMigration(from = N, to = N+1)` with a
-  one-line comment, build to regenerate `shared/schemas/`, and commit the new schema JSON.
-  Never use destructive migration. Add a verification task that upgrades over the previous version's build
-  on an emulator (doc 02, until `room3-testing` is approved).
+- **Room schema change**: bump `AppDatabase.version` **before the first build with the changed entity**, add
+  `AutoMigration(from = N, to = N+1)` with a one-line comment, build to regenerate `shared/schemas/`, and commit
+  the new schema JSON. Verify `git diff shared/schemas/` touches only the new version's file (a build at the old
+  version rewrites the committed one, doc 02).
+  Never use destructive migration. Pin the new version's `identityHash` in `SchemaHistoryTest` and run
+  `AppDatabaseMigrationTest` on the device; add a data test there if the migration moves data (doc 02). Add a
+  manual upgrade task (previous build, then this one over it, online) only when the change relies on the sync
+  filling the new columns.
 - **Koin wiring**: register every new DAO, RemoteDS, repository and use case in `dataModule` and
   every ViewModel in `viewModelsModule` (grouped by `// --- feature ---`); platform services in
   both `platformModule`s (`androidMain` **and** `iosMain`).

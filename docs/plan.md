@@ -11,7 +11,7 @@ incrementally, replicating the architecture of the Festiverso KMP project (`~/KM
 | 0b. Validate spec with a real feature in `:shared` | ✅ Android (2026-11-20) — News + Nodes built, 89 host + 7 device tests, verified on emulators (Android 8.1 and 15); ⏳ iOS needs a Mac |
 | 1. Inventory of the Java app | ✅ Inventory written (2026-11-20, `docs/migration/inventory.md`); decisions in §7, all questions settled |
 | 2. Release pipeline (internal testing track) | ⬜ Not started |
-| 3. Feature-by-feature migration to parity | 🔄 U1 app shell (2026-11-20, `migrate-app-shell`) and U2 + U3 categories and entities list (2026-11-21, `migrate-entities-list`) done on Android; next U4 entity detail |
+| 3. Feature-by-feature migration to parity | 🔄 U1 app shell (2026-11-20, `migrate-app-shell`), U2 + U3 categories and entities list (2026-11-21, `migrate-entities-list`) and U4 entity detail (2026-11-21, `migrate-entity-detail`) done on Android; next U6 offers and highlighted |
 | 4. Parity release replacing the legacy app | ⬜ Not started |
 
 ### Done so far
@@ -131,9 +131,14 @@ When every unit is done:
 
 ## Next actions
 
-1. Verify iOS on a Mac: `./gradlew :shared:iosSimulatorArm64Test`, then build and run `iosApp` in Xcode.
+1. Verify iOS on a Mac: `./gradlew :shared:iosSimulatorArm64Test`, then build and run `iosApp` in Xcode. Include
+   U4's maps picker (Apple Maps, and Organic Maps / OsmAnd / Google Maps when installed: check each app's URL
+   format opens the right place) and the `tel:` / `mailto:` links of the entity detail.
 2. Phase 2: signing and the Play internal testing track.
-3. Continue Phase 3 with U4 (entity detail: public benefit, `MapLauncher`, balance badge), then U6, following
-   the order in the inventory §4.
+3. Continue Phase 3 with U6 (offers and the "Highlighted" list; it also makes the entity detail's offers
+   tappable), then U7, following the order in the inventory §4.
+5. Native review of the Basque strings written for the app rather than taken from the legacy app: the new
+   U1 texts, `entity_image` (U3), and U4's `entities_benefits`, `entity_not_available`, `previous_photo`,
+   `next_photo` and `cancel`.
 4. Check the entities list's scrolling on real hardware: the emulators render in software, so U3 could not
    measure it.

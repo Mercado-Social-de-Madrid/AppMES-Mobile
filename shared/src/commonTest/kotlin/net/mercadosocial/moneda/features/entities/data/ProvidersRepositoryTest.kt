@@ -8,12 +8,14 @@ import net.mercadosocial.moneda.api.ApiResult
 import net.mercadosocial.moneda.features.categories.data.CategoriesRemoteDS
 import net.mercadosocial.moneda.features.categories.data.CategoriesRepository
 import net.mercadosocial.moneda.features.categories.data.FakeCategoriesDao
+import net.mercadosocial.moneda.features.entities.domain.BenefitInfo
 import net.mercadosocial.moneda.features.entities.domain.Provider
 import net.mercadosocial.moneda.features.nodes.data.NodesRemoteDS
 import net.mercadosocial.moneda.features.nodes.data.NodesRepository
 import net.mercadosocial.moneda.features.nodes.domain.Node
 import net.mercadosocial.moneda.fixtures.CATEGORIES_JSON
 import net.mercadosocial.moneda.fixtures.PROVIDERS_JSON
+import net.mercadosocial.moneda.fixtures.PROVIDER_DETAILS_JSON
 import net.mercadosocial.moneda.fixtures.PROVIDERS_SEARCH_JSON
 import net.mercadosocial.moneda.testutil.TEST_BASE_URL
 import net.mercadosocial.moneda.testutil.TestEnvironment
@@ -161,5 +163,47 @@ class ProvidersRepositoryTest {
         repository.deleteAll()
 
         assertTrue(dao.rows.value.isEmpty())
+    }
+
+    // --- detail (U4) ---
+
+    private val crudoId = "72cd9665-b000-4630-a07e-f2a4fba2cf3f"
+
+    @Test
+    fun detailOfAStoredEntity() = runTest {
+        nodesRepository.selectNode(madrid)
+        env.handler = { respondJson(PROVIDER_DETAILS_JSON) }
+        repository.syncProviders()
+
+        repository.observeProviderDetail(crudoId).test {
+            val detail = awaitItem()!!
+            assertEquals("Crudo", detail.name)
+            assertIs<BenefitInfo.Active>(detail.benefit)
+            assertEquals(4, detail.offers.size)
+        }
+    }
+
+    @Test
+    fun detailOfAnEntityNotStoredIsNull() = runTest {
+        repository.observeProviderDetail("missing").test {
+            assertNull(awaitItem())
+        }
+    }
+
+    @Test
+    fun detailFollowsSyncs() = runTest {
+        nodesRepository.selectNode(madrid)
+        env.handler = { respondJson(PROVIDER_DETAILS_JSON) }
+        repository.syncProviders()
+
+        repository.observeProviderDetail(crudoId).test {
+            assertIs<BenefitInfo.Active>(awaitItem()!!.benefit)
+            env.handler = { respondJson(PROVIDER_DETAILS_JSON.replace("\"active\": true,\n      \"benefit_for_members\"", "\"active\": false,\n      \"benefit_for_members\"")) }
+            repository.syncProviders()
+            assertEquals(BenefitInfo.None, awaitItem()!!.benefit)                 // the benefit was deactivated
+            env.handler = { respondJson("[]") }
+            repository.syncProviders()
+            assertNull(awaitItem())                                               // removed by the server
+        }
     }
 }

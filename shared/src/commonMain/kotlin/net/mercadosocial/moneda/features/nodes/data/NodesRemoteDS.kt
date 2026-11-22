@@ -26,6 +26,7 @@ data class NodeResponse(
     @SerialName("self_register_allowed") val selfRegisterAllowed: Boolean = false,
     @SerialName("member_card_enabled") val memberCardEnabled: Boolean = true,
     @SerialName("social_profiles") val socialProfiles: List<SocialProfileResponse>? = null,
+    @SerialName("balance_badge") val balanceBadge: String? = null,
 )
 
 @Serializable

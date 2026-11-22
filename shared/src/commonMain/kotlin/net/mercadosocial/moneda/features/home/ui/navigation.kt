@@ -10,7 +10,7 @@ fun EntryProviderScope<NavKey>.homeEntries(backStack: NavBackStack<NavKey>) {
     entry<Routes.Home> {
         HomeScreen(
             onNewsClick = { backStack.add(Routes.NewsDetail(id = it.id)) },
-            onEntityClick = { backStack.add(Routes.EntityDetail(id = it.id, name = it.name)) },
+            onEntityClick = { backStack.add(Routes.EntityDetail(id = it.id)) },
             onLoginClick = { backStack.add(Routes.Login) },
             onChangeNodeClick = { backStack.add(Routes.NodeSelection) },
         )

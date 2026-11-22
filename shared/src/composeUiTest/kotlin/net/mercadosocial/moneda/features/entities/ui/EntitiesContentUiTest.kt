@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
 import net.mercadosocial.moneda.features.entities.domain.EntitiesFilter
 import net.mercadosocial.moneda.shared.ui.UiError
@@ -105,8 +106,11 @@ class EntitiesContentUiTest {
         onNodeWithTag(ACTIVE_FILTER_BADGE_TAG).assertDoesNotExist()
 
         onNodeWithContentDescription("Buscar").performClick()
-        onNodeWithText("Con distintivo").performClick()
-        onNodeWithText("Informática / Electrónica").performClick()
+        // Let the sheet settle first: on Android 8.1 the keyboard opens with it and moves the rows (flaky in U4).
+        waitForIdle()
+        onNodeWithText("Con distintivo").performScrollTo().performClick()
+        onNodeWithText("Informática / Electrónica").performScrollTo().performClick()
+        waitForIdle()
         onNodeWithText("Aplicar filtros").performClick()
         waitForIdle()
 

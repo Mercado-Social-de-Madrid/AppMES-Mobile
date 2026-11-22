@@ -1,6 +1,7 @@
 package net.mercadosocial.moneda.features.news.domain
 
 import kotlinx.datetime.LocalDateTime
+import net.mercadosocial.moneda.util.toWebUrlOrNull
 
 /** A news item published by the selected node ("Noticia del MES"). */
 data class News(

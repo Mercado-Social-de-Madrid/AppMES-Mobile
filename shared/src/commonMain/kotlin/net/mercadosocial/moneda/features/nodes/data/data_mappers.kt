@@ -4,7 +4,7 @@ import net.mercadosocial.moneda.features.nodes.domain.Node
 import net.mercadosocial.moneda.features.nodes.domain.SocialProfile
 import net.mercadosocial.moneda.util.DEFAULT_LANGUAGE
 
-/** [mediaUrl] resolves relative image paths (social-profile logos), as for news banners. */
+/** [mediaUrl] resolves relative image paths (social-profile logos, the balance badge), as for news banners. */
 fun NodeResponse.toDomainNode(mediaUrl: String): Node = Node(
     id = id,
     name = name,
@@ -16,9 +16,11 @@ fun NodeResponse.toDomainNode(mediaUrl: String): Node = Node(
     selfRegisterAllowed = selfRegisterAllowed,
     memberCardEnabled = memberCardEnabled,
     socialProfiles = socialProfiles.orEmpty().mapNotNull { it.toDomainSocialProfile(mediaUrl) },
+    balanceBadgeUrl = balanceBadge.orNullIfBlank()?.let { if (it.startsWith("http")) it else mediaUrl + it },
 )
 
-private fun SocialProfileResponse.toDomainSocialProfile(mediaUrl: String): SocialProfile? {
+/** Shared with the entities' profiles. A profile without a URL is dropped; a relative logo gets [mediaUrl]. */
+fun SocialProfileResponse.toDomainSocialProfile(mediaUrl: String): SocialProfile? {
     val url = url.orNullIfBlank() ?: return null
     return SocialProfile(
         name = name,

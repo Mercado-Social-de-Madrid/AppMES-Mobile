@@ -37,7 +37,7 @@ U13 (invitations) and U14 (fediverse) were removed from the product and are list
 | U1 | App shell and node menu | `MainActivity`, `MainPresenter`, `view_header_menu`, `NodeSocialProfileAdapter`, `InfoMesActivity`, `VersionChangesUtil` | none: the `nodes/` list already carries every node field (no `nodes/{id}` refresh) | Bottom bar (member card, entities, highlighted) and drawer; items shown per node flags: member card (`member_card_enabled`), account header (`self_register_allowed`), "The Social Market" page (`info_page_url`, opened in the in-app browser, 7.4), web (`webpage_link`); contact email (`contact_email`), node social profiles, "What's new" (all versions, and once after an update with notes), app version. Dropped: the hidden "user guide" and "open source repository" items, and the info screen's "Where to consume" button. The `/qr…` App Link dialog moved to U12 | ✅ `migrate-app-shell` (Android; iOS pending a Mac) |
 | U2 | Categories | `CategoriesInteractor`, `Category` | `nodes/{n}/categories/` | Default set bundled as `assets/data/categories_default.json` until the first sync; categories carry a colour. **Not ported:** the legacy app never read the bundled set (a wrapped object parsed as a list) and its ids are obsolete; categories are synced into Room with the other content, in API order | ✅ `migrate-entities-list` (Android; iOS pending a Mac) |
 | U3 | Entities list, search and filters | `EntitiesFragment`, `EntitiesPresenter`, `EntitiesListFragment`, `EntitiesAdapter`, `FilterEntitiesFragment`, `FilterEntitiesPresenter`, `CategoriesFilterAdapter`, `EntityInteractor` | `nodes/{n}/providers/?search=&categories__in=` | Unfiltered list comes from the cache, **shuffled on each load**, and a background sync does not reshuffle the visible list. Text search is server-side semantic search (`similarity`, `exact_match`), shown in the server's order and never cached. Category filter is server-side (comma-separated ids). "Only favourites", "with benefits" and "with balance badge" are local filters. Clearing the filter reloads the cache. **Deliberate differences:** inactive entities are hidden; the order is random per app session and node (stable across tabs, detail, remove filter and syncs; new entities slot in) instead of per load; the filter survives tab switches and is cleared on a node change; a filter with only benefits/badge filters the stored list without a request, so it works offline; the filter panel is a bottom sheet. Favourites wait for U10 | ✅ `migrate-entities-list` (Android; iOS pending a Mac) |
-| U4 | Entity detail | `EntityInfoActivity`, `EntityInfoPresenter`, `EntitiyOffersAdapter`, `ProviderSocialProfileAdapter`, gallery (`GalleryPagerFragment`, `GalleryFullScreenActivity`) | none: the entity comes from the cached list (`getEntityById` exists but is unused) | Info, categories, photo gallery with full-screen pager, the entity's offers, social profiles, node balance badge. **"Open in maps" in any maps app** (7.2). **Benefit is public** (7.1): shown to everyone, logged in or not. Benefit link: a web URL opens, an e-mail opens a mail (subject with the member id when logged in), anything else shows "invalid link" | ⬜ |
+| U4 | Entity detail | `EntityInfoActivity`, `EntityInfoPresenter`, `EntitiyOffersAdapter`, `ProviderSocialProfileAdapter`, gallery (`GalleryPagerFragment`, `GalleryFullScreenActivity`) | none: the entity comes from the cached list (`getEntityById` exists but is unused) | Info, categories, photo gallery with full-screen pager, the entity's offers, social profiles, node balance badge. **"Open in maps" in any maps app** (7.2). **Benefit is public** (7.1): shown to everyone, logged in or not. Benefit link: a web URL opens, an e-mail opens a mail (subject with the member id when logged in), anything else shows "invalid link" | ✅ `migrate-entity-detail` (2026-11-21, Android). Read from storage (the providers list already carries every detail field; stored in one JSON column, Room version 3). **Deliberate differences:** only active offers that have not ended are listed (the legacy app listed expired and inactive ones too), and they are not tappable until U6; the benefit e-mail subject has no member id until U7; the intercoop note reuses `benefits_not_for_intercoop` (7.1); each benefit link button sits under its own text; a website with a doubled scheme (`http://https://…`) is repaired; the phone action dials the first of several numbers |
 | U5 | Entities map | `EntitiesMapFragment` (Google Maps) | same list as U3 | Markers for entities with coordinates, camera fitted to all markers, marker → detail. No "my location". Rendered with MapLibre Compose and OpenStreetMap-based tiles (7.3) | ⬜ |
 | U6 | Offers and the "Highlighted" list | `OfferInteractor`, `NoveltiesFragment`, `NoveltiesPresenter`, `NoveltiesAdapter`, `NoveltyDetailActivity` (offer part), `Novelty` | `nodes/{n}/offers/?limit=100`, `.../{id}` | One list merging offers and news, newest first by published date; offer detail with discount (% or price), validity dates, banner and provider. Asks for the notification permission (Android 13+) on this tab | ⬜ (news part done in U0) |
 | U7 | Login and session | `LoginActivity`, `LoginPresenter`, `AuthInteractor`, `Data`, `App.saveUserData` | `login/`, `reset_password/` | Login with username and password; server message `incorrect` → "access data incorrect"; reset password by e-mail, then offer to open the mail app; logout clears the session. **Changing node logs the user out** (kept, Q7: an account belongs to one node). After login, the profile is refreshed (`consumer/` or `provider/`) | ⬜ (login placeholder only) |
@@ -131,7 +131,7 @@ flowchart LR
     U0[U0 Foundations ✅] --> U1[U1 App shell ✅]
     U0 --> U2[U2 Categories ✅]
     U2 --> U3[U3 Entities list ✅]
-    U3 --> U4[U4 Entity detail]
+    U3 --> U4[U4 Entity detail ✅]
     U3 --> U5[U5 Map]
     U0 --> U6[U6 Offers + Highlighted]
     U1 --> U7[U7 Login/session]
@@ -153,8 +153,9 @@ Proposed order (each step usable on its own):
    the node's menu fields (the balance badge comes with U4) and the in-app browser.
 2. ✅ **U2 + U3 Categories and entities list** (the app's start tab in the legacy app). Brought the first
    Room migration (version 2) and the first Compose UI tests.
-3. **U4 Entity detail** (public benefit, `MapLauncher`), then **U6 Offers + Highlighted** (offers embed
-   their provider).
+3. ✅ **U4 Entity detail** (public benefit, `MapLauncher`, balance badge). Brought Room version 3 (one JSON
+   column for display-only fields) and the first platform service with an iOS UI (the maps picker).
+   Next: **U6 Offers + Highlighted** (offers embed their provider; U6 makes the detail's offers tappable).
 4. **U7 Login/session** with the session migration (5.2).
 5. **U11 Member card**, **U12 Member check**, **U9 Profile**, **U10 Favourites**, **U8 Registration**.
 6. **U5 Map**, **U15 Onboarding**, **U16 Language picker**, **U18 App update notice**.
@@ -222,7 +223,7 @@ recorded from the live API, as in Phase 0b) for the rules below.
 | Unit | Rule |
 |---|---|
 | U3 | ✅ Pinned (`ProvidersMappersTest`, `EntitiesRulesTest`, `EntitiesViewModelTest`, `ProvidersRepositoryTest`): stored list first, random per session (not per load), sync without reshuffle; search results in server order and never stored; local filters (benefits, badge) applied after server filters; categories joined by id; cover image, active benefit and search-marker rules. Favourites wait for U10 |
-| U4 | Benefit visibility (7.1): an active benefit is shown with and without a session; an inactive or missing one shows "no benefit currently". Benefit link classification (URL / e-mail / invalid); e-mail subject with or without a member id. `MapLauncher` URI building (7.2) |
+| U4 | ✅ Pinned (`EntityDetailRulesTest`, `ProviderDetailsMappersTest`, `EntityDetailViewModelTest`, `MapUrisTest`, `ProviderDetailsConverterTest`): an active benefit is shown without a session; an inactive or missing one shows "no benefit currently"; identical texts shown once; benefit link classification (URL / e-mail / invalid); website, e-mail and phone validation; current offers by end date; `MapLauncher` URI building. The e-mail subject *with* a member id waits for U7 |
 | U6 | Merge of offers and news sorted by published date, newest first; both parsed with the API datetime format |
 | U7 | `incorrect` → localized message; failed login keeps no session; session data without a token counts as logged out; node change logs out |
 | U10 | Favourites sent only for persons; local save at once, server update on pause |
@@ -245,8 +246,8 @@ member text depending on the session type. All of that is dropped: an active ben
 The detail shows both texts when present (`benefit_for_members`, `benefit_for_entities`, each with its
 label), in person / online, the discount code, the matching links, and whether intercoop members are
 included (as information, not as a filter). The session is used only to put the member id in the
-benefit e-mail subject. Strings `benefits_available_for_active_members` and `benefits_not_for_intercoop`
-are not migrated.
+benefit e-mail subject. `benefits_available_for_active_members` is not migrated. `benefits_not_for_intercoop`
+is reused as the information note (decided in U4, because it has a native Basque translation).
 
 ### 7.2 "Open in maps" in any maps app
 
@@ -260,7 +261,9 @@ are not migrated.
   picker: Apple Maps (`https://maps.apple.com/?ll=<lat>,<lng>&q=<label>`, always present) plus each
   installed app detected with `canOpenURL` (Organic Maps `om://`, OsmAnd `osmandmaps://`, Google Maps
   `comgooglemaps://`), declared in `LSApplicationQueriesSchemes`. The exact URL formats of the
-  third-party apps are verified on a device in U4.
+  third-party apps still need a check on an iPhone (U4 built and compiled the picker; no Mac was available).
+  Android was verified in U4: Google Maps opens at the place with its label, and with no maps app
+  OpenStreetMap opens in the in-app browser.
 
 ### 7.3 Map library: MapLibre Compose (replaces Google Maps)
 

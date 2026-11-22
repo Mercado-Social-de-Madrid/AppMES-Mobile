@@ -59,4 +59,31 @@
     <string name="semantic_search_info">Funtzio honek nabarmen hobetzen ditu bilaketaren emaitzak, ez baitu hitz zehatzak bakarrik bilatzen, baizik eta erakundeak haien produktu eta zerbitzuen esanahiaren hurbiltasunagatik aurkitzea ahalbidetzen du.\n\nTestu bilaketak egiterakoan, orain erakundeen emaitzak garrantziaren arabera agertuko dira eta adierazle ikono berriak. Haiek sakatuz emaitza horren azalpena ikus dezakezu.</string>
     <!-- entities (new) -->
     <string name="entity_image">Entitatearen irudia</string>
+
+    <!-- Entity detail (U4) -->
+    <string name="entity_information">Entitatearen informazioa</string>
+    <string name="entity_logo">Erakundearen logotipoa</string>
+    <string name="products_and_services">Produktuak eta zerbitzuak</string>
+    <string name="visit_website">Webgunea bisitatu</string>
+    <string name="send_email_to_entity">Erakundeari mezu elektronikoa bidali</string>
+    <string name="dial_phone_entity">Erakundearen telefono zenbakia markatu</string>
+    <string name="balance_badge">Auditoretza sozialaren ezaugarri bereizgarria</string>
+    <string name="distintivo_info">Ikur honek erakunde honen gardentasuna eta Ekonomia Sozial eta Solidarioaren balioekin duen konpromisoa adierazten du. Sakatu "bere bihotza ikusteko".</string>
+    <string name="members_benefits">Bazkideentzako abantailak</string>
+    <string name="benefit_in_person">Aurrez aurre</string>
+    <string name="benefit_online">Online</string>
+    <string name="benefit_code_x">Abantaila/deskontu kodea: %1$s</string>
+    <string name="no_benefit_currently">Entitate honek une honetan ez du abantailarik eskaintzen</string>
+    <string name="benefits_not_for_intercoop">Abantail hau ez dago erabilgarri interkooperazio bazkideentzat</string>
+    <string name="entity_offers">Entitatearen eskaintzak</string>
+    <string name="no_offers_right_now">Une honetan entitate honek ez du eskaintza aktiborik</string>
+    <string name="valid_until">Baliozkoa %1$s arte</string>
+    <!-- Entity detail (U4, new or derived from a legacy text; native review pending except the subject) -->
+    <string name="benefit_request_email_subject_no_member">Merkatu Sozialeko abantaila edo deskontu eskaera</string>
+    <string name="entities_benefits">Erakundeentzako abantailak</string>
+    <string name="entity_not_available">Entitate hau ez dago eskuragarri</string>
+    <string name="previous_photo">Aurreko argazkia</string>
+    <string name="next_photo">Hurrengo argazkia</string>
+    <string name="entity_map_location">Erakundearen kokapena mapan</string>
+    <string name="cancel">Utzi</string>
 </resources>

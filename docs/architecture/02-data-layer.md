@@ -290,6 +290,12 @@ data class ProductEntity(
   (comma-separated for `List<Int>`, JSON via kotlinx-serialization for objects), registered on `AppDatabase`
   with `@ColumnTypeConverters`. Free-text ids (`List<String>`) use the JSON `StringListConverter`, since no
   separator is safe in them.
+- Fields that are only displayed, never queried or filtered (a detail screen's texts, nested lists), can share
+  **one nullable JSON column** of a `@Serializable` data-layer class with a default on every field, decoded by a
+  lenient converter that returns `null` for a value it cannot read (pattern: `ProviderEntity.details`,
+  `ProviderDetailsConverter`). The columns the list reads stay columns. Adding a field later is then a data-class
+  change, not a schema bump, and `null` doubles as "stored by an older version, not synced yet": the mapper falls
+  back to the column fields and the UI hides what it cannot know.
 - A feature with several DAOs puts them in `data/db/`.
 
 ### `AppDatabase`
@@ -322,14 +328,28 @@ fun getAppDatabase(builder: RoomDatabase.Builder<AppDatabase>): AppDatabase = bu
     .build()
 ```
 
-- Every schema change bumps `version` and adds an `AutoMigration` with a one-line comment.
+- Every schema change bumps `version` and adds an `AutoMigration` with a one-line comment. **Bump `version`
+  before the first build with the changed entity**: KSP regenerates `schemas/<version>.json` on every build, so a
+  build at the old version overwrites the committed schema of that version, and the `AutoMigration` then sees
+  no difference. If it happens, restore the file with `git checkout` and rebuild; `git diff schemas/` must only
+  show the new version's file.
   When an auto-migration cannot express the change (renamed or deleted columns/tables), add an
   `AutoMigrationSpec` (`@RenameColumn`, `@DeleteColumn`…) or, as a last resort, a manual `Migration`.
   **Never use destructive migration.**
-- Once the first migration exists, each new version gets a migration test against the committed
-  `schemas/` (Room's `MigrationTestHelper`). Its artifact (`room3-testing`) is not in the catalog yet (doc 01);
-  until it is approved, each migration is verified on an emulator by installing the previous version's build,
-  storing content, and installing the new build over it, offline and online (first done for version 2).
+- Migrations are tested against the committed `schemas/` in two places:
+  - `SchemaHistoryTest` (`androidHostTest`) pins each version's `identityHash`. It fails when a committed
+    schema changes, which is how the trap above shows up. A new version is pinned in the same change, once its
+    entities are final.
+  - `AppDatabaseMigrationTest` (`androidDeviceTest`, `room3-testing`'s `MigrationTestHelper`) creates every old
+    version from its schema, migrates it to the latest and validates the result. It also opens a migrated
+    database with Room and reads it through a DAO. The Room Gradle plugin copies `schemas/` into the device
+    test APK's assets (`copyRoomSchemasToAndroidTestAssets…`), so no build setup is needed. It runs on a device
+    because `sqlite-bundled` has no host binary in the Android host tests.
+  A new version needs no change in `AppDatabaseMigrationTest` (it lists the schemas in its assets). Add a data
+  test there when the migration moves or transforms data. The pin catches a rewritten schema; the device test
+  alone does not, since the schema and the generated migration are then wrong in the same way.
+  A manual upgrade on an emulator (previous build, then this one over it) is only needed when the change also
+  depends on the sync filling the new columns, and then only online.
 - Room 3 lives in the `androidx.room3` package (`room3-runtime`, `room3-compiler`, Gradle plugin
   `androidx.room3`). `Dispatchers.IO` in `commonMain` needs `import kotlinx.coroutines.IO`.
 - `getDatabaseBuilder(...)` is a plain function per platform (`androidMain` takes a `Context`; `iosMain` puts

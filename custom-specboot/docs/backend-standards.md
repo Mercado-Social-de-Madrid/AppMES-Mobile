@@ -63,7 +63,8 @@ Shared infrastructure: `api/` (`ApiEndpoint`, `HttpClientFactory`, `ApiWrapper`)
   tables and resyncs when either changes (doc 02, "Content scope").
 - **Schema changes**: bump `AppDatabase.version`, add an `AutoMigration(from, to)` with a one-line
   comment (`AutoMigrationSpec` or a manual `Migration` only when needed), commit the exported
-  `shared/schemas/` JSON. **Destructive migration is forbidden.**
+  `shared/schemas/` JSON and pin its `identityHash` in `SchemaHistoryTest`. **Destructive migration is
+  forbidden.**
 - Settings: `<X>CacheDS` (server data) / `<X>LocalDS` (local-only), keys as `const val` in the
   companion, nullable property == "absent → remove key".
 - Repositories are concrete classes exposing `Flow`s, `suspend get*`, `sync*(): ApiResult<Unit>`,
@@ -113,9 +114,12 @@ topics (FCM), QR scanning, maps, image picking. `expect/actual` only for Room's 
 - Shared test infrastructure (`commonTest/.../testutil/`): `TestEnvironment` (the real `createHttpClient`
   over a `MockEngine` with a swappable `handler`, `MapSettings`, `NodeCacheDS`, fake language/secure
   storage), `AppGraph` (the whole data layer for ViewModel tests), `ViewModelTest` (sets
-  `Dispatchers.Main`), `FakeSecureStorage`, `FakeLanguageProvider`, `FakeAppInfo`, `fixtureNode(shortname)` (a
+  `Dispatchers.Main`), `FakeSecureStorage`, `FakeLanguageProvider`, `FakeAppInfo`, `FakeMapLauncher` (records
+  requests; `opens = false` simulates "no maps app"), `fixtureNode(shortname)` (a
   fixture node as stored after a sync), and `respondFixture(request)` (`FakeServer.kt`: the live-API fixtures by
   path, what a full sync receives; add each newly synced resource there). Reuse them instead of re-wiring.
+  Rules that depend on "today" get a fixed `kotlin.time.Clock` (`object : Clock { override fun now() = … }`, at
+  noon UTC so the date is the same in every European time zone).
 - API fixtures live in `commonTest/.../fixtures/` as Kotlin string constants (common tests have no
   resource loading), captured from the live API with the capture date in the KDoc; synthetic additions
   are labelled as such.
@@ -123,6 +127,9 @@ topics (FCM), QR scanning, maps, image picking. `expect/actual` only for Room's 
   with exponential back-off, which makes tests slow.
 - Platform code that host tests cannot run (Keystore, Keychain, `LocaleManager`) is verified on the
   emulator/simulator and recorded in the change's verification task.
+- Room migrations: `SchemaHistoryTest` (host) pins the committed schemas; `AppDatabaseMigrationTest` (device,
+  `MigrationTestHelper`) migrates every old version to the latest and reads the result through a DAO. Data
+  tests there insert rows with raw SQL in the old version's columns (doc 02).
 
 ## Git Workflow
 

@@ -104,4 +104,17 @@ class NodesMappersTest {
         assertTrue(node.memberCardEnabled)
         assertNull(node.infoPageUrl)
     }
+
+    @Test
+    fun balanceBadgeIsResolvedAgainstTheMediaUrl() {
+        assertEquals(testApiEndpoint.mediaUrl + "badge/21231595-e0e6-43f6-b109-b4e812e3da44.png", node("ara").balanceBadgeUrl)
+    }
+
+    @Test
+    fun aNodeStoredBeforeTheBadgeStillDecodes() {
+        // Shape stored by NodeCacheDS in U1.
+        val stored = """{"id":2,"name":"Madrid","shortname":"mad","enabledLangs":["es"],"memberCardEnabled":true,"socialProfiles":[]}"""
+
+        assertNull(testJson.decodeFromString(Node.serializer(), stored).balanceBadgeUrl)
+    }
 }

@@ -21,10 +21,10 @@ Settings) → domain model (`<X>`), per `docs/architecture/02-data-layer.md`.
 
 | Entity | API source | KMP storage (target) | Description |
 |--------|-----------|----------------------|-------------|
-| Node | `nodes/` (the list carries every field; `nodes/{id}` is not needed) | Settings via `NodeCacheDS`: `selected_node` and the visible-node list `nodes` (JSON); stored fields: id, name, shortname, enabled langs, contact e-mail, website, info page, self-register and member-card flags, social profiles (logo URL resolved against the media URL) | A territorial Social Market; scopes all content |
-| Entity (provider) | `nodes/{n}/providers/` (plain list, no paging: about 1.1 MB for 215 entities), `.../{id}`, `provider/` | Room (`ProviderEntity`): id, name, category ids (JSON list), cover image path (first gallery photo, else profile image), has-active-benefit flag, balance URL, latitude/longitude; detail fields are added by U4. **Inactive entities (`is_active: false`) are dropped** before storing and from search results (a deliberate change: the legacy app listed them) | ESS business/organisation with location, categories, gallery, benefit |
+| Node | `nodes/` (the list carries every field; `nodes/{id}` is not needed) | Settings via `NodeCacheDS`: `selected_node` and the visible-node list `nodes` (JSON); stored fields: id, name, shortname, enabled langs, contact e-mail, website, info page, self-register and member-card flags, social profiles (logo URL resolved against the media URL), balance badge image URL | A territorial Social Market; scopes all content |
+| Entity (provider) | `nodes/{n}/providers/` (plain list, no paging: about 1.1 MB for 215 entities), `.../{id}`, `provider/` | Room (`ProviderEntity`): the list's fields as columns (id, name, category ids as a JSON list, cover image path — first gallery photo, else profile image —, has-active-benefit flag, balance URL, latitude/longitude) and the detail's in one nullable JSON column `details` (`ProviderDetails`: profile image, gallery photo paths, short description, description and services HTML, website, e-mail, phone, social profiles, benefit, embedded offers). **Not stored**: `cif`, `member_id`, `owner`, `legal_form`, `registration_date`, address, city and the `*_es`/`*_eu` copies (the plain field is already in the content language). **Inactive entities (`is_active: false`) are dropped** before storing and from search results (a deliberate change: the legacy app listed them) | ESS business/organisation with location, categories, gallery, benefit |
 | Category | `nodes/{n}/categories/` (plain list) | Room (`CategoryEntity`): id, name, colour, position (API order) | Entity category (with colour). The legacy bundled default set (`assets/data/categories_default.json`) is **not ported**: the legacy app never managed to read it (a wrapped object parsed as a list) and its ids are obsolete |
-| Offer | `nodes/{n}/offers/?limit=100`, `.../{id}` | Room | Discount/offer published by an entity ("novelty") |
+| Offer | `nodes/{n}/offers/?limit=100`, `.../{id}`; also embedded in each provider (`offers`) | Room (U6); the embedded ones are stored inside `ProviderEntity.details` (id, active, title, banner, end date) | Discount/offer published by an entity ("novelty") |
 | News | `nodes/{n}/news/?limit=100`, `.../{id}/` | Room (`NewsEntity`) | News item published by the node ("novelty") |
 | Person (consumer) | `consumer/` | Settings (session) | Member consumer account |
 | Session | `login/` → `data` | `SecureStorage` (`api_key`) + Settings (rest) | `api_key` + `username` + `entity` **or** `person` |
@@ -90,6 +90,13 @@ Settings) → domain model (`<X>`), per `docs/architecture/02-data-layer.md`.
 ```
 
 ## Benefit
+
+Public (inventory 7.1): an active benefit is shown to every user, with both texts (the entities text only
+when it differs from the members text); the session only adds the member id to the request e-mail's subject
+(U7). Live data: the texts are HTML; `discount_link_*` is empty, an e-mail address or an `https` URL. Domain:
+`BenefitInfo` (`NotLoaded` for a row stored before the detail existed, `None` for no or an inactive benefit,
+`Active`). The detail domain model is `ProviderDetail`; the embedded offers are `ProviderOffer` (only active
+ones ending today or later are listed).
 
 ```json
 {

@@ -1,13 +1,10 @@
 package net.mercadosocial.moneda.features.home.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -15,13 +12,11 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.NavigationDrawerItem
@@ -30,10 +25,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import mes_mobile_app.shared.generated.resources.Res
 import mes_mobile_app.shared.generated.resources.about_app
 import mes_mobile_app.shared.generated.resources.change_social_market
@@ -45,6 +38,7 @@ import mes_mobile_app.shared.generated.resources.version_x
 import mes_mobile_app.shared.generated.resources.web
 import mes_mobile_app.shared.generated.resources.whats_new
 import net.mercadosocial.moneda.features.nodes.domain.SocialProfile
+import net.mercadosocial.moneda.shared.ui.SocialProfilesRow
 import net.mercadosocial.moneda.theme.AppTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -82,7 +76,11 @@ fun AppDrawer(model: DrawerModel, actions: DrawerActions, modifier: Modifier = M
                 }
             }
             if (model.socialProfiles.isNotEmpty()) {
-                SocialProfiles(model.socialProfiles, onClick = { actions.onOpenLink(it.url) })
+                SocialProfilesRow(
+                    model.socialProfiles,
+                    onClick = { actions.onOpenLink(it.url) },
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                )
             }
 
             SectionTitle(stringResource(Res.string.about_app))
@@ -131,28 +129,6 @@ private fun SectionTitle(text: String) {
         style = MaterialTheme.typography.titleSmall,
         modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp),
     )
-}
-
-@Composable
-private fun SocialProfiles(profiles: List<SocialProfile>, onClick: (SocialProfile) -> Unit) {
-    FlowRow(
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        profiles.forEach { profile ->
-            IconButton(onClick = { onClick(profile) }) {
-                // A profile without a logo, or whose logo fails to load, still shows something to tap.
-                val placeholder = rememberVectorPainter(Icons.Filled.Share)
-                AsyncImage(
-                    model = profile.logoUrl,
-                    contentDescription = profile.name,
-                    fallback = placeholder,
-                    error = placeholder,
-                    modifier = Modifier.size(32.dp),
-                )
-            }
-        }
-    }
 }
 
 @Preview

@@ -19,15 +19,16 @@ import net.mercadosocial.moneda.features.news.data.NewsEntity
 const val DATABASE_NAME = "mes.db"
 
 @Database(
-    version = 2,
+    version = 3,
     entities = [NewsEntity::class, CategoryEntity::class, ProviderEntity::class],
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // categories and providers tables
+        AutoMigration(from = 2, to = 3), // providers.details column
     ],
     exportSchema = true,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
-@ColumnTypeConverters(StringListConverter::class)
+@ColumnTypeConverters(StringListConverter::class, ProviderDetailsConverter::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun newsDao(): NewsDao
     abstract fun categoriesDao(): CategoriesDao

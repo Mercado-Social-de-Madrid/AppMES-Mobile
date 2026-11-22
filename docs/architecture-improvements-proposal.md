@@ -376,7 +376,8 @@ suspend inline fun <reified T> safeRequest(block: () -> HttpResponse): ApiResult
 - Allow a hand-written `Migration` or an `AutoMigrationSpec` when `AutoMigration` cannot express a change
   (renames, splits). "Never destructive" stays.
 - Add migration tests (Room's `MigrationTestHelper` on the Android host tests) against the committed
-  `schemas/`.
+  `schemas/`. **Done 2026-11-22** (doc 02): `room3-testing` in the device tests, since `sqlite-bundled` has no
+  host binary, plus a host test that pins each schema's `identityHash`.
 
 **T5. Session token available from the first request.** `SessionHolder` starts as `null` and is filled
 later by `AuthRepository`, so requests right after a cold start go out without the token. Initialize it

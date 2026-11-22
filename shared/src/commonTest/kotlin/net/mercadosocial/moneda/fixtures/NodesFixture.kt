@@ -12,7 +12,7 @@ import net.mercadosocial.moneda.testutil.testJson
  * GET api/v2/nodes/ captured from the live API on 2026-11-20, trimmed to the fields the app reads plus a
  * few it ignores (`name_es`, `takahe_server`…), in the order of the first recording. The server host is
  * replaced by [TEST_HOST]. The last node (id 99, visible = false) is synthetic, to test that hidden nodes
- * are skipped and that blank strings mean "absent".
+ * are skipped and that blank strings mean "absent". `balance_badge` was added from a recording on 2026-11-21 (U4).
  */
 val NODES_JSON = """
 [
@@ -22,6 +22,7 @@ val NODES_JSON = """
     "name_es": "Navarra",
     "name_eu": "Nafarroa",
     "shortname": "nav",
+    "balance_badge": "badge/66d8e919-8551-4656-8b20-a6798617956f.png",
     "visible": true,
     "enabled_langs": [
       "es",
@@ -66,6 +67,7 @@ val NODES_JSON = """
     "name_es": "Madrid",
     "name_eu": null,
     "shortname": "mad",
+    "balance_badge": "badge/09902b91-cfec-4e67-8d79-e2f3d73774bf.png",
     "visible": true,
     "enabled_langs": [
       "es"
@@ -114,6 +116,7 @@ val NODES_JSON = """
     "name_es": "La Rioja",
     "name_eu": null,
     "shortname": "larioja",
+    "balance_badge": "badge/cb365d11-c02e-4ccb-864f-527cc43a7d82.png",
     "visible": true,
     "enabled_langs": [
       "es"
@@ -147,6 +150,7 @@ val NODES_JSON = """
     "name_es": "Aragón",
     "name_eu": null,
     "shortname": "ara",
+    "balance_badge": "badge/21231595-e0e6-43f6-b109-b4e812e3da44.png",
     "visible": true,
     "enabled_langs": [
       "es"
@@ -190,6 +194,7 @@ val NODES_JSON = """
     "name_es": "Región de Murcia",
     "name_eu": null,
     "shortname": "mur",
+    "balance_badge": "badge/0d7e5ed2-dc7e-4362-80ad-d74899a4d86b.png",
     "visible": true,
     "enabled_langs": [
       "es"

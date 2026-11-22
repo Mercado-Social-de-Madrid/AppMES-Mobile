@@ -39,7 +39,8 @@ There is no web frontend.
   `openUri` throw into composition). Back interception (unsaved forms, an open drawer) uses `AppBackHandler`.
 - Errors are `UiError` (`Message` for server text, `Resource` for our localized strings), rendered with `asString()`.
 - Shared components in `shared/ui/`: `AppScaffold` (with `snackbarHostState`), `TopBarTitle`, `LoadingIndicator`,
-  `UnknownErrorView`, `AppButton`, `AppDialog`, `UiError`, `UserMessage`, `icons/`. Theme in `theme/` (static `AppTheme`,
+  `UnknownErrorView`, `SocialProfilesRow` (node and entity social profiles), `AppButton`, `AppDialog`, `UiError`,
+  `UserMessage`, `icons/`. Theme in `theme/` (static `AppTheme`,
   light/dark), reproducing the legacy MES branding (colors, `font/`, logos) from `MES_Android/app/src/main/res`.
 
 ## Localization
@@ -73,6 +74,13 @@ wide windows; use window size classes when a layout needs to adapt.
   `SavedStateHandle` (JSON), and a retry repeats the same request.
 - Remote images use Coil 3 `AsyncImage`; the singleton `ImageLoader` with `KtorNetworkFetcherFactory` is set
   once in `App()`.
+- A detail of synced content reads the stored row by id (`observeX(id): Flow<X?>`), so it opens offline and follows
+  syncs; `null` once loaded means "not available" (removed by a sync), shown with `UnknownErrorView` and no retry
+  (patterns: `NewsDetailViewModel`, `EntityDetailViewModel`). Date rules that depend on "today" take the injected
+  `kotlin.time.Clock`, so tests fix the date.
+- API HTML is rendered with `htmlToAnnotatedString` (`be.digitalia.compose.htmlconverter`, a pure-Kotlin parser, so
+  the same on Android and iOS). Pass `linkInteractionListener` and open the URL with `tryOpenUri`: the default
+  handling calls `openUri`, which throws when no app opens a `mailto:`.
 
 ## Testing
 

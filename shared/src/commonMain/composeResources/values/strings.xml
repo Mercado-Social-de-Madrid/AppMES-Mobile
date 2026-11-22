@@ -59,4 +59,31 @@
     <string name="semantic_search_info">Esta función mejora notablemente los resultados de búsquedas ya que no solo busca por palabras exactas si no que permite encontrar entidades por aproximaciones en el significado de sus productos y servicios.\n\nAl hacer búsquedas de texto, ahora aparecerán los resultados de entidades por orden de relevancia y nuevos iconos indicadores. Pulsando en ellos podrás ver la explicación de ese resultado.</string>
     <!-- entities (new) -->
     <string name="entity_image">Imagen de la entidad</string>
+
+    <!-- Entity detail (U4) -->
+    <string name="entity_information">Información de entidad</string>
+    <string name="entity_logo">Logotipo de entidad</string>
+    <string name="products_and_services">Productos y servicios</string>
+    <string name="visit_website">Visitar página web</string>
+    <string name="send_email_to_entity">Enviar email a la entidad</string>
+    <string name="dial_phone_entity">Marcar número de teléfono de la entidad</string>
+    <string name="balance_badge">Distintivo de balance/auditoría social</string>
+    <string name="distintivo_info">Este distintivo representa la transparencia de esta entidad y el compromiso con los valores de la Economía Social y Solidaria. Pulsa para "ver su corazón".</string>
+    <string name="members_benefits">Ventajas para soci@s</string>
+    <string name="benefit_in_person">En persona</string>
+    <string name="benefit_online">Online</string>
+    <string name="benefit_code_x">Código de ventaja/descuento: %1$s</string>
+    <string name="no_benefit_currently">Esta entidad no ofrece ventajas actualmente</string>
+    <string name="benefits_not_for_intercoop">Ventaja no disponible para socias de intercooperación</string>
+    <string name="entity_offers">Ofertas de la entidad</string>
+    <string name="no_offers_right_now">Ahora mismo esta entidad no tiene ofertas activas</string>
+    <string name="valid_until">Válida hasta: %1$s</string>
+    <!-- Entity detail (U4, new or derived from a legacy text) -->
+    <string name="benefit_request_email_subject_no_member">Solicitud de ventaja o descuento Mercado Social</string>
+    <string name="entities_benefits">Ventajas para entidades</string>
+    <string name="entity_not_available">Esta entidad ya no está disponible</string>
+    <string name="previous_photo">Foto anterior</string>
+    <string name="next_photo">Foto siguiente</string>
+    <string name="entity_map_location">Localización de la entidad en el mapa</string>
+    <string name="cancel">Cancelar</string>
 </resources>

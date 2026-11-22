@@ -10,6 +10,7 @@ import net.mercadosocial.moneda.api.onFailure
 import net.mercadosocial.moneda.api.onSuccess
 import net.mercadosocial.moneda.features.categories.data.CategoriesRepository
 import net.mercadosocial.moneda.features.entities.domain.Provider
+import net.mercadosocial.moneda.features.entities.domain.ProviderDetail
 import net.mercadosocial.moneda.features.nodes.data.NodesRepository
 
 class ProvidersRepository(
@@ -24,6 +25,12 @@ class ProvidersRepository(
     val providers: Flow<List<Provider>> =
         combine(providersDao.observeProviders(), categoriesRepository.categories) { providers, categories ->
             providers.map { it.toDomainProvider(categories = categories, mediaUrl = apiEndpoint.mediaUrl) }
+        }
+
+    /** One stored entity's detail, updated by every sync; null when it is not stored (spec `entity-detail`). */
+    fun observeProviderDetail(id: String): Flow<ProviderDetail?> =
+        combine(providersDao.observeProvider(id), categoriesRepository.categories) { row, categories ->
+            row?.toDomainProviderDetail(categories = categories, mediaUrl = apiEndpoint.mediaUrl)
         }
 
     suspend fun syncProviders(): ApiResult<Unit> {

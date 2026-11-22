@@ -1,5 +1,6 @@
 package net.mercadosocial.moneda.features.news.domain
 
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -11,6 +12,11 @@ class NewsFormattingTest {
     fun datesAreShownAsDayMonthYear() {
         assertEquals("19/11/2026", formatDate(LocalDateTime(2026, 11, 19, 11, 55)))
         assertEquals("05/01/2024", formatDate(LocalDateTime(2024, 1, 5, 0, 0)))
+    }
+
+    @Test
+    fun datesWithoutTimeAreShownAsDayMonthYear() {
+        assertEquals("31/07/2024", formatDate(LocalDate(2024, 7, 31)))      // an offer's end date
     }
 
     @Test

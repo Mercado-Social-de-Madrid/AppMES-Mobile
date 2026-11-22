@@ -20,6 +20,8 @@ data class Node(
     val selfRegisterAllowed: Boolean = false,
     val memberCardEnabled: Boolean = true,
     val socialProfiles: List<SocialProfile> = emptyList(),
+    /** The social-balance badge image the entity detail shows (absolute); null → the app's default badge. */
+    val balanceBadgeUrl: String? = null,
 )
 
 /** One of the node's social network profiles. [logoUrl] is absolute (resolved against the media URL). */

@@ -8,6 +8,7 @@ data class AppConfig(val isDebug: Boolean)
 fun appModule(appConfig: AppConfig) = module {
     single { appConfig }
     single { ApiEndpoint(baseUrl = InstanceConfig.BASE_URL) }          // doc 08, row 14
+    single<Clock> { Clock.System }       // kotlin.time.Clock: "today" for date rules; tests pass a fixed clock
 }
 
 val dataModule = module {
@@ -143,7 +144,10 @@ Links: screens always call `LocalUriHandler.current`. `App()` provides the app's
 (Custom Tabs on Android with `androidx.browser`, `SFSafariViewController` on iOS) and other schemes (`mailto:`)
 go to the system. It throws `IllegalArgumentException` when nothing can open the link, like Compose's default;
 callers use `tryOpenUri(uri)`, which returns `false` instead, and queue a `UserMessage`. On iOS every non-web
-scheme the app opens must be listed in `LSApplicationQueriesSchemes` (`Info.plist`) for `canOpenURL`.
+scheme the app opens must be listed in `LSApplicationQueriesSchemes` (`Info.plist`) for `canOpenURL`
+(currently `mailto`, `tel`, and the maps apps' `om`, `osmandmaps`, `comgooglemaps`). Link builders that are
+plain strings (`mailtoUri`, `geoUri`, `openStreetMapUrl`…, `util/MapUris.kt`) live in common code and are
+unit-tested; only the launching is per platform.
 
 ```kotlin
 // commonMain/util/SecureStorage.kt
@@ -175,6 +179,7 @@ Implementations:
 | `ConnectivityChecker` | `AndroidConnectivityChecker(context)`: `callbackFlow` over `ConnectivityManager.registerDefaultNetworkCallback` | `IosConnectivityChecker`: `callbackFlow` over `NWPathMonitor` |
 | `LanguageProvider` | `AndroidLanguageProvider(context)`: per-app locale, else `es` (legacy `LangUtils`). Android 13+: `LocaleManager.applicationLocales` (`AppCompatDelegate.getApplicationLocales()` is empty there without an `AppCompatActivity`); below 13: AppCompat's value | `IosLanguageProvider`: first `NSLocale.preferredLanguages` entry |
 | `AppInfo` | `AndroidAppInfo(context)`: `versionName` and `PackageInfoCompat.getLongVersionCode` from the package manager | `IosAppInfo`: `CFBundleShortVersionString` / `CFBundleVersion` |
+| `MapLauncher` | `AndroidMapLauncher(context)`: `ACTION_VIEW` on a `geo:` link (every maps app is offered, the default respected); `false` on `ActivityNotFoundException`, and the caller opens `openStreetMapUrl` in the in-app browser. No `<queries>` entry: it does not resolve a handler first | `IosMapLauncher`: an action sheet with Apple Maps plus Organic Maps / OsmAnd / Google Maps when `canOpenURL` finds them (schemes in `LSApplicationQueriesSchemes`); anchored to the top view controller's view for iPad |
 
 The secure-storage SharedPreferences file is excluded from Android backups
 (`dataExtractionRules` / `fullBackupContent` in the manifest), because Keystore keys are never backed up.
@@ -191,6 +196,7 @@ actual val platformModule = module {
     single<ConnectivityChecker> { AndroidConnectivityChecker(androidContext()) }
     single<LanguageProvider> { AndroidLanguageProvider(androidContext()) }
     single<AppInfo> { AndroidAppInfo(androidContext()) }
+    single<MapLauncher> { AndroidMapLauncher(androidContext()) }
 }
 
 // iosMain/di.ios.kt
@@ -202,6 +208,7 @@ actual val platformModule = module {
     single<ConnectivityChecker> { IosConnectivityChecker() }
     single<LanguageProvider> { IosLanguageProvider() }
     single<AppInfo> { IosAppInfo() }
+    single<MapLauncher> { IosMapLauncher() }
 }
 ```
 

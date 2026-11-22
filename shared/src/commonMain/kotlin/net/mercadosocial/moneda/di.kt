@@ -13,6 +13,7 @@ import net.mercadosocial.moneda.features.entities.data.ProvidersDao
 import net.mercadosocial.moneda.features.entities.data.ProvidersRemoteDS
 import net.mercadosocial.moneda.features.entities.data.ProvidersRepository
 import net.mercadosocial.moneda.features.entities.ui.EntitiesViewModel
+import net.mercadosocial.moneda.features.entities.ui.detail.EntityDetailViewModel
 import net.mercadosocial.moneda.features.home.data.WhatsNewCacheDS
 import net.mercadosocial.moneda.features.home.domain.WhatsNewUseCase
 import net.mercadosocial.moneda.features.home.ui.HomeViewModel
@@ -39,10 +40,13 @@ import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.KoinAppDeclaration
 import org.koin.dsl.module
+import kotlin.time.Clock
 
 fun appModule(appConfig: AppConfig) = module {
     single { appConfig }
     single { ApiEndpoint(baseUrl = InstanceConfig.BASE_URL) }
+    /** "Today" for date rules (current offers); tests pass a fixed clock. */
+    single<Clock> { Clock.System }
 }
 
 val dataModule = module {
@@ -101,6 +105,7 @@ val viewModelsModule = module {
     viewModelOf(::NavigationViewModel)
     viewModelOf(::HomeViewModel)
     viewModelOf(::EntitiesViewModel)
+    viewModelOf(::EntityDetailViewModel)
     viewModelOf(::NodeSelectionViewModel)
     viewModelOf(::NewsViewModel)
     viewModelOf(::NewsDetailViewModel)

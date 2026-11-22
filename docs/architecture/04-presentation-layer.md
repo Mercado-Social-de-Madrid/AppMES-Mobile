@@ -322,6 +322,11 @@ and `androidx.savedstate.serialization.SavedStateConfiguration`. `NavBackStack` 
 All routes are in one sealed interface. On iOS, route objects cannot be saved by reflection, so every
 route is also registered in `navSavedStateConfiguration`.
 
+A route usually carries ids, and its screen's ViewModel reads the data from storage. A screen that only
+**shows what its caller already has**, and has no logic of its own, may carry that data in the route and have
+no ViewModel (pattern: `Routes.EntityGallery(photoUrls, page)` for the full-screen gallery). Keep such payloads
+small (a few dozen strings): the back stack is saved with them.
+
 ```kotlin
 // shared/navigation/Routes.kt
 @Serializable

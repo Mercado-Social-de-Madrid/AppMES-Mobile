@@ -7,6 +7,10 @@
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>mailto</string>
+		<string>tel</string>
+		<string>om</string>
+		<string>osmandmaps</string>
+		<string>comgooglemaps</string>
 	</array>
 </dict>
 </plist>
