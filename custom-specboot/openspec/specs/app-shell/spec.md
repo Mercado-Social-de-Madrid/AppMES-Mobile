@@ -11,7 +11,8 @@ links depend on the selected node, plus the app's "What's new" notes and version
 
 The home screen SHALL show a bottom bar with, in this order, "Member card", "Entities" and "Highlighted".
 "Member card" SHALL be shown only when the selected node enables the member card. The home screen SHALL
-open on the "Entities" tab.
+open on the "Entities" tab. After a login started from the home screen (the drawer or the "Member card" tab), it
+SHALL show the tab that was selected before the login.
 
 #### Scenario: Node with member card
 
@@ -28,34 +29,20 @@ open on the "Entities" tab.
 - **WHEN** the "Member card" tab is selected and a sync reports that the node no longer enables it
 - **THEN** the tab disappears and "Entities" is selected
 
-### Requirement: Tab contents
+#### Scenario: Login from the member card
 
-The "Highlighted" tab SHALL show the node's Highlighted list (current offers and news, capability
-`highlighted`) and the "Entities" tab SHALL show the node's entities list. Until its unit is migrated, the
-"Member card" tab SHALL show a placeholder saying the section is coming soon. Each tab SHALL keep its state
-(such as the scroll position and, on "Entities", the applied filter) when the user switches tabs and comes
-back.
+- **WHEN** the user logs in from the "Member card" tab's "Entrar" button
+- **THEN** the home screen shows "Member card", with the member's card
 
-#### Scenario: Highlighted shows the news
+#### Scenario: Login from the drawer
 
-- **WHEN** the user selects "Highlighted"
-- **THEN** the node's current offers and news are listed, and opening an item shows its detail; back
-  returns to "Highlighted"
+- **WHEN** the user opens the drawer on "Highlighted" and logs in from its "Login"
+- **THEN** the home screen shows "Highlighted" (the legacy app opened "Entities")
 
-#### Scenario: Entities shows the entities list
+#### Scenario: Login after a session expiry
 
-- **WHEN** the user selects "Entities"
-- **THEN** the node's entities list is shown
-
-#### Scenario: Placeholder tab
-
-- **WHEN** the user selects "Member card"
-- **THEN** a "coming soon" placeholder is shown
-
-#### Scenario: Back from the home screen
-
-- **WHEN** the user presses back on the home screen with the drawer closed
-- **THEN** the app is left
+- **WHEN** the session expired, the login screen opened alone, and the user logs in
+- **THEN** the home screen opens on "Entities"
 
 ### Requirement: Navigation drawer
 
@@ -255,3 +242,31 @@ language, with Spanish as the fallback.
 - **WHEN** the app language is Basque
 - **THEN** the tabs and drawer items are shown in Basque (for example "Entitateak", "Merkatu Soziala
   Aldatu")
+
+### Requirement: Home tab contents
+
+The "Highlighted" tab SHALL show the node's Highlighted list (current offers and news, capability
+`highlighted`), the "Entities" tab SHALL show the node's entities list and the "Member card" tab SHALL show the
+member card (capability `member-card`). Each tab SHALL keep its state (such as the scroll position and, on
+"Entities", the applied filter) when the user switches tabs and comes back.
+
+#### Scenario: Highlighted shows the news
+
+- **WHEN** the user selects "Highlighted"
+- **THEN** the node's current offers and news are listed, and opening an item shows its detail; back
+  returns to "Highlighted"
+
+#### Scenario: Entities shows the entities list
+
+- **WHEN** the user selects "Entities"
+- **THEN** the node's entities list is shown
+
+#### Scenario: Member card tab
+
+- **WHEN** the user selects "Member card"
+- **THEN** the member card is shown, or the logged-out view when no one is logged in
+
+#### Scenario: Back from the home screen
+
+- **WHEN** the user presses back on the home screen with the drawer closed
+- **THEN** the app is left
