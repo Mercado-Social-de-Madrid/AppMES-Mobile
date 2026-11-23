@@ -448,9 +448,11 @@ leaves the back stack. The entries receive it as a callback (`onNodeSelected`).
   `Routes.Login`. Back from that login leaves the app; a login from there replaces the stack with `Routes.Home`
   (settled in U7). On start it also clears an account stored without its token and refreshes the account when
   logged in.
-- After a login (from the drawer or after an expiry) the login entry replaces the stack with `Routes.Home`. A
-  `Home` entry that already exists is kept (see below), so anything to show after the login (the "Welcome!"
-  message) travels through a one-shot repository flag, not through the login screen.
+- After a login (from the drawer, the member card or after an expiry) the login entry replaces the stack with
+  `Routes.Home`. A `Home` entry that already exists is kept (see below), **on the tab it was on**: a login started
+  from a tab comes back to it (spec `app-shell`); after an expiry the home starts on Entities. Anything to show
+  after the login (the "Welcome!" message) travels through a one-shot repository flag, not through the login
+  screen.
 - Observes `DeepLinkHolder` and emits `UiAction.OpenDeepLink(routes)` (below).
 
 ### Home screen (`features/home/`)

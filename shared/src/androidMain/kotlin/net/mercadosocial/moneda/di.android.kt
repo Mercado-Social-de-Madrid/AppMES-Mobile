@@ -44,6 +44,7 @@ actual val platformModule: Module = module {
             json = get(),
             apiEndpoint = get(),
             authRepository = get(),
+            memberCardLocalDS = get(),
         )
     }
 }

@@ -20,18 +20,21 @@ fun LoginData.toStoredAccount(username: String): StoredAccount? {
         isGuestAccount = account.isGuestAccount == true,
         guestExpirationDate = account.expirationDate.orNullIfBlank(),
         isIntercoop = account.isIntercoop == true,
+        isActive = account.activeOrNull() ?: true,
     )
 }
 
 /**
  * The stored account updated from `consumer/` or `provider/` (design D5). Only the fields the profile carries change:
- * it has no guest fields, so those stay as the login stored them (the legacy overwrite lost them).
+ * it has no guest fields, so those stay as the login stored them (the legacy overwrite lost them). The active state
+ * changes only when the profile sends it (U11 design D2).
  */
 fun StoredAccount.withProfile(profile: AccountResponse): StoredAccount = copy(
     name = profile.name ?: name,
     surname = if (type == StoredAccount.TYPE_ENTITY) null else profile.surname?.orNullIfBlank() ?: surname,
     memberId = profile.memberId.orNullIfBlank(),
     profileImage = profile.profileImage.orNullIfBlank(),
+    isActive = profile.activeOrNull() ?: isActive,
 )
 
 fun StoredAccount.toDomainAccount(mediaUrl: String): Account = Account(
@@ -43,6 +46,8 @@ fun StoredAccount.toDomainAccount(mediaUrl: String): Account = Account(
     avatarUrl = profileImage?.let { if (it.startsWith("http")) it else mediaUrl + it },
     guestUntil = if (isGuestAccount) guestExpirationDate?.let(::parseApiLocalDate) else null,
     isGuestAccount = isGuestAccount,
+    isIntercoop = isIntercoop,
+    isActive = isActive,
 )
 
 private fun String?.orNullIfBlank(): String? = this?.takeIf { it.isNotBlank() }

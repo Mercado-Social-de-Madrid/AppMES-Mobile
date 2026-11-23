@@ -7,7 +7,7 @@ data class AppConfig(val isDebug: Boolean)
 
 fun appModule(appConfig: AppConfig) = module {
     single { appConfig }
-    single { ApiEndpoint(baseUrl = InstanceConfig.BASE_URL) }          // doc 08, row 14
+    single { ApiEndpoint(baseUrl = InstanceConfig.BASE_URL, publicUrl = InstanceConfig.PUBLIC_URL) }   // doc 08, row 14
     single<Clock> { Clock.System }       // kotlin.time.Clock: "today" for date rules; tests pass a fixed clock
 }
 

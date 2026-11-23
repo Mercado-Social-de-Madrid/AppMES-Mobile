@@ -93,8 +93,8 @@ Festiverso has no tests; MES tests the real code against fake infrastructure:
 - Always covered: `ApiWrapper.kt` (each `ApiResult` case, error-body parsing, cancellation), mappers, use
   cases, `parseDeepLink`, and characterization tests for behavior ported from the legacy Java app.
 - Classes are `final`: never make a class `open` just to fake it.
-- Never hardcode the server host in tests: build URLs from `TEST_HOST` / `TEST_BASE_URL` (`testutil/TestHttp.kt`;
-  `testApiEndpoint` uses them), so the instance's base URL appears in one place only.
+- Never hardcode the server host in tests: build URLs from `TEST_HOST` / `TEST_BASE_URL` / `TEST_PUBLIC_URL`
+  (`testutil/TestHttp.kt`; `testApiEndpoint` uses them), so the instance's URLs appear in one place only.
 
 ### Architecture checks (`androidHostTest`)
 

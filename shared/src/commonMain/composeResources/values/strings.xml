@@ -124,4 +124,16 @@
     <string name="close_filter">Cerrar el filtro</string>
     <string name="published">Publicada: %1$s</string>
     <string name="remember_password_link">Recordar\ncontraseña</string>
+    <!-- Member card (U11), from the legacy app -->
+    <string name="register_to_use_member_card_text">Para ver tu carné de socia tienes que entrar con tu cuenta. Si todavía no lo eres, te puedes registrar pulsando el botón inferior.</string>
+    <string name="member_number">Número de socia: %1$s</string>
+    <string name="member_intercoop">Socia intercooperación</string>
+    <string name="member_consumer">Socia consumidora</string>
+    <string name="member_entity">Socia proveedora</string>
+    <string name="member_card_intro_message">Este carnet certifica tu pertenencia como socia/o al Mercado Social. Con él podrás acceder a las ventajas y descuentos por formar parte de la red. ¡Muchas gracias por tu aportación a la Economía Solidaria!</string>
+    <string name="currently_inactive_member">Socia INACTIVA</string>
+    <string name="error_no_member_data_found">Error. No se ha encontrado información de soci@</string>
+    <string name="accept">Aceptar</string>
+    <string name="profile_image">Imagen de perfil</string>
+    <string name="member_card_qr">Código QR de carné de socia</string>
 </resources>

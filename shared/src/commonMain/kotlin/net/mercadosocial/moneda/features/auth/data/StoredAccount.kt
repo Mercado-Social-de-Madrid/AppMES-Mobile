@@ -23,6 +23,8 @@ data class StoredAccount(
     /** `yyyy-MM-dd`, only for guest accounts (when the API sends it). */
     val guestExpirationDate: String? = null,
     val isIntercoop: Boolean = false,
+    /** Whether the member is active (`AccountResponse.activeOrNull`); a record written before U11 reads as active. */
+    val isActive: Boolean = true,
 ) {
     companion object {
         const val TYPE_PERSON = "person"

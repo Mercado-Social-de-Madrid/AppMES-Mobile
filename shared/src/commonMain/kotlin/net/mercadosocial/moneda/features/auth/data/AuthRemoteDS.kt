@@ -81,4 +81,15 @@ data class AccountResponse(
     @SerialName("is_guest_account") val isGuestAccount: Boolean? = null,
     @SerialName("expiration_date") val expirationDate: String? = null,
     @SerialName("is_intercoop") val isIntercoop: Boolean? = null,
+    /** Sent by `login/`, `consumer/` and `provider/`. */
+    @SerialName("is_active") val isActive: Boolean? = null,
+    /** Sent by `login/` only (as `!is_active` on the test server). */
+    @SerialName("inactive") val inactive: Boolean? = null,
 )
+
+/**
+ * Whether the member is active: `is_active` when sent, else `!inactive`, else unknown (null). The legacy
+ * `Account.isActive()` was `active | !inactive` over Gson defaults (`false`), so a profile without `inactive` always
+ * counted as active; this keeps its intent without that bug (design D2, user decision 2026-11-23).
+ */
+fun AccountResponse.activeOrNull(): Boolean? = isActive ?: inactive?.let { !it }

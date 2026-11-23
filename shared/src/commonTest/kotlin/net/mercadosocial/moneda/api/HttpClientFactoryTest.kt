@@ -18,6 +18,7 @@ import net.mercadosocial.moneda.features.nodes.domain.Node
 import net.mercadosocial.moneda.testutil.FakeLanguageProvider
 import net.mercadosocial.moneda.testutil.FakeSecureStorage
 import net.mercadosocial.moneda.testutil.TEST_BASE_URL
+import net.mercadosocial.moneda.testutil.testApiEndpoint
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -37,7 +38,7 @@ class HttpClientFactoryTest {
         createHttpClient(
             engine = MockEngine { request -> requests += request; respond(request) },
             json = json,
-            apiEndpoint = ApiEndpoint(baseUrl = TEST_BASE_URL),
+            apiEndpoint = testApiEndpoint,
             sessionHolder = sessionHolder,
             contentLanguage = ContentLanguageProvider(nodeCacheDS, languageProvider),
             appConfig = AppConfig(isDebug = false),

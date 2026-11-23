@@ -2,9 +2,20 @@
 //   cp shared/src/commonMain/kotlin/net/mercadosocial/moneda/InstanceConfigTemplate.kt.txt \
 //      shared/src/commonMain/kotlin/net/mercadosocial/moneda/InstanceConfig.kt
 // Never commit InstanceConfig.kt and never copy its values into docs, issues or logs.
-package
+package net.mercadosocial.moneda
 
 object InstanceConfig {
     /** Mercado Social server, ending with "/". The API lives under "api/v2/" and media under "media/". */
     const val BASE_URL = ""
+    /**
+     * Public website of this Social Market instance, ending with "/". Unlike [BASE_URL], which may point at a test
+     * server, this is always the production site, because other people's phones read it:
+     * - member card QR codes encode `<PUBLIC_URL>socia/?city=<node>&member_id=<id>`, and the member check (in this
+     *   app and in the legacy one) only accepts codes of this site;
+     * - the site must serve a `socia/` page (shown when the code is scanned without the app) and, for the app to
+     *   open the code itself, `.well-known/assetlinks.json` (Android) and `.well-known/apple-app-site-association`
+     *   (iOS) naming this app (App Links, member check unit U12).
+     * It may equal [BASE_URL] when the API and the website share a host. A fork sets its own site here.
+     */
+    const val PUBLIC_URL = ""
 }

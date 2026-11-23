@@ -116,7 +116,11 @@ wide windows; use window size classes when a layout needs to adapt.
 - Compose UI tests (`runComposeUiTest`, `org.jetbrains.compose.ui:ui-test`) live in `shared/src/composeUiTest/kotlin`,
   compiled into the device and iOS test source sets only (doc 06). They drive a stateless `XContent(state, actions)`
   with a hand-built state, find nodes by visible text or content description (a `testTag` constant only for nodes
-  with neither), and run with `./gradlew :shared:connectedAndroidDeviceTest`.
+  with neither), and run with `./gradlew :shared:connectedAndroidDeviceTest`. What a node shows but no text or
+  description exposes (what a QR code encodes) goes in a custom `SemanticsPropertyKey` asserted with
+  `SemanticsMatcher.expectValue` (pattern: `MemberCardQrTextKey`); screen readers do not read custom keys.
+- Run one device-test class with `-Pandroid.testInstrumentationRunnerArguments.class=<fully.qualified.Class>`: a
+  comma-separated list ran only the first class (2026-11-23).
 
 ## Build and Type Checking
 
@@ -191,6 +195,13 @@ the environment it was verified against.
 - **Planting legacy preferences** to test `LegacyDataMigration` on a debug build:
   `adb push file.xml /data/local/tmp/` then
   `adb shell run-as net.mercadosocial.moneda cp /data/local/tmp/file.xml shared_prefs/net.mercadosocial.moneda_preferences.xml`.
+  The same trick shows a **logged-in screen without credentials** (2026-11-23): plant the synthetic legacy session
+  (`LEGACY_USER_DATA_PERSON_JSON`, XML-escaped) and `current_node` on a cleared install, turn the network off
+  (`adb shell svc wifi disable; svc data disable`) and launch: the fake token is never sent. Turning the network
+  back on while the app runs gets a 401 and ends that session, as designed.
+- **A QR code to check** (2026-11-23) → decode the screenshot instead of trusting the preview: OpenCV's
+  `cv2.QRCodeDetector().detectAndDecode` in a scratch venv (`pip install opencv-python-headless`). QRose draws no
+  quiet zone; keep a white margin around the code (doc 09).
 
 ## Git Workflow
 

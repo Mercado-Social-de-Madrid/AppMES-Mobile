@@ -7,7 +7,11 @@ import net.mercadosocial.moneda.fixtures.LEGACY_USER_DATA_ENTITY_JSON
 import net.mercadosocial.moneda.fixtures.LEGACY_USER_DATA_PERSON_JSON
 import net.mercadosocial.moneda.fixtures.LOGIN_ENTITY_JSON
 import net.mercadosocial.moneda.fixtures.LOGIN_GUEST_JSON
+import net.mercadosocial.moneda.fixtures.LOGIN_INACTIVE_JSON
+import net.mercadosocial.moneda.fixtures.LOGIN_INTERCOOP_JSON
+import net.mercadosocial.moneda.fixtures.LOGIN_NO_ACTIVE_FLAGS_JSON
 import net.mercadosocial.moneda.fixtures.LOGIN_PERSON_JSON
+import net.mercadosocial.moneda.fixtures.PERSON_PROFILE_INACTIVE_JSON
 import net.mercadosocial.moneda.fixtures.PERSON_PROFILE_JSON
 import net.mercadosocial.moneda.testutil.testApiEndpoint
 import net.mercadosocial.moneda.testutil.testJson
@@ -119,5 +123,74 @@ class AuthMappersTest {
         val entityAccount = entity.toStoredAccount(entity.username!!)!!.toDomainAccount(mediaUrl)
         assertEquals(AccountType.Entity, entityAccount.type)
         assertEquals("entidad@example.org", entityAccount.username)
+    }
+
+    // --- Active state and intercoop (U11, design D2) ---
+
+    @Test
+    fun activeLogin() {
+        assertTrue(stored(LOGIN_PERSON_JSON).toDomainAccount(mediaUrl).isActive)
+        assertTrue(stored(LOGIN_ENTITY_JSON).toDomainAccount(mediaUrl).isActive)
+    }
+
+    @Test
+    fun inactiveLogin() {
+        assertFalse(stored(LOGIN_INACTIVE_JSON).toDomainAccount(mediaUrl).isActive)
+    }
+
+    @Test
+    fun loginWithoutEitherFlagIsActive() {
+        val person = login(LOGIN_NO_ACTIVE_FLAGS_JSON).data!!.person!!
+        assertNull(person.isActive)                                               // the fixture really lacks both
+        assertNull(person.inactive)
+        assertTrue(stored(LOGIN_NO_ACTIVE_FLAGS_JSON).isActive)
+    }
+
+    @Test
+    fun isActiveWinsOverInactive() {
+        assertEquals(false, AccountResponse(isActive = false, inactive = false).activeOrNull())
+        assertEquals(true, AccountResponse(isActive = true, inactive = true).activeOrNull())
+        assertEquals(false, AccountResponse(inactive = true).activeOrNull())
+        assertEquals(true, AccountResponse(inactive = false).activeOrNull())
+        assertNull(AccountResponse().activeOrNull())
+    }
+
+    @Test
+    fun refreshDeactivates() {
+        val profile = testJson.decodeFromString<AccountResponse>(PERSON_PROFILE_INACTIVE_JSON)
+        assertFalse(stored(LOGIN_PERSON_JSON).withProfile(profile).isActive)
+    }
+
+    @Test
+    fun refreshReactivates() {
+        val profile = testJson.decodeFromString<AccountResponse>(PERSON_PROFILE_JSON)
+        assertTrue(stored(LOGIN_INACTIVE_JSON).withProfile(profile).isActive)
+    }
+
+    @Test
+    fun refreshWithoutTheFlagsKeepsTheStoredState() {
+        val profile = testJson.decodeFromString<AccountResponse>(PERSON_PROFILE_JSON).copy(isActive = null, inactive = null)
+        assertFalse(stored(LOGIN_INACTIVE_JSON).withProfile(profile).isActive)
+        assertTrue(stored(LOGIN_PERSON_JSON).withProfile(profile).isActive)
+    }
+
+    @Test
+    fun recordWrittenBeforeU11ReadsAsActive() {
+        val old = """{"type":"person","username":"persona@example.org","name":"Persona","memberId":"1234","isIntercoop":false}"""
+        assertTrue(testJson.decodeFromString(StoredAccount.serializer(), old).isActive)
+    }
+
+    @Test
+    fun legacySessionsMigrateAsActive() {
+        listOf(LEGACY_USER_DATA_PERSON_JSON, LEGACY_USER_DATA_ENTITY_JSON).forEach { json ->
+            val data = testJson.decodeFromString<LoginData>(json)
+            assertTrue(data.toStoredAccount(data.username!!)!!.isActive)
+        }
+    }
+
+    @Test
+    fun intercoopReachesTheAccount() {
+        assertTrue(stored(LOGIN_INTERCOOP_JSON).toDomainAccount(mediaUrl).isIntercoop)
+        assertFalse(stored(LOGIN_PERSON_JSON).toDomainAccount(mediaUrl).isIntercoop)
     }
 }

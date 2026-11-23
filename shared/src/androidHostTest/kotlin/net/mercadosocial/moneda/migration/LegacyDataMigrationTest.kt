@@ -5,6 +5,7 @@ import net.mercadosocial.moneda.features.auth.data.AuthRemoteDS
 import net.mercadosocial.moneda.features.auth.data.AuthRepository
 import net.mercadosocial.moneda.features.auth.data.SessionCacheDS
 import net.mercadosocial.moneda.features.auth.data.StoredAccount
+import net.mercadosocial.moneda.features.membercard.data.MemberCardLocalDS
 import net.mercadosocial.moneda.fixtures.LEGACY_USER_DATA_ENTITY_JSON
 import net.mercadosocial.moneda.fixtures.LEGACY_USER_DATA_PERSON_JSON
 import net.mercadosocial.moneda.testutil.TestEnvironment
@@ -26,7 +27,8 @@ class LegacyDataMigrationTest {
     private val env = TestEnvironment()
     private val sessionCacheDS = SessionCacheDS(env.settings, testJson)
     private val authRepository = AuthRepository(AuthRemoteDS(env.client), sessionCacheDS, env.sessionHolder, testApiEndpoint)
-    private val migration = LegacyDataMigration(legacyPrefs, nodeCacheDS, testJson, testApiEndpoint, authRepository)
+    private val memberCardLocalDS = MemberCardLocalDS(env.settings)
+    private val migration = LegacyDataMigration(legacyPrefs, nodeCacheDS, testJson, testApiEndpoint, authRepository, memberCardLocalDS)
 
     /** Shape written by the legacy app (Gson over `model/Node.java`), trimmed. */
     private val legacyNavarra = """
@@ -191,5 +193,50 @@ class LegacyDataMigrationTest {
         migration.migrate()
 
         assertFalse(authRepository.isLoggedIn())
+    }
+
+    // --- Member card intro (U11, design D9) ---
+
+    @Test
+    fun legacyIntroSeenIsMigrated() {
+        legacyPrefs.putBoolean(LegacyDataMigration.LEGACY_MEMBER_CARD_INTRO_SEEN, true)
+
+        migration.migrate()
+
+        assertTrue(memberCardLocalDS.isIntroSeen())
+        assertFalse(legacyPrefs.hasKey(LegacyDataMigration.LEGACY_MEMBER_CARD_INTRO_SEEN))
+    }
+
+    @Test
+    fun legacyIntroNotSeenLeavesTheIntro() {
+        legacyPrefs.putBoolean(LegacyDataMigration.LEGACY_MEMBER_CARD_INTRO_SEEN, false)
+
+        migration.migrate()
+
+        assertFalse(memberCardLocalDS.isIntroSeen())
+        assertFalse(legacyPrefs.hasKey(LegacyDataMigration.LEGACY_MEMBER_CARD_INTRO_SEEN))
+    }
+
+    @Test
+    fun noLegacyIntroFlagLeavesTheIntro() {
+        migration.migrate()
+
+        assertFalse(memberCardLocalDS.isIntroSeen())
+    }
+
+    @Test
+    fun unreadableLegacyIntroFlagIsDropped() {
+        // `SharedPreferences.getBoolean` throws on a value of another type; `MapSettings` does not, so wrap it.
+        val prefs = object : com.russhwolf.settings.Settings by legacyPrefs {
+            override fun getBoolean(key: String, defaultValue: Boolean): Boolean =
+                if (key == LegacyDataMigration.LEGACY_MEMBER_CARD_INTRO_SEEN) throw ClassCastException("String")
+                else legacyPrefs.getBoolean(key, defaultValue)
+        }
+        prefs.putString(LegacyDataMigration.LEGACY_MEMBER_CARD_INTRO_SEEN, "yes")
+
+        LegacyDataMigration(prefs, nodeCacheDS, testJson, testApiEndpoint, authRepository, memberCardLocalDS).migrate()
+
+        assertFalse(memberCardLocalDS.isIntroSeen())
+        assertFalse(legacyPrefs.hasKey(LegacyDataMigration.LEGACY_MEMBER_CARD_INTRO_SEEN))
     }
 }

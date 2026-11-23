@@ -17,7 +17,9 @@ fun EntryProviderScope<NavKey>.authEntries(backStack: NavBackStack<NavKey>) {
     entry<Routes.Login> {
         LoginScreen(
             onBack = if (backStack.size > 1) ({ backStack.removeLastOrNull() }) else null,
-            // A fresh home: back from it leaves the app, as after the legacy `startActivity(Main)`.
+            // `Routes.Home` is a data object, so an existing home entry is kept, on the tab it was on (from the member
+            // card, the card); after an expiry the home starts on Entities. Back from it leaves the app, as after the
+            // legacy `startActivity(Main)`.
             onLoggedIn = { backStack.replaceAll(listOf(Routes.Home)) },
             onRegisterClick = { backStack.add(Routes.Register) },
         )

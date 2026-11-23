@@ -124,4 +124,16 @@
     <string name="close_filter">Iragazkia itxi</string>
     <string name="published">Argitaratua: %1$s</string>
     <string name="remember_password_link">Pasahitza gogoratu</string>
+    <!-- Member card (U11), from the legacy app -->
+    <string name="register_to_use_member_card_text">Zure bazkide txartela ikusteko zure kontuarekin sartu behar duzu. Oraindik bazkidea ez bazara, beheko botoia sakatuz erregistratu zaitezke.</string>
+    <string name="member_number">Bazkide zenbakia: %1$s</string>
+    <string name="member_intercoop">Interkooperazio bazkidea</string>
+    <string name="member_consumer">Kontsumitzaile bazkidea</string>
+    <string name="member_entity">Hornitzaile bazkidea</string>
+    <string name="member_card_intro_message">Karnet honek Merkatu Sozialeko bazkide zarela ziurtatzen du. Sareari dagozkion abantailak eta deskontuak eskuratu ahal izango dituzu. Eskerrik asko Ekonomia Solidarioari egin diozun ekarpenagatik!</string>
+    <string name="currently_inactive_member">Bazkidea INAKTIBOA</string>
+    <string name="error_no_member_data_found">Akatsa. Ez da bazkidearen informaziorik aurkitu</string>
+    <string name="accept">Onartu</string>
+    <string name="profile_image">Profil irudia</string>
+    <string name="member_card_qr">Bazkide txartelaren QR kodea</string>
 </resources>

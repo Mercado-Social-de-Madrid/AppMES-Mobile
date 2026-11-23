@@ -19,14 +19,19 @@ Data sources are dumb: no business logic, no mapping to domain, no cross-source 
 
 ### `ApiEndpoint` (`api/ApiEndpoint.kt`)
 
-Single place that knows the server URLs. The base URL comes from the instance config (doc 08, row 14)
-and always ends with `/`.
+Single place that knows the server URLs. Both come from the instance config (doc 08, row 14) and always end
+with `/`: `baseUrl` is the server the app talks to, `publicUrl` the public Mercado Social site. URLs other apps or
+devices read (QR codes, later App Links) are built on `publicUrl`, so a build against a test server still produces
+production ones. The constructor rejects an empty or malformed value (`baseUrl` `http(s)`, `publicUrl` `https`, both
+ending with "/") without printing it, so a fork that leaves the template empty fails at startup.
 
 ```kotlin
-class ApiEndpoint(val baseUrl: String) {          // InstanceConfig.BASE_URL, ending with "/"
+class ApiEndpoint(val baseUrl: String, val publicUrl: String) {   // InstanceConfig.BASE_URL / PUBLIC_URL
     val apiUrl: String get() = "${baseUrl}api/v2/"
     val mediaUrl: String get() = "${baseUrl}media/"
     val host: String get() = Url(baseUrl).host
+
+    fun memberCardUrl(city: String, memberId: String): String = "${publicUrl}socia/?city=$city&member_id=$memberId"
 }
 
 /** Path of a resource scoped to a territorial node, e.g. `nodePath(1, "offers/")` → `nodes/1/offers/`. */

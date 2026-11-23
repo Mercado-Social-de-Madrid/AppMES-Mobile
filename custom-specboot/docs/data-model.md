@@ -61,6 +61,7 @@ Settings) → domain model (`<X>`), per `docs/architecture/02-data-layer.md`.
 {
   "id": "string",
   "is_active": "bool",
+  "inactive": "bool — login only (the profile refresh does not send it)",
   "member_id": "string",
   "is_intercoop": "bool?",
   "registered": "string (date)",
@@ -173,8 +174,15 @@ relative path. `reset_password/` with an unknown e-mail answers `404` with an em
 
 **Stored account** (`StoredAccount`, Settings key `session_account`, every field defaulted): type, username (what was
 typed to log in), user id, account id, name, surname, member id, profile image path, guest flag and expiry, intercoop
-flag. **Not stored**: `nif`, `cif`, `email`, `address`, `city`, `fav_entities` (U10 decides), the entity's display
-fields. The start refresh updates name, surname, member id and profile image, and keeps the guest fields.
+flag, active flag (`is_active` when sent, else `!inactive`, else active; a record written before U11 reads as
+active). **Not stored**: `nif`, `cif`, `email`, `address`, `city`, `fav_entities` (U10 decides), the entity's display
+fields. The start refresh updates name, surname, member id and profile image, and the active flag when the profile
+sends it (`consumer/` and `provider/` send `is_active` only); it keeps the guest fields.
+
+**Member card** (U11): built from the stored account and the selected node, never stored. Its QR code encodes
+`<PUBLIC_URL>socia/?city=<node shortname>&member_id=<member id>` (`ApiEndpoint.memberCardUrl`; `PUBLIC_URL` comes
+from the instance config, the production site whatever the server, as the legacy `URL_QR_MEMBER_CARD`); no QR
+code without a member id. The intro dialog's flag is Settings `member_card_intro_seen` (`MemberCardLocalDS`).
 
 ## Relationships
 
@@ -221,6 +229,7 @@ erDiagram
    Migrations run once from `MesApp` in `migration/LegacyDataMigration` (androidMain; doc 05).
    Status: `current_node` → migrated to `NodeCacheDS` with its menu fields (a legacy node without
    `enabled_langs` counts as `["es"]`); `last_version_changes_seen`, `shared_categories_saved` and
-   `shared_entities_cache` → dropped (removed; the first sync refills Room). All other keys: pending, owned
-   by the features not yet migrated.
+   `shared_entities_cache` → dropped (removed; the first sync refills Room); `shared_user_data` → the session
+   (U7); `member_card_intro_seen` → `MemberCardLocalDS` when `true` (U11). All other keys: pending, owned by the
+   features not yet migrated.
 5. Room schema changes always bump the version with a commented `AutoMigration`; no destructive migration.

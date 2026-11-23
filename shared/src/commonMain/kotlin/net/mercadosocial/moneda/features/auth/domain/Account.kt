@@ -17,6 +17,10 @@ data class Account(
     /** A guest account's expiry; null for a regular account (or a guest account the API sent no date for). */
     val guestUntil: LocalDate?,
     val isGuestAccount: Boolean,
+    /** A person in an intercooperation agreement (`is_intercoop`). */
+    val isIntercoop: Boolean = false,
+    /** Whether the member is active; false shows the member card's "inactive" banner. */
+    val isActive: Boolean = true,
 ) {
     /** A person's name and surnames, an entity's name (legacy `Data.getName(true)`). */
     val displayName: String

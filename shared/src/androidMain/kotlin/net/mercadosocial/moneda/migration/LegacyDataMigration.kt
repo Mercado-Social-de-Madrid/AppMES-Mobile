@@ -8,6 +8,7 @@ import net.mercadosocial.moneda.features.auth.data.AuthRepository
 import net.mercadosocial.moneda.features.auth.data.LoginData
 import net.mercadosocial.moneda.features.auth.data.toStoredAccount
 import net.mercadosocial.moneda.api.ApiEndpoint
+import net.mercadosocial.moneda.features.membercard.data.MemberCardLocalDS
 import net.mercadosocial.moneda.features.nodes.data.NodeCacheDS
 import net.mercadosocial.moneda.features.nodes.data.NodeResponse
 import net.mercadosocial.moneda.features.nodes.data.toDomainNode
@@ -21,6 +22,8 @@ import net.mercadosocial.moneda.features.nodes.data.toDomainNode
  * - `shared_categories_saved`, `shared_entities_cache` → dropped: caches the first sync replaces (Room).
  * - `shared_user_data` → the session: token into `SecureStorage`, account into Settings (U7), then removed, which
  *   deletes the legacy plain-text token.
+ * - `member_card_intro_seen` → `true` marks the member card intro as seen in [MemberCardLocalDS] (U11); the key is
+ *   then removed, whatever its value.
  * - Other legacy keys are left untouched until the feature that owns them is migrated.
  */
 class LegacyDataMigration(
@@ -29,6 +32,7 @@ class LegacyDataMigration(
     private val json: Json,
     private val apiEndpoint: ApiEndpoint,
     private val authRepository: AuthRepository,
+    private val memberCardLocalDS: MemberCardLocalDS,
 ) {
     companion object {
         /** Name of the legacy app's default SharedPreferences file is `<package>_preferences`. */
@@ -41,11 +45,14 @@ class LegacyDataMigration(
         const val LEGACY_ENTITIES_CACHE = "net.mercadosocial.moneda.shared_entities_cache"
         /** Legacy session (Gson of `api/response/Data`: `api_key`, `username`, `person` or `entity`), token in plain text. */
         const val LEGACY_USER_DATA = "net.mercadosocial.moneda.shared_user_data"
+        /** Legacy member card intro flag (boolean, `App.SHARED_MEMBER_CARD_INTRO_SEEN`). */
+        const val LEGACY_MEMBER_CARD_INTRO_SEEN = "net.mercadosocial.moneda.member_card_intro_seen"
     }
 
     fun migrate() {
         migrateCurrentNode()
         migrateSession()
+        migrateMemberCardIntro()
         legacyPrefs.remove(LEGACY_LAST_VERSION_CHANGES_SEEN)
         legacyPrefs.remove(LEGACY_CATEGORIES_SAVED)
         legacyPrefs.remove(LEGACY_ENTITIES_CACHE)
@@ -82,5 +89,17 @@ class LegacyDataMigration(
             }
         }
         legacyPrefs.remove(LEGACY_USER_DATA)
+    }
+
+    /** U11 design D9: legacy users who saw the intro do not see it again. */
+    private fun migrateMemberCardIntro() {
+        if (!legacyPrefs.hasKey(LEGACY_MEMBER_CARD_INTRO_SEEN)) return
+        try {
+            if (legacyPrefs.getBoolean(LEGACY_MEMBER_CARD_INTRO_SEEN, false)) memberCardLocalDS.setIntroSeen()
+        } catch (e: ClassCastException) {
+            // Not a boolean (never written so by the legacy app): drop it rather than fail every start.
+            Logger.w(e) { "Dropping unreadable legacy member_card_intro_seen" }
+        }
+        legacyPrefs.remove(LEGACY_MEMBER_CARD_INTRO_SEEN)
     }
 }

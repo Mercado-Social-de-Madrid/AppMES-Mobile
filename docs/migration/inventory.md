@@ -44,7 +44,7 @@ U13 (invitations) and U14 (fediverse) were removed from the product and are list
 | U8 | Registration | `RegisterWebActivity` | none | Two buttons that open the node's `register_consumer_url` / `register_provider_url` when valid. In-app registration (`register/`, `AuthInteractor.register`) is unused | ✅ `migrate-session` (2026-11-23, Android), folded into U7. One button per valid link; opened from the drawer and the login screen. **Deliberate difference:** back from registration returns to the login screen (the legacy login screen closed itself) |
 | U9 | Profile | `ProfileActivity`, `ProfilePresenter`, `UserInteractor` | `consumer/` (GET, PUT), `provider/` (GET), `profile_image/` (PUT) | Person: edit name, surname and NIF. Entity: read-only. Profile photo from camera or gallery, resized to 400 px wide, EXIF rotation applied, JPEG, sent as base64. Logout from the profile screen. `PUT consumer/` carries the authorization TODO (7.8). **Remove the temporary "Cerrar sesión" link from the drawer header** (added by `ui-legacy-parity` until this unit brings the profile's logout) | ⬜ |
 | U10 | Favourites | `EntitiesPresenter` (fav part), `EntitiesAdapter` | `PUT consumer/` (`fav_entities`) | Toggle a favourite in the list; saved locally at once and sent to the server when the screen pauses; **persons only** (entities keep local favourites). Same `PUT consumer/` TODO as U9 | ⬜ |
-| U11 | Member card | `MemberCardFragment`, `MemberCardPresenter` | none (session data) | Requires login; shows name, member type (entity / intercoop / consumer), member id, date and profile photo; QR of `https://<host>/socia/?city=<node shortname>&member_id=<id>`; "inactive member" banner; one-time intro dialog | ⬜ |
+| U11 | Member card | `MemberCardFragment`, `MemberCardPresenter` | none (session data) | Requires login; shows name, member type (entity / intercoop / consumer), member id, date and profile photo; QR of `https://<host>/socia/?city=<node shortname>&member_id=<id>`; "inactive member" banner; one-time intro dialog | ✅ `migrate-member-card` (2026-11-23, Android; iOS pending a Mac). Built from the stored account and the selected node, no request; QR code with QRose, on the public site from the instance config (`PUBLIC_URL`, as the legacy hard-coded production URL). **Deliberate differences:** a login returns to the tab it started from, so from the card to the card (user decision; the legacy app always opened Entities); the inactive banner follows the server's latest `is_active` (user decision; the legacy app read `inactive`, which the start refresh dropped, so it always showed active after a restart); no member number → the legacy "no member data" text instead of "Número de socia: null" and its QR code; no sign-up date (the legacy line was always hidden); contrast fixes (type label, number, banner) and a white quiet zone around the QR code (doc 09); the profile photo opens the "coming soon" profile until U9. The entities' scan menu and member id check are U12 |
 | U12 | Member check | `MemberCheckHelper`, `MemberCardFragment` (scan menu, manual id), `MainPresenter.checkIntentUriReceived` | `member_status/?city=&member_id=` | **Entities only**: scan a member's QR (camera, 7.5), or type a member id; also opened from the `/socia/` App Link. Other App Links (`/qr…`, moved from U1) → dialog offering to open the URL in the browser. Both need the manifest intent filters, the App Link host from git-ignored config, and iOS associated domains. Result dialog active/inactive; 404 → "member id not found". Not logged in as an entity → explanatory dialog | ⬜ |
 | U15 | Onboarding | `IntroActivity`, `IntroItemFragment`, `IntroLastItemFragment`, `IntroTransformer` | none | Six slides (`intro.xml`, es + eu) shown until completed once | ⬜ |
 | U16 | In-app language picker | `MainActivity.showChangeLanguagePicker` | — | es / eu; on change: clear content caches, move push topics, apply the locale | ⬜ (content side done in Phase 0b) |
@@ -156,7 +156,7 @@ flowchart LR
     U7 --> U9[U9 Profile]
     U7 --> U10[U10 Favourites]
     U3 --> U10
-    U7 --> U11[U11 Member card]
+    U7 --> U11[U11 Member card ✅]
     U11 --> U12[U12 Member check]
     U1 --> U15[U15 Onboarding]
     U1 --> U16[U16 Language picker]
@@ -177,8 +177,8 @@ Proposed order (each step usable on its own):
    `room3-testing`.
 5. ✅ **U7 Login/session + U8 Registration**: the session (token in `SecureStorage`, account in Settings), its
    refresh, logout, expiry and the legacy session migration (5.2); the first platform service for the mail app.
-   Next: **U11 Member card**.
-6. **U11 Member card**, **U12 Member check**, **U9 Profile**, **U10 Favourites**.
+6. ✅ **U11 Member card** (2026-11-23): the card from the stored account, its QR code (QRose) and the account's
+   active state. Next: **U12 Member check**, then **U9 Profile**, **U10 Favourites**.
 7. **U5 Map**, **U15 Onboarding**, **U16 Language picker**, **U18 App update notice**.
 8. **U17 Push** last among features: it needs the news and offer detail routes and deep links, opens an
    offer by id (`offers/{id}`) and asks for the notification permission (moved from U6).
@@ -200,7 +200,7 @@ Prefix `P` = `net.mercadosocial.moneda.`. Every key is either migrated or delibe
 | `P` + `current_node` | Node JSON (the legacy app sets Madrid when empty, so every install has one) | ✅ Migrated to `NodeCacheDS` | U0 |
 | `P` + `shared_user_data` | Session JSON: `api_key`, `username`, `person` or `entity` (with `member_id`, `fav_entities`, profile) | ✅ Migrated by `LegacyDataMigration`: `api_key` → `SecureStorage`, the account → Settings (`session_account`), so users stay logged in; the key is removed (readable or not), which deletes the plaintext token. `fav_entities` is not kept (U10 decides) | U7 |
 | `P` + `shared_intro_seen_3` | bool | **Migrate** (do not show onboarding again) | U15 |
-| `P` + `member_card_intro_seen` | bool | **Migrate** | U11 |
+| `P` + `member_card_intro_seen` | bool | ✅ Migrated by `LegacyDataMigration`: `true` → the app's `member_card_intro_seen` (`MemberCardLocalDS`), so the intro is not shown again; the key is removed whatever its value | U11 |
 | `last_version_changes_seen` (no prefix) | int versionCode | ✅ Dropped (removed) by `LegacyDataMigration`; the KMP app keeps `whats_new_seen_version_code` | U1 |
 | `P` + `shared_categories_saved` | Category list JSON | ✅ Dropped (removed) by `LegacyDataMigration`; resynced into Room | U2 |
 | `P` + `shared_entities_cache` | Entity list JSON | ✅ Dropped (removed) by `LegacyDataMigration`; resynced into Room | U3 |
@@ -249,7 +249,7 @@ recorded from the live API, as in Phase 0b) for the rules below.
 | U6 | ✅ Pinned (`HighlightedRulesTest`, `HighlightedViewModelTest`, `OfferRulesTest`, `OffersMappersTest`, `OffersRepositoryTest`, `OfferDetailViewModelTest`): offers and news merged by published date, newest first, both parsed with the API datetime format; undated items last; only current offers; discount and price formatting; a missing title falls back to the entity's name; a failure of the offers sync alone keeps the rest |
 | U7 | ✅ Pinned (`AuthMappersTest`, `AuthRepositoryTest`, `LoginViewModelTest`, `ChangeNodeUseCaseTest`, `NavigationViewModelTest`, `LegacyDataMigrationTest`, `HomeViewModelTest`, `EntityDetailViewModelTest`): wrong credentials (HTTP 400) → the localized legacy text, other server messages as sent; a failed login keeps no session; account data without a token counts as logged out and is cleared; a node change logs out (the same node keeps it); the profile refresh keeps the guest fields; the legacy session (Gson `Data`) migrates; the member number in the benefit subject |
 | U10 | Favourites sent only for persons; local save at once, server update on pause |
-| U11 | QR URL format `https://<host>/socia/?city=<shortname>&member_id=<id>`; member type label |
+| U11 | ✅ Pinned (`MemberCardRulesTest`, `ApiEndpointTest`, `AuthMappersTest`, `MemberCardViewModelTest`, `LegacyDataMigrationTest`, `HomeViewModelTest`): QR URL `<public URL>socia/?city=<shortname>&member_id=<id>`, whatever server the app talks to; member type (entity → provider whatever its intercoop flag, then intercoop, then consumer); no or a blank member id → no number and no QR code; active state from `is_active`, else `!inactive`, else kept; the intro flag and its legacy migration (an unreadable value dropped); a login keeps the selected tab |
 | U12 | URL parsing (missing `city` or `member_id` → "invalid link"; other hosts rejected); 404 → "member id not found" |
 | U17 | Topic names per node and content language; move on node/language change; payload parsing (`type`, `id`, `title`, `message`, `proveedora`) |
 | U18 | Version comparison per numeric component; dismissal remembered per store version (7.6) |

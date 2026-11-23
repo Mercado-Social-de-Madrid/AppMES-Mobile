@@ -152,6 +152,14 @@ the screen, the date and the entity centred, the discount lines, the description
 arrow; centred on the gradient: the logo (288 dp wide; a Basque variant under `drawable-eu-xhdpi`), a `WhiteCard`
 with `BoxedTextField`s, the "Entrar" pill, and the two wrap-content links with a spacer between them. Registration: "Selecciona tu perfil" and a `FramedCard` per profile.
 
+**Member card** (`fragment_member_card`). A white card with a 2 dp `Green` stroke, 15 dp from the screen edges on
+`GreyInfo`, 20 dp padding, content centred. Logged out: the 15 sp text and the "Ya tengo cuenta" / Entrar and "No tengo
+cuenta" / Registrarse pills. Logged in: the 90 dp round avatar and, 15 dp to its right, the name (`headlineSmall`), the
+type label on orange and the number; 20 dp below, the inactive banner, the QR code (a square as wide as the card) and,
+20 dp below it, the 100 dp logo. `MemberCardLayout` keeps the legacy `LinearLayout` weights: natural sizes when they
+fit, otherwise the QR code and the logo shrink 4 : 1 (the QR code not below 200 dp, the card scrolling past that).
+The intro is a `MesAlertDialog`.
+
 **Other states.** Loading is `MesProgress`; errors are grey `TextBase` text and a retry pill; dialogs are
 `MesAlertDialog`.
 
@@ -172,6 +180,10 @@ Made without asking because they keep the look (contrast computed with the WCAG 
 | Entity logo overlapping the gallery by 50 dp | Below the gallery (user decision) |
 | Login with no way back | Standard scaffold with a back arrow (user decision) |
 | Logout only in the profile, not migrated yet | Temporary "Cerrar sesión" link in the drawer until U9 (user decision) |
+| Member card type label: white on `orange_mes` (2.45:1) | `OnOrangeReadable` text, same label (4.57:1) |
+| Member card number: `grey` `#807F7F` on white (3.99:1) | `GreyReadable` (5.08:1) |
+| "Socia INACTIVA" banner: white on `red` `#FF0000` (4.00:1) | `RedDark` `#D10000` background (5.66:1) |
+| QR code without a quiet zone (QRose draws none; the legacy ZXing bitmap had a 4-module border), so the inactive banner touched it | A 10 % white margin a side (about 4 modules) |
 
 ## Capturing the legacy app
 

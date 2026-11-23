@@ -20,6 +20,8 @@ import net.mercadosocial.moneda.features.entities.data.ProvidersRepository
 import net.mercadosocial.moneda.features.entities.ui.EntitiesViewModel
 import net.mercadosocial.moneda.features.entities.ui.detail.EntityDetailViewModel
 import net.mercadosocial.moneda.features.home.data.WhatsNewCacheDS
+import net.mercadosocial.moneda.features.membercard.data.MemberCardLocalDS
+import net.mercadosocial.moneda.features.membercard.ui.MemberCardViewModel
 import net.mercadosocial.moneda.features.home.domain.WhatsNewUseCase
 import net.mercadosocial.moneda.features.highlighted.ui.HighlightedViewModel
 import net.mercadosocial.moneda.features.home.ui.HomeViewModel
@@ -53,7 +55,7 @@ import kotlin.time.Clock
 
 fun appModule(appConfig: AppConfig) = module {
     single { appConfig }
-    single { ApiEndpoint(baseUrl = InstanceConfig.BASE_URL) }
+    single { ApiEndpoint(baseUrl = InstanceConfig.BASE_URL, publicUrl = InstanceConfig.PUBLIC_URL) }
     /** "Today" for date rules (current offers); tests pass a fixed clock. */
     single<Clock> { Clock.System }
 }
@@ -98,6 +100,9 @@ val dataModule = module {
     singleOf(::WhatsNewCacheDS)
     factoryOf(::WhatsNewUseCase)
 
+    // --- membercard ---
+    singleOf(::MemberCardLocalDS)
+
     // --- news ---
     single<NewsDao> { get<AppDatabase>().newsDao() }
     singleOf(::NewsRemoteDS)
@@ -123,6 +128,7 @@ val dataModule = module {
 val viewModelsModule = module {
     viewModelOf(::NavigationViewModel)
     viewModelOf(::HomeViewModel)
+    viewModelOf(::MemberCardViewModel)
     viewModelOf(::LoginViewModel)
     viewModelOf(::RegisterViewModel)
     viewModelOf(::EntitiesViewModel)

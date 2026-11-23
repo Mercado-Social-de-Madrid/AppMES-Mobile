@@ -259,4 +259,19 @@ class HomeViewModelTest : ViewModelTest() {
         }
         assertEquals(false, graph.authRepository.justLoggedIn.value)
     }
+
+    /** Spec `app-shell`, "Home screen tabs": the kept home entry shows the tab it was on after a login (U11). */
+    @Test
+    fun loginKeepsTheSelectedTab() = runTest {
+        select(fixtureNode("mad"))
+        val viewModel = viewModel()
+        viewModel.onTabSelected(HomeTab.MemberCard)
+
+        viewModel.state.test {
+            assertEquals(HomeTab.MemberCard, awaitUntil { it.drawer != null }.selectedTab)
+            graph.authRepository.login("persona@example.org", "secret")
+            val loggedIn = awaitUntil { it.drawer?.account != null && it.messages.isNotEmpty() }
+            assertEquals(HomeTab.MemberCard, loggedIn.selectedTab)
+        }
+    }
 }

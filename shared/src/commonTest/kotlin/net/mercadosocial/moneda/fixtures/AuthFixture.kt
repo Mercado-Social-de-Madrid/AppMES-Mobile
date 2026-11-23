@@ -67,6 +67,22 @@ val LOGIN_ENTITY_JSON = """
 val LOGIN_GUEST_JSON = LOGIN_PERSON_JSON
     .replace("\"is_guest_account\": false,", "\"is_guest_account\": true,\n      \"expiration_date\": \"2027-01-31\",")
 
+/** **Synthetic**: [LOGIN_PERSON_JSON] for an inactive member (`inactive: true`, `is_active: false`; no inactive test account). */
+val LOGIN_INACTIVE_JSON = LOGIN_PERSON_JSON
+    .replace("\"inactive\": false,", "\"inactive\": true,")
+    .replace("\"is_active\": true,", "\"is_active\": false,")
+
+/** **Synthetic**: [LOGIN_PERSON_JSON] without either active flag (the legacy app then counted the member as active). */
+val LOGIN_NO_ACTIVE_FLAGS_JSON = LOGIN_PERSON_JSON
+    .replace("\n      \"inactive\": false,", "")
+    .replace("\n      \"is_active\": true,", "")
+
+/** **Synthetic**: [LOGIN_PERSON_JSON] for a person in an intercooperation agreement. */
+val LOGIN_INTERCOOP_JSON = LOGIN_PERSON_JSON.replace("\"is_intercoop\": false,", "\"is_intercoop\": true,")
+
+/** **Synthetic**: [LOGIN_PERSON_JSON] with `member_id: null` (as the test entity sends it). */
+val LOGIN_NO_MEMBER_ID_JSON = LOGIN_PERSON_JSON.replace("\"member_id\": \"1234\",", "\"member_id\": null,")
+
 /** POST login/ with a wrong password (HTTP 400). */
 const val LOGIN_WRONG_PASSWORD_JSON = """{"non_field_errors": ["No puede iniciar sesión con las credenciales proporcionadas."]}"""
 
@@ -102,6 +118,9 @@ val PERSON_PROFILE_JSON = """
   "favorites": []
 }
 """
+
+/** **Synthetic**: [PERSON_PROFILE_JSON] after the member was deactivated (`consumer/` sends only `is_active`). */
+val PERSON_PROFILE_INACTIVE_JSON = PERSON_PROFILE_JSON.replace("\"is_active\": true,", "\"is_active\": false,")
 
 /** GET provider/ (HTTP 200): the entity's record, trimmed (texts shortened, the `*_eu` copies and balance fields kept as sent). */
 val ENTITY_PROFILE_JSON = """

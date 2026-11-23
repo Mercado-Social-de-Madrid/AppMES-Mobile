@@ -35,7 +35,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import mes_mobile_app.shared.generated.resources.Res
 import mes_mobile_app.shared.generated.resources.back
-import mes_mobile_app.shared.generated.resources.coming_soon
 import mes_mobile_app.shared.generated.resources.contact_email_subject
 import mes_mobile_app.shared.generated.resources.entities
 import mes_mobile_app.shared.generated.resources.highlighted
@@ -48,6 +47,7 @@ import net.mercadosocial.moneda.features.entities.ui.EntitiesScreen
 import net.mercadosocial.moneda.features.news.domain.News
 import net.mercadosocial.moneda.features.offers.domain.Offer
 import net.mercadosocial.moneda.features.highlighted.ui.HighlightedScreen
+import net.mercadosocial.moneda.features.membercard.ui.MemberCardScreen
 import net.mercadosocial.moneda.shared.ui.AppBackHandler
 import net.mercadosocial.moneda.shared.ui.asString
 import net.mercadosocial.moneda.theme.AppTheme
@@ -196,7 +196,12 @@ fun HomeScreen(
                     onEntityClick = onEntityClick,
                     modifier = Modifier.fillMaxSize(),
                 )
-                HomeTab.MemberCard -> ComingSoonTab()
+                HomeTab.MemberCard -> MemberCardScreen(
+                    onLoginClick = onLoginClick,
+                    onRegisterClick = onRegisterClick,
+                    onProfileClick = onProfileClick,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
     }
@@ -325,14 +330,6 @@ private val HomeTab.icon: DrawableResource
         HomeTab.Entities -> Res.drawable.ic_tab_entities
         HomeTab.Highlighted -> Res.drawable.ic_tab_highlighted
     }
-
-/** Placeholder for the tabs whose unit is not migrated yet (U11 member card). */
-@Composable
-private fun ComingSoonTab() {
-    Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Text(stringResource(Res.string.coming_soon), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-    }
-}
 
 /** The area below the home toolbar that the drawer covers (UI tests check the drawer opens there). */
 const val HOME_DRAWER_AREA_TAG = "home_drawer_area"
