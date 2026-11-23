@@ -35,6 +35,9 @@ Multiplatform, Android + iOS), beyond the generic ones in
 - **Koin wiring**: register every new DAO, RemoteDS, repository and use case in `dataModule` and
   every ViewModel in `viewModelsModule` (grouped by `// --- feature ---`); platform services in
   both `platformModule`s (`androidMain` **and** `iosMain`).
+- **Forms**: a spec whose screen has a text field and a submit (button or keyboard action) includes a
+  "Keyboard closes on submit" requirement, with one scenario per submit; the code wraps each submit with
+  `rememberSubmitAction` and a UI test asserts the field lost focus (`frontend-standards.md`).
 - **Strings**: every new user-visible string in `composeResources/values/strings.xml` (es) **and**
   `values-eu/strings.xml` (eu), reusing legacy texts where they exist.
 - **Navigation**: new screens get a `Routes.<X>` (also registered in `navSavedStateConfiguration`) and an

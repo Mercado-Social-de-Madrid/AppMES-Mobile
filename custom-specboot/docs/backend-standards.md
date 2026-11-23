@@ -39,6 +39,11 @@ Shared infrastructure: `api/` (`ApiEndpoint`, `HttpClientFactory`, `ApiWrapper`)
   there is no default node).
 - Account endpoints: `login/`, `register/`, `reset_password/`, `consumer/`, `provider/`,
   `profile_image/`, `member_status/` (see `data-model.md`). `invite/` is obsolete and not ported.
+- Session (`features/auth`, doc 05): the token lives only in `SecureStorage` through `SessionHolder`, the account in
+  Settings (`SessionCacheDS`). Store the account before the token, so nothing sees a token without its account,
+  and read "logged in" from the token. Map errors by status code when the server's text is not stable (login:
+  `400` → "access data incorrect"). Validate required fields before a request whose empty body makes the server
+  fail.
 - The client never sends the session token to hosts other than the API's.
 - One `HttpClient` built by `createHttpClient()` (doc 02): `expectSuccess = false`, `defaultRequest`
   base URL, timeouts, GET-only retry, Kermit logging (off in release, `Authorization` hidden) and a
@@ -119,14 +124,22 @@ topics (FCM), QR scanning, maps, image picking. `expect/actual` only for Room's 
   over a `MockEngine` with a swappable `handler`, `MapSettings`, `NodeCacheDS`, fake language/secure
   storage), `AppGraph` (the whole data layer for ViewModel tests), `ViewModelTest` (sets
   `Dispatchers.Main`), `FakeSecureStorage`, `FakeLanguageProvider`, `FakeAppInfo`, `FakeMapLauncher` (records
-  requests; `opens = false` simulates "no maps app"), `fixtureNode(shortname)` (a
+  requests; `opens = false` simulates "no maps app"), `FakeMailAppLauncher` (counts requests; `opens = false`),
+  `AppGraph.authRepository` (log in with `respondFixture`'s `login/`), `fixtureNode(shortname)` (a
   fixture node as stored after a sync), and `respondFixture(request)` (`FakeServer.kt`: the live-API fixtures by
   path, what a full sync receives; add each newly synced resource there). Reuse them instead of re-wiring.
   Rules that depend on "today" get a fixed `kotlin.time.Clock` (`object : Clock { override fun now() = … }`, at
   noon UTC so the date is the same in every European time zone).
 - API fixtures live in `commonTest/.../fixtures/` as Kotlin string constants (common tests have no
   resource loading), captured from the live API with the capture date in the KDoc; synthetic additions
-  are labelled as such.
+  are labelled as such. Responses that need an account are captured once from the **test server** with test
+  credentials kept outside the repository (`~/TestKeys/.mes-test.env`, read in the shell, never printed), then
+  sanitized: personal values replaced, the token a placeholder, both hosts and every credential grepped for
+  before writing.
+- Work a ViewModel starts in `init` (a refresh, a sync) runs on the client's thread: don't read
+  `TestEnvironment.requests` or storage right after creating it. Wait for a signal from the fake server (a
+  `CompletableDeferred` completed in `handler`, awaited with a real-time timeout), or make that request fail when
+  the test is about something else.
 - For failure cases prefer a 4xx response: GET 5xx responses and exceptions are retried by the client
   with exponential back-off, which makes tests slow.
 - Platform code that host tests cannot run (Keystore, Keychain, `LocaleManager`) is verified on the

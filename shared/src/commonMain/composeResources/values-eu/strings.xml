@@ -7,7 +7,6 @@
     <string name="error_unexpected">Errorea datuak eskuratzean</string>
     <!-- Auth (placeholder) -->
     <string name="login_title">Sarbidea</string>
-    <string name="login_not_available">Erabiltzailearekin sartzea ez dago oraindik erabilgarri bertsio honetan.</string>
     <!-- Nodes -->
     <string name="select_mes">Merkatu Soziala Hautatu</string>
     <string name="change_social_market">Merkatu Soziala Aldatu</string>
@@ -93,4 +92,28 @@
     <string name="offer_discount_x">Deskontua: %1$s</string>
     <string name="offer_discounted_price_x">Deskontudun prezioa: %1$s</string>
     <string name="offer_not_available">Eskaintza hau ez dago eskuragarri</string>
+    <!-- Login, session and registration (U7 + U8, legacy texts unless marked) -->
+    <string name="welcome">Ongietorri!</string>
+    <string name="access_data_incorrect">Sarbide datuak okerrak dira</string>
+    <string name="password">Pasahitza</string>
+    <string name="remember_password">Pasahitza gogoratu</string>
+    <string name="remember_password_success_message">Zure pasahitza berrezartzeko jarraibideak zure posta elektronikora bidali ditugu.</string>
+    <string name="go_to_email">Joan emailera</string>
+    <string name="send_to_email">Bidali emailera</string>
+    <string name="not_account_yet_register">Ez duzu konturik? Eman izena!</string>
+    <string name="logout">Saioa itxi</string>
+    <string name="go_to_profile">Nire profila</string>
+    <string name="already_have_account">Dagoeneko kontua dut</string>
+    <string name="dont_have_account">Ez dut konturik</string>
+    <string name="register">Izena eman</string>
+    <string name="mes_format">Merkatua: %1$s</string>
+    <string name="guest_account_info_format">Kontu gonbidatua.\nbalioduna %1$s arte</string>
+    <string name="benefit_request_email_subject">Merkatu Sozialeko abantaila edo deskontu eskaera. Bazkide zenbakia: %1$s</string>
+    <string name="new_register">Erregistro berria</string>
+    <string name="select_profile">Hautatu zure profila</string>
+    <string name="customer">Kontsumitzailea</string>
+    <string name="entity">Entitatea</string>
+    <!-- New (U7): native Basque review pending -->
+    <string name="field_required">Derrigorrezko eremua</string>
+    <string name="user_avatar">Profileko irudia</string>
 </resources>

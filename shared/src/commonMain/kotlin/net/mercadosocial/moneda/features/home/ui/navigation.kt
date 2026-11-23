@@ -13,6 +13,8 @@ fun EntryProviderScope<NavKey>.homeEntries(backStack: NavBackStack<NavKey>) {
             onOfferClick = { backStack.add(Routes.OfferDetail(id = it.id)) },
             onEntityClick = { backStack.add(Routes.EntityDetail(id = it.id)) },
             onLoginClick = { backStack.add(Routes.Login) },
+            onRegisterClick = { backStack.add(Routes.Register) },
+            onProfileClick = { backStack.add(Routes.Profile) },
             onChangeNodeClick = { backStack.add(Routes.NodeSelection) },
         )
     }

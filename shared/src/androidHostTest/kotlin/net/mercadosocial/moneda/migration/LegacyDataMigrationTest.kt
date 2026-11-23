@@ -1,6 +1,13 @@
 package net.mercadosocial.moneda.migration
 
 import com.russhwolf.settings.MapSettings
+import net.mercadosocial.moneda.features.auth.data.AuthRemoteDS
+import net.mercadosocial.moneda.features.auth.data.AuthRepository
+import net.mercadosocial.moneda.features.auth.data.SessionCacheDS
+import net.mercadosocial.moneda.features.auth.data.StoredAccount
+import net.mercadosocial.moneda.fixtures.LEGACY_USER_DATA_ENTITY_JSON
+import net.mercadosocial.moneda.fixtures.LEGACY_USER_DATA_PERSON_JSON
+import net.mercadosocial.moneda.testutil.TestEnvironment
 import net.mercadosocial.moneda.features.nodes.data.NodeCacheDS
 import net.mercadosocial.moneda.features.nodes.domain.Node
 import net.mercadosocial.moneda.testutil.TEST_BASE_URL
@@ -10,12 +17,16 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class LegacyDataMigrationTest {
 
     private val legacyPrefs = MapSettings()
     private val nodeCacheDS = NodeCacheDS(MapSettings(), testJson)
-    private val migration = LegacyDataMigration(legacyPrefs, nodeCacheDS, testJson, testApiEndpoint)
+    private val env = TestEnvironment()
+    private val sessionCacheDS = SessionCacheDS(env.settings, testJson)
+    private val authRepository = AuthRepository(AuthRemoteDS(env.client), sessionCacheDS, env.sessionHolder, testApiEndpoint)
+    private val migration = LegacyDataMigration(legacyPrefs, nodeCacheDS, testJson, testApiEndpoint, authRepository)
 
     /** Shape written by the legacy app (Gson over `model/Node.java`), trimmed. */
     private val legacyNavarra = """
@@ -115,5 +126,70 @@ class LegacyDataMigrationTest {
 
         assertEquals(madrid, nodeCacheDS.getSelectedNode())
         assertNull(legacyPrefs.getStringOrNull(LegacyDataMigration.LEGACY_CURRENT_NODE))
+    }
+
+    @Test
+    fun legacyPersonSessionIsMigrated() {
+        legacyPrefs.putString(LegacyDataMigration.LEGACY_USER_DATA, LEGACY_USER_DATA_PERSON_JSON)
+
+        migration.migrate()
+
+        assertEquals("LEGACY_API_KEY", env.sessionHolder.authToken.value)            // into the (fake) secure storage
+        val account = sessionCacheDS.getAccount()!!
+        assertEquals("persona@example.org", account.username)
+        assertEquals("1234", account.memberId)
+        assertEquals(true, account.isGuestAccount)
+        assertEquals("2027-01-31", account.guestExpirationDate)
+        assertNull(legacyPrefs.getStringOrNull(LegacyDataMigration.LEGACY_USER_DATA))  // the plain-text token is gone
+    }
+
+    @Test
+    fun legacyEntitySessionIsMigrated() {
+        legacyPrefs.putString(LegacyDataMigration.LEGACY_USER_DATA, LEGACY_USER_DATA_ENTITY_JSON)
+
+        migration.migrate()
+
+        assertEquals(StoredAccount.TYPE_ENTITY, sessionCacheDS.getAccount()?.type)
+        assertEquals("Entidad de Prueba", sessionCacheDS.getAccount()?.name)
+        assertTrue(authRepository.isLoggedIn())
+    }
+
+    @Test
+    fun unreadableLegacySessionIsRemovedAndLeavesTheUserLoggedOut() {
+        legacyPrefs.putString(LegacyDataMigration.LEGACY_USER_DATA, "{not json")
+
+        migration.migrate()
+
+        assertFalse(authRepository.isLoggedIn())
+        assertNull(legacyPrefs.getStringOrNull(LegacyDataMigration.LEGACY_USER_DATA))
+    }
+
+    @Test
+    fun legacySessionWithoutTokenIsRemoved() {
+        legacyPrefs.putString(LegacyDataMigration.LEGACY_USER_DATA, LEGACY_USER_DATA_PERSON_JSON.replace("LEGACY_API_KEY", ""))
+
+        migration.migrate()
+
+        assertFalse(authRepository.isLoggedIn())
+        assertNull(legacyPrefs.getStringOrNull(LegacyDataMigration.LEGACY_USER_DATA))
+    }
+
+    @Test
+    fun anExistingSessionIsNotOverwritten() {
+        authRepository.storeSession("CURRENT_TOKEN", StoredAccount(name = "Current", username = "current@example.org"))
+        legacyPrefs.putString(LegacyDataMigration.LEGACY_USER_DATA, LEGACY_USER_DATA_PERSON_JSON)
+
+        migration.migrate()
+
+        assertEquals("CURRENT_TOKEN", env.sessionHolder.authToken.value)
+        assertEquals("Current", sessionCacheDS.getAccount()?.name)
+        assertNull(legacyPrefs.getStringOrNull(LegacyDataMigration.LEGACY_USER_DATA))
+    }
+
+    @Test
+    fun noLegacySessionLeavesTheUserLoggedOut() {
+        migration.migrate()
+
+        assertFalse(authRepository.isLoggedIn())
     }
 }

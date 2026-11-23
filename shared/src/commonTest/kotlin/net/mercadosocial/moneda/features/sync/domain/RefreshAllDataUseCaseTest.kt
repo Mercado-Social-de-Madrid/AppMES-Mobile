@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import net.mercadosocial.moneda.api.ApiResult
+import net.mercadosocial.moneda.features.auth.data.AuthRemoteDS
+import net.mercadosocial.moneda.features.auth.data.AuthRepository
+import net.mercadosocial.moneda.features.auth.data.SessionCacheDS
 import net.mercadosocial.moneda.features.categories.data.CategoriesRemoteDS
 import net.mercadosocial.moneda.features.categories.data.CategoriesRepository
 import net.mercadosocial.moneda.features.categories.data.FakeCategoriesDao
@@ -68,6 +71,8 @@ class RefreshAllDataUseCaseTest {
         syncCacheDS = SyncCacheDS(env.settings, testJson),
         contentLanguage = env.contentLanguage,
     )
+
+    private val authRepository = AuthRepository(AuthRemoteDS(env.client), SessionCacheDS(env.settings, testJson), env.sessionHolder, testApiEndpoint)
 
     private fun newsRequests() = env.requests.filter { it.url.encodedPath.contains("/news/") }
 
@@ -133,7 +138,7 @@ class RefreshAllDataUseCaseTest {
         val started = CompletableDeferred<Unit>()
         env.handler = { started.complete(Unit); awaitCancellation() }
 
-        val job = launch { ChangeNodeUseCase(nodesRepository, useCase)(navarra) }
+        val job = launch { ChangeNodeUseCase(nodesRepository, useCase, authRepository)(navarra) }
         started.await()
 
         assertTrue(categoriesDao.rows.value.isEmpty())
@@ -243,7 +248,7 @@ class RefreshAllDataUseCaseTest {
         val started = CompletableDeferred<Unit>()
         env.handler = { started.complete(Unit); awaitCancellation() }
 
-        val job = launch { ChangeNodeUseCase(nodesRepository, useCase)(navarra) }
+        val job = launch { ChangeNodeUseCase(nodesRepository, useCase, authRepository)(navarra) }
         started.await()                                            // first request (nodes/) is in flight
 
         assertTrue(newsDao.rows.value.isEmpty(), "Madrid's news must be gone while Navarra's sync runs")
@@ -265,7 +270,7 @@ class RefreshAllDataUseCaseTest {
         val runningSync = launch { useCase() }                      // e.g. the start-up sync on a slow network
         madridSyncInFlight.await()
 
-        val change = launch { ChangeNodeUseCase(nodesRepository, useCase)(navarra) }
+        val change = launch { ChangeNodeUseCase(nodesRepository, useCase, authRepository)(navarra) }
         withContext(Dispatchers.Default) {                         // real time: must not wait for the running sync
             withTimeout(2_000) { newsDao.rows.first { it.isEmpty() } }
         }
@@ -282,7 +287,7 @@ class RefreshAllDataUseCaseTest {
         useCase()
         env.handler = { respondJson("{}", HttpStatusCode.NotFound) }
 
-        ChangeNodeUseCase(nodesRepository, useCase)(madrid)
+        ChangeNodeUseCase(nodesRepository, useCase, authRepository)(madrid)
 
         assertEquals(7, newsDao.rows.value.size)
     }
@@ -292,7 +297,7 @@ class RefreshAllDataUseCaseTest {
         nodesRepository.selectNode(madrid)
         useCase()
 
-        ChangeNodeUseCase(nodesRepository, useCase)(navarra)
+        ChangeNodeUseCase(nodesRepository, useCase, authRepository)(navarra)
 
         assertEquals(3, nodesRepository.getSelectedNodeId())
         assertEquals("/api/v2/nodes/3/news/", newsRequests().last().url.encodedPath)

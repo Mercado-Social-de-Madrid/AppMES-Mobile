@@ -4,6 +4,10 @@ import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import kotlinx.coroutines.test.runTest
 import mes_mobile_app.shared.generated.resources.Res
+import net.mercadosocial.moneda.fixtures.LOGIN_PERSON_JSON
+import net.mercadosocial.moneda.fixtures.LOGIN_ENTITY_JSON
+import mes_mobile_app.shared.generated.resources.benefit_request_email_subject_no_member
+import mes_mobile_app.shared.generated.resources.benefit_request_email_subject
 import mes_mobile_app.shared.generated.resources.invalid_link
 import mes_mobile_app.shared.generated.resources.no_app_to_open_link
 import net.mercadosocial.moneda.features.entities.domain.BenefitInfo
@@ -40,7 +44,7 @@ class EntityDetailViewModelTest : ViewModelTest() {
         override fun now(): Instant = Instant.parse("2026-11-21T12:00:00Z")
     }
 
-    private fun viewModel(id: String) = EntityDetailViewModel(id, graph.providersRepository, graph.nodesRepository, mapLauncher, clock)
+    private fun viewModel(id: String) = EntityDetailViewModel(id, graph.providersRepository, graph.nodesRepository, mapLauncher, clock, graph.authRepository)
 
     private suspend fun ReceiveTurbine<EntityDetailViewModel.UiState>.awaitLoaded(): EntityDetailViewModel.UiState {
         var state = awaitItem()
@@ -169,6 +173,43 @@ class EntityDetailViewModelTest : ViewModelTest() {
             assertEquals(EntityDetailViewModel.UiAction.OpenBenefitMail("crudosostenible@gmail.com"), viewModel.action.value)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun loggedInMemberNumberGoesIntoTheBenefitMail() = runTest {
+        graph.providersRepository.syncProviders()
+        graph.env.handler = { respondJson(LOGIN_PERSON_JSON) }
+        graph.authRepository.login("persona@example.org", "secret")              // member id 1234
+        val viewModel = viewModel(crudo)
+
+        viewModel.state.test {
+            awaitLoaded()
+            viewModel.onBenefitLinkClick("crudosostenible@gmail.com")
+            assertEquals(EntityDetailViewModel.UiAction.OpenBenefitMail("crudosostenible@gmail.com", memberId = "1234"), viewModel.action.value)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun anEntityWithoutMemberIdSendsNoNumber() = runTest {
+        graph.providersRepository.syncProviders()
+        graph.env.handler = { respondJson(LOGIN_ENTITY_JSON) }
+        graph.authRepository.login("entidad@example.org", "secret")              // member_id null
+        val viewModel = viewModel(crudo)
+
+        viewModel.state.test {
+            awaitLoaded()
+            viewModel.onBenefitLinkClick("crudosostenible@gmail.com")
+            assertEquals(EntityDetailViewModel.UiAction.OpenBenefitMail("crudosostenible@gmail.com", memberId = null), viewModel.action.value)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun subjectWithAndWithoutTheMemberNumber() {
+        assertEquals(Res.string.benefit_request_email_subject, benefitMailSubjectResource("1234"))
+        assertEquals(Res.string.benefit_request_email_subject_no_member, benefitMailSubjectResource(null))
+        assertEquals(Res.string.benefit_request_email_subject_no_member, benefitMailSubjectResource(" "))
     }
 
     @Test

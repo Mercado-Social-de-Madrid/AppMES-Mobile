@@ -40,8 +40,8 @@ U13 (invitations) and U14 (fediverse) were removed from the product and are list
 | U4 | Entity detail | `EntityInfoActivity`, `EntityInfoPresenter`, `EntitiyOffersAdapter`, `ProviderSocialProfileAdapter`, gallery (`GalleryPagerFragment`, `GalleryFullScreenActivity`) | none: the entity comes from the cached list (`getEntityById` exists but is unused) | Info, categories, photo gallery with full-screen pager, the entity's offers, social profiles, node balance badge. **"Open in maps" in any maps app** (7.2). **Benefit is public** (7.1): shown to everyone, logged in or not. Benefit link: a web URL opens, an e-mail opens a mail (subject with the member id when logged in), anything else shows "invalid link" | ✅ `migrate-entity-detail` (2026-11-21, Android). Read from storage (the providers list already carries every detail field; stored in one JSON column, Room version 3). **Deliberate differences:** only active offers that have not ended are listed (the legacy app listed expired and inactive ones too), and they are not tappable until U6; the benefit e-mail subject has no member id until U7; the intercoop note reuses `benefits_not_for_intercoop` (7.1); each benefit link button sits under its own text; a website with a doubled scheme (`http://https://…`) is repaired; the phone action dials the first of several numbers |
 | U5 | Entities map | `EntitiesMapFragment` (Google Maps) | same list as U3 | Markers for entities with coordinates, camera fitted to all markers, marker → detail. No "my location". Rendered with MapLibre Compose and OpenStreetMap-based tiles (7.3) | ⬜ |
 | U6 | Offers and the "Highlighted" list | `OfferInteractor`, `NoveltiesFragment`, `NoveltiesPresenter`, `NoveltiesAdapter`, `NoveltyDetailActivity` (offer part), `Novelty` | `nodes/{n}/offers/?limit=100`, `.../{id}` | One list merging offers and news, newest first by published date; offer detail with discount (% or price), validity dates, banner and provider. Asks for the notification permission (Android 13+) on this tab | ✅ `migrate-offers` (2026-11-22, Android). Offers synced from `nodes/{n}/offers/` into their own table (Room version 4); the Highlighted list merges the news and the offers; the offer detail opens from the list and from the entity detail. **Deliberate differences:** only current offers are listed (active and not ended; the legacy list showed all 96 Madrid offers, 84 of them ended); the detail shows the discount (percentage and discounted price above 0), which the legacy detail never did; an offer without a title shows its entity's name; the notification permission moves to U17, when push exists; `offers/{id}` (open by id) waits for U17 too |
-| U7 | Login and session | `LoginActivity`, `LoginPresenter`, `AuthInteractor`, `Data`, `App.saveUserData` | `login/`, `reset_password/` | Login with username and password; server message `incorrect` → "access data incorrect"; reset password by e-mail, then offer to open the mail app; logout clears the session. **Changing node logs the user out** (kept, Q7: an account belongs to one node). After login, the profile is refreshed (`consumer/` or `provider/`) | ⬜ (login placeholder only) |
-| U8 | Registration | `RegisterWebActivity` | none | Two buttons that open the node's `register_consumer_url` / `register_provider_url` when valid. In-app registration (`register/`, `AuthInteractor.register`) is unused | ⬜ |
+| U7 | Login and session | `LoginActivity`, `LoginPresenter`, `AuthInteractor`, `Data`, `App.saveUserData` | `login/`, `reset_password/` | Login with username and password; server message `incorrect` → "access data incorrect"; reset password by e-mail, then offer to open the mail app; logout clears the session. **Changing node logs the user out** (kept, Q7: an account belongs to one node). After login, the profile is refreshed (`consumer/` or `provider/`) | ✅ `migrate-session` (2026-11-23, Android). Token in `SecureStorage`, account in Settings, refreshed from `consumer/` or `provider/` on start; logout, `401` expiry, logout on node change; the legacy `shared_user_data` migrated. **Deliberate differences:** wrong credentials are recognised by HTTP 400, not by the text `incorrect` (the server now sends `non_field_errors`, so the legacy app showed a bare "Error"); reselecting the same node keeps the session; the refresh keeps the guest fields the profile does not send (the legacy overwrite lost them); both fields are required before sending (an empty login makes the server answer 500); the password is never kept in the saved state; the benefit mail's member number is added only when the account has one (the legacy app crashed when logged out) |
+| U8 | Registration | `RegisterWebActivity` | none | Two buttons that open the node's `register_consumer_url` / `register_provider_url` when valid. In-app registration (`register/`, `AuthInteractor.register`) is unused | ✅ `migrate-session` (2026-11-23, Android), folded into U7. One button per valid link; opened from the drawer and the login screen. **Deliberate difference:** back from registration returns to the login screen (the legacy login screen closed itself) |
 | U9 | Profile | `ProfileActivity`, `ProfilePresenter`, `UserInteractor` | `consumer/` (GET, PUT), `provider/` (GET), `profile_image/` (PUT) | Person: edit name, surname and NIF. Entity: read-only. Profile photo from camera or gallery, resized to 400 px wide, EXIF rotation applied, JPEG, sent as base64. Logout from the profile screen. `PUT consumer/` carries the authorization TODO (7.8) | ⬜ |
 | U10 | Favourites | `EntitiesPresenter` (fav part), `EntitiesAdapter` | `PUT consumer/` (`fav_entities`) | Toggle a favourite in the list; saved locally at once and sent to the server when the screen pauses; **persons only** (entities keep local favourites). Same `PUT consumer/` TODO as U9 | ⬜ |
 | U11 | Member card | `MemberCardFragment`, `MemberCardPresenter` | none (session data) | Requires login; shows name, member type (entity / intercoop / consumer), member id, date and profile photo; QR of `https://<host>/socia/?city=<node shortname>&member_id=<id>`; "inactive member" banner; one-time intro dialog | ⬜ |
@@ -118,7 +118,7 @@ approved KMP library.
 | Runtime permissions | Dexter: `CAMERA`, `POST_NOTIFICATIONS` | U9, U12, U17 (U6's notification prompt moved to U17) | moko-permissions |
 | Push notifications | FCM service, notification channel, foreground broadcast | U17 | KMPNotifier; keep channel id `channel_payments_notifs` |
 | App Links | `https://<host>/socia/…` (autoVerify) and `https://<host>/qr…` | U12 | Manifest intent filters + iOS associated domains; parsed by `parseDeepLink` (doc 04) |
-| Open mail / web | `Intent.ACTION_SENDTO` / `ACTION_VIEW` | U1, U4, U7 | `LocalUriHandler` with `mailto:` / `https:` |
+| Open mail / web | `Intent.ACTION_SENDTO` / `ACTION_VIEW` | U1, U4, U7 | `LocalUriHandler` with `mailto:` / `https:`; the mail app's inbox through `MailAppLauncher` (U7) |
 | Web content | WebView with JavaScript | U1 | In-app browser as Compose's `UriHandler` (`rememberAppUriHandler`, 7.4) ✅ |
 | Per-app language | `AppCompatDelegate.setApplicationLocales` + `autoStoreLocales` | U16 | `LanguageProvider` (done) + a setter per platform; see 5.3 |
 | App update | WorkManager-based periodic check | U18 | `AppUpdateChecker` (7.6) |
@@ -134,8 +134,8 @@ flowchart LR
     U3 --> U4[U4 Entity detail ✅]
     U3 --> U5[U5 Map]
     U0 --> U6[U6 Offers + Highlighted ✅]
-    U1 --> U7[U7 Login/session]
-    U7 --> U8[U8 Registration]
+    U1 --> U7[U7 Login/session ✅]
+    U7 --> U8[U8 Registration ✅]
     U7 --> U9[U9 Profile]
     U7 --> U10[U10 Favourites]
     U3 --> U10
@@ -157,9 +157,11 @@ Proposed order (each step usable on its own):
    column for display-only fields) and the first platform service with an iOS UI (the maps picker).
 4. ✅ **U6 Offers + Highlighted** (the merged list, the offer detail with its discount, the entity detail's
    offers tappable). Brought Room version 4 (offers table) and the first migration covered by
-   `room3-testing`. Next: **U7 Login/session**.
-5. **U7 Login/session** with the session migration (5.2).
-6. **U11 Member card**, **U12 Member check**, **U9 Profile**, **U10 Favourites**, **U8 Registration**.
+   `room3-testing`.
+5. ✅ **U7 Login/session + U8 Registration**: the session (token in `SecureStorage`, account in Settings), its
+   refresh, logout, expiry and the legacy session migration (5.2); the first platform service for the mail app.
+   Next: **U11 Member card**.
+6. **U11 Member card**, **U12 Member check**, **U9 Profile**, **U10 Favourites**.
 7. **U5 Map**, **U15 Onboarding**, **U16 Language picker**, **U18 App update notice**.
 8. **U17 Push** last among features: it needs the news and offer detail routes and deep links, opens an
    offer by id (`offers/{id}`) and asks for the notification permission (moved from U6).
@@ -179,7 +181,7 @@ Prefix `P` = `net.mercadosocial.moneda.`. Every key is either migrated or delibe
 | Key | Content | Decision | Unit |
 |---|---|---|---|
 | `P` + `current_node` | Node JSON (the legacy app sets Madrid when empty, so every install has one) | ✅ Migrated to `NodeCacheDS` | U0 |
-| `P` + `shared_user_data` | Session JSON: `api_key`, `username`, `person` or `entity` (with `member_id`, `fav_entities`, profile) | **Migrate**: `api_key` → `SecureStorage`, the rest → session Settings, so users stay logged in; remove the plaintext key | U7 |
+| `P` + `shared_user_data` | Session JSON: `api_key`, `username`, `person` or `entity` (with `member_id`, `fav_entities`, profile) | ✅ Migrated by `LegacyDataMigration`: `api_key` → `SecureStorage`, the account → Settings (`session_account`), so users stay logged in; the key is removed (readable or not), which deletes the plaintext token. `fav_entities` is not kept (U10 decides) | U7 |
 | `P` + `shared_intro_seen_3` | bool | **Migrate** (do not show onboarding again) | U15 |
 | `P` + `member_card_intro_seen` | bool | **Migrate** | U11 |
 | `last_version_changes_seen` (no prefix) | int versionCode | ✅ Dropped (removed) by `LegacyDataMigration`; the KMP app keeps `whats_new_seen_version_code` | U1 |
@@ -228,7 +230,7 @@ recorded from the live API, as in Phase 0b) for the rules below.
 | U3 | ✅ Pinned (`ProvidersMappersTest`, `EntitiesRulesTest`, `EntitiesViewModelTest`, `ProvidersRepositoryTest`): stored list first, random per session (not per load), sync without reshuffle; search results in server order and never stored; local filters (benefits, badge) applied after server filters; categories joined by id; cover image, active benefit and search-marker rules. Favourites wait for U10 |
 | U4 | ✅ Pinned (`EntityDetailRulesTest`, `ProviderDetailsMappersTest`, `EntityDetailViewModelTest`, `MapUrisTest`, `ProviderDetailsConverterTest`): an active benefit is shown without a session; an inactive or missing one shows "no benefit currently"; identical texts shown once; benefit link classification (URL / e-mail / invalid); website, e-mail and phone validation; current offers by end date; `MapLauncher` URI building. The e-mail subject *with* a member id waits for U7 |
 | U6 | ✅ Pinned (`HighlightedRulesTest`, `HighlightedViewModelTest`, `OfferRulesTest`, `OffersMappersTest`, `OffersRepositoryTest`, `OfferDetailViewModelTest`): offers and news merged by published date, newest first, both parsed with the API datetime format; undated items last; only current offers; discount and price formatting; a missing title falls back to the entity's name; a failure of the offers sync alone keeps the rest |
-| U7 | `incorrect` → localized message; failed login keeps no session; session data without a token counts as logged out; node change logs out |
+| U7 | ✅ Pinned (`AuthMappersTest`, `AuthRepositoryTest`, `LoginViewModelTest`, `ChangeNodeUseCaseTest`, `NavigationViewModelTest`, `LegacyDataMigrationTest`, `HomeViewModelTest`, `EntityDetailViewModelTest`): wrong credentials (HTTP 400) → the localized legacy text, other server messages as sent; a failed login keeps no session; account data without a token counts as logged out and is cleared; a node change logs out (the same node keeps it); the profile refresh keeps the guest fields; the legacy session (Gson `Data`) migrates; the member number in the benefit subject |
 | U10 | Favourites sent only for persons; local save at once, server update on pause |
 | U11 | QR URL format `https://<host>/socia/?city=<shortname>&member_id=<id>`; member type label |
 | U12 | URL parsing (missing `city` or `member_id` → "invalid link"; other hosts rejected); 404 → "member id not found" |

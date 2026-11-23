@@ -26,8 +26,8 @@ Settings) → domain model (`<X>`), per `docs/architecture/02-data-layer.md`.
 | Category | `nodes/{n}/categories/` (plain list) | Room (`CategoryEntity`): id, name, colour, position (API order) | Entity category (with colour). The legacy bundled default set (`assets/data/categories_default.json`) is **not ported**: the legacy app never managed to read it (a wrapped object parsed as a list) and its ids are obsolete |
 | Offer | `nodes/{n}/offers/?limit=100` (every offer, current or not: Madrid 96, of which 12 current), `.../{id}` (U17); also embedded in each provider (`offers`) | Room (`OfferEntity`, U6): id, active, title (nullable), description HTML, banner path, the embedded provider's id and name, discount percent and discounted price, end and published dates as text. **Not stored**: `begin_date`, the provider's logo and website, the `*_es`/`*_eu` copies. Every offer is stored; "current" (active, end date today or later or none) is decided on read. The embedded copies are also stored inside `ProviderEntity.details` (id, active, title, banner, end date) for the entity detail | Discount/offer published by an entity ("novelty") |
 | News | `nodes/{n}/news/?limit=100`, `.../{id}/` | Room (`NewsEntity`) | News item published by the node ("novelty") |
-| Person (consumer) | `consumer/` | Settings (session) | Member consumer account |
-| Session | `login/` → `data` | `SecureStorage` (`api_key`) + Settings (rest) | `api_key` + `username` + `entity` **or** `person` |
+| Person (consumer) | `consumer/` (refreshes the stored account on start) | Settings (`StoredAccount`, U7) | Member consumer account |
+| Session | `login/` → `data` | `SecureStorage` (`auth_token` = `api_key`, through `SessionHolder`) + Settings (`session_account`: `StoredAccount`) | The token is the source of truth for "logged in": an account stored without it counts as logged out and is cleared (backups never hold `SecureStorage`) |
 | MemberStatus | `member_status/?city=&member_id=` | none (on demand) | Member-card validation result |
 | Device | — | — | Unused in the legacy app: the FCM token is never sent; push uses topics `<shortname>_news_<lang>` / `<shortname>_offers_<lang>` |
 
@@ -160,9 +160,21 @@ Use `kotlinx-datetime`; pin parsing with characterization tests.
 { "id": "string", "name": "string", "description": "string", "color": "string (hex)" }
 // MemberStatus
 { "city": "string", "is_active": "bool", "is_guest_account": "bool", "is_intercoop": "bool", "member_type": "string" }
-// Session (login response `data`)
-{ "api_key": "string", "username": "string", "entity": "Entity?", "person": "Person?" }
+// Session (login response `data`; the legacy `shared_user_data` adds `username` and has no `type`)
+{ "api_key": "string", "user_id": "int", "type": "person|entity", "entity": "Entity?", "person": "Person?" }
 ```
+
+Observed on the test server (2026-11-23): `login/` answers `200 {"success": true, "data": {...}}`; a wrong password
+`400 {"non_field_errors": [...]}` (not the legacy `"incorrect"`); an empty body `500`; the live server answers an
+unknown user `404 {"error": "Usuario no encontrado."}` (translated). `consumer/` sends `name`, `surname`,
+`first_name`, `last_name`, `member_id`, `profile_image`, `favorites` (not `fav_entities`), `node`, `owner`, and **no**
+guest fields; `provider/` sends the entity's full record. A person's `profile_image` can be `""`; an entity's is a
+relative path. `reset_password/` with an unknown e-mail answers `404` with an empty body.
+
+**Stored account** (`StoredAccount`, Settings key `session_account`, every field defaulted): type, username (what was
+typed to log in), user id, account id, name, surname, member id, profile image path, guest flag and expiry, intercoop
+flag. **Not stored**: `nif`, `cif`, `email`, `address`, `city`, `fav_entities` (U10 decides), the entity's display
+fields. The start refresh updates name, surname, member id and profile image, and keeps the guest fields.
 
 ## Relationships
 

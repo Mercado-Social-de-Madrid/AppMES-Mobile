@@ -13,7 +13,9 @@ import net.mercadosocial.moneda.util.IosAppInfo
 import net.mercadosocial.moneda.util.AppInfo
 import net.mercadosocial.moneda.util.IosMapLauncher
 import net.mercadosocial.moneda.util.LanguageProvider
+import net.mercadosocial.moneda.util.MailAppLauncher
 import net.mercadosocial.moneda.util.MapLauncher
+import net.mercadosocial.moneda.util.IosMailAppLauncher
 import net.mercadosocial.moneda.util.SecureStorage
 import org.koin.core.module.Module
 import org.koin.dsl.module
@@ -27,4 +29,5 @@ actual val platformModule: Module = module {
     single<LanguageProvider> { IosLanguageProvider() }
     single<AppInfo> { IosAppInfo() }
     single<MapLauncher> { IosMapLauncher() }
+    single<MailAppLauncher> { IosMailAppLauncher() }
 }

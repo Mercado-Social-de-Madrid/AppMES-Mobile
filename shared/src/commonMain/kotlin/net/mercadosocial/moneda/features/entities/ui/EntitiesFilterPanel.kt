@@ -55,6 +55,7 @@ import net.mercadosocial.moneda.features.entities.domain.EntitiesFilter
 import net.mercadosocial.moneda.theme.AppTheme
 import net.mercadosocial.moneda.util.preview_demo_data.previewCategories
 import org.jetbrains.compose.resources.stringResource
+import net.mercadosocial.moneda.shared.ui.rememberSubmitAction
 
 /** The panel's draft survives rotation and process death as JSON. */
 private val FilterSaver = Saver<EntitiesFilter, String>(
@@ -92,6 +93,9 @@ fun FilterPanelContent(
 ) {
     var draft by rememberSaveable(applied, stateSaver = FilterSaver) { mutableStateOf(applied) }
     var infoOpen by rememberSaveable { mutableStateOf(false) }
+    // Applying or removing closes the software keyboard first (spec `entities-list`, "Keyboard closes on submit").
+    val apply = rememberSubmitAction { onApply(draft) }
+    val remove = rememberSubmitAction(onRemove)
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -105,7 +109,7 @@ fun FilterPanelContent(
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { onApply(draft) }),
+                    keyboardActions = KeyboardActions(onSearch = { apply() }),
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(onClick = { infoOpen = true }) {
@@ -143,8 +147,8 @@ fun FilterPanelContent(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            OutlinedButton(onClick = onRemove, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.remove_filter)) }
-            Button(onClick = { onApply(draft) }, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.apply_filters)) }
+            OutlinedButton(onClick = remove, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.remove_filter)) }
+            Button(onClick = apply, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.apply_filters)) }
         }
     }
 

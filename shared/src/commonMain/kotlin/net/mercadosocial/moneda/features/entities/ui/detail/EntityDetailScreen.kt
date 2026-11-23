@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import mes_mobile_app.shared.generated.resources.Res
+import org.jetbrains.compose.resources.StringResource
+import mes_mobile_app.shared.generated.resources.benefit_request_email_subject
 import mes_mobile_app.shared.generated.resources.balance_badge
 import mes_mobile_app.shared.generated.resources.benefit_code_x
 import mes_mobile_app.shared.generated.resources.benefit_in_person
@@ -124,7 +126,7 @@ fun EntityDetailScreen(
         when (handled) {
             is EntityDetailViewModel.UiAction.OpenLink -> openLink(handled.url)
             is EntityDetailViewModel.UiAction.OpenBenefitMail ->
-                openLink(mailtoUri(handled.address, getString(Res.string.benefit_request_email_subject_no_member)))
+                openLink(mailtoUri(handled.address, benefitMailSubject(handled.memberId)))
             EntityDetailViewModel.UiAction.None -> return@LaunchedEffect
         }
         viewModel.onActionDone(handled)
@@ -387,3 +389,12 @@ private fun EntityDetailMinimalPreview() {
 private fun EntityNotAvailablePreview() {
     AppTheme { UnknownErrorView(message = stringResource(Res.string.entity_not_available)) }
 }
+
+/** The benefit mail's subject resource: with the member number when the logged-in account has one (legacy text). */
+fun benefitMailSubjectResource(memberId: String?): StringResource =
+    if (memberId.isNullOrBlank()) Res.string.benefit_request_email_subject_no_member else Res.string.benefit_request_email_subject
+
+private suspend fun benefitMailSubject(memberId: String?): String =
+    if (memberId.isNullOrBlank()) getString(benefitMailSubjectResource(memberId))
+    else getString(benefitMailSubjectResource(memberId), memberId)
+

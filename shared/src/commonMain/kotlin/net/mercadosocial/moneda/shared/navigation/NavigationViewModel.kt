@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import net.mercadosocial.moneda.features.auth.data.AuthRepository
 import net.mercadosocial.moneda.api.SessionHolder
 import net.mercadosocial.moneda.features.nodes.data.NodesRepository
 import net.mercadosocial.moneda.features.nodes.domain.ChangeNodeUseCase
@@ -20,6 +21,7 @@ class NavigationViewModel(
     private val refreshAllData: RefreshAllDataUseCase,
     private val changeNode: ChangeNodeUseCase,
     sessionHolder: SessionHolder,
+    private val authRepository: AuthRepository,
     deepLinkHolder: DeepLinkHolder,
     private val languageProvider: LanguageProvider,
 ) : ViewModel() {
@@ -41,11 +43,19 @@ class NavigationViewModel(
     }
 
     init {
+        // An account without its token (restored from a backup) is logged out (spec `session`).
+        authRepository.clearOrphanAccount()
         if (startRoute == Routes.Home) {
             viewModelScope.launch { refreshAllData() }
         }
+        if (authRepository.isLoggedIn()) {
+            viewModelScope.launch { authRepository.refreshAccount() }       // legacy `updateProfileStatus`
+        }
         viewModelScope.launch {
-            sessionHolder.sessionExpired.filter { it }.collect { _action.value = UiAction.SessionExpired }
+            sessionHolder.sessionExpired.filter { it }.collect {
+                authRepository.clearAccount()                                // the client already removed the token
+                _action.value = UiAction.SessionExpired
+            }
         }
         viewModelScope.launch {
             deepLinkHolder.pending.filterNotNull().collect { url ->

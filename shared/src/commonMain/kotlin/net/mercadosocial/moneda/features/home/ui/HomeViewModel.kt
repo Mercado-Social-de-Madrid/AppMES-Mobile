@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mes_mobile_app.shared.generated.resources.Res
 import mes_mobile_app.shared.generated.resources.no_app_to_open_link
+import mes_mobile_app.shared.generated.resources.welcome
+import net.mercadosocial.moneda.features.auth.data.AuthRepository
+import net.mercadosocial.moneda.features.auth.domain.Account
 import net.mercadosocial.moneda.features.home.domain.WhatsNewUseCase
 import net.mercadosocial.moneda.features.nodes.data.NodesRepository
 import net.mercadosocial.moneda.features.nodes.domain.Node
@@ -32,6 +35,8 @@ data class DrawerModel(
     val webpageLink: String?,
     val socialProfiles: List<SocialProfile>,
     val appVersion: String,
+    /** The logged-in account (spec `session`); null when logged out. Shown only with [showAccountHeader]. */
+    val account: Account? = null,
 ) {
     val showContact: Boolean get() = contactEmail != null || webpageLink != null
 }
@@ -52,6 +57,7 @@ class HomeViewModel(
     private val whatsNew: WhatsNewUseCase,
     appInfo: AppInfo,
     private val savedState: SavedStateHandle,
+    private val authRepository: AuthRepository,
 ) : ViewModel() {
 
     companion object {
@@ -74,19 +80,28 @@ class HomeViewModel(
     )
 
     val state: StateFlow<UiState> =
-        combine(nodesRepository.selectedNode, selectedTab, whatsNewDialog, messages) { node, tabName, dialog, messages ->
+        combine(nodesRepository.selectedNode, selectedTab, whatsNewDialog, messages, authRepository.account) { node, tabName, dialog, messages, account ->
             val tabs = tabsFor(node)
             UiState(
                 tabs = tabs,
                 selectedTab = HomeTab.entries.firstOrNull { it.name == tabName && it in tabs } ?: HomeTab.Entities,
                 nodeId = node?.id,
-                drawer = node?.let { drawerFor(it, appInfo.versionName) },
+                drawer = node?.let { drawerFor(it, appInfo.versionName).copy(account = account) },
                 whatsNew = dialog,
                 messages = messages,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState())
 
     init {
+        // The login screen has left the back stack: greet here (design D3).
+        viewModelScope.launch {
+            authRepository.justLoggedIn.collect { justLoggedIn ->
+                if (justLoggedIn) {
+                    messages.update { it + UserMessage(UiError.Resource(Res.string.welcome)) }
+                    authRepository.onWelcomeShown()
+                }
+            }
+        }
         whatsNew.pendingVersion(versionNotes.map { it.versionCode })?.let { code ->
             whatsNew.markSeen(code)
             whatsNewDialog.value = WhatsNewDialog.CurrentVersion(versionNotes.first { it.versionCode == code })
@@ -105,6 +120,9 @@ class HomeViewModel(
             }
         }
     }
+
+    /** "Logout" in the drawer (spec `session`, "Logout"). */
+    fun onLogout() = authRepository.logout()
 
     fun onTabSelected(tab: HomeTab) {
         savedState[SELECTED_TAB] = tab.name

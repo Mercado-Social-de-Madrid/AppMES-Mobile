@@ -439,9 +439,14 @@ leaves the back stack. The entries receive it as a callback (`onNodeSelected`).
   ViewModel, so the start sync does not run again; when the app language differs from the last one seen and
   a node is selected, it runs `RefreshAllDataUseCase`, which clears and resyncs the content (doc 02,
   "Content scope").
-- Observes `SessionHolder.sessionExpired` (doc 05): emits `UiAction.SessionExpired`, which sends the user to
-  login (and, once the auth feature exists, runs `LogoutUseCase` to clear user data). If anonymous browsing is allowed, this becomes
-  "back to Home + push Login"; settle it when the auth feature is migrated.
+- Observes `SessionHolder.sessionExpired` (doc 05): clears the stored account (`AuthRepository.clearAccount()`;
+  the client already removed the token) and emits `UiAction.SessionExpired`, which replaces the back stack with
+  `Routes.Login`. Back from that login leaves the app; a login from there replaces the stack with `Routes.Home`
+  (settled in U7). On start it also clears an account stored without its token and refreshes the account when
+  logged in.
+- After a login (from the drawer or after an expiry) the login entry replaces the stack with `Routes.Home`. A
+  `Home` entry that already exists is kept (see below), so anything to show after the login (the "Welcome!"
+  message) travels through a one-shot repository flag, not through the login screen.
 - Observes `DeepLinkHolder` and emits `UiAction.OpenDeepLink(routes)` (below).
 
 ### Home screen (`features/home/`)

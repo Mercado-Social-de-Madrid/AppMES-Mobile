@@ -13,6 +13,9 @@ import net.mercadosocial.moneda.testutil.AppGraph
 import net.mercadosocial.moneda.testutil.FakeAppInfo
 import net.mercadosocial.moneda.testutil.TEST_BASE_URL
 import net.mercadosocial.moneda.testutil.ViewModelTest
+import mes_mobile_app.shared.generated.resources.Res
+import mes_mobile_app.shared.generated.resources.welcome
+import net.mercadosocial.moneda.shared.ui.UiError
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -28,7 +31,7 @@ class HomeViewModelTest : ViewModelTest() {
 
     /** A version without notes by default, so the update dialog stays out of the way. */
     private fun viewModel(appInfo: FakeAppInfo = FakeAppInfo(versionName = "5.0.0", versionCode = 2000)) =
-        HomeViewModel(graph.nodesRepository, WhatsNewUseCase(WhatsNewCacheDS(whatsNewSettings), appInfo), appInfo, savedState)
+        HomeViewModel(graph.nodesRepository, WhatsNewUseCase(WhatsNewCacheDS(whatsNewSettings), appInfo), appInfo, savedState, graph.authRepository)
 
     private suspend fun ReceiveTurbine<HomeViewModel.UiState>.awaitUntil(predicate: (HomeViewModel.UiState) -> Boolean): HomeViewModel.UiState {
         var state = awaitItem()
@@ -227,5 +230,33 @@ class HomeViewModelTest : ViewModelTest() {
             viewModel.onMessageShown(message.id)
             assertTrue(awaitUntil { it.messages.isEmpty() }.messages.isEmpty())
         }
+    }
+
+    @Test
+    fun loggedInAccountIsInTheDrawerAndLogoutRemovesIt() = runTest {
+        select(fixtureNode("mad"))
+        val viewModel = viewModel()
+
+        viewModel.state.test {
+            assertNull(awaitUntil { it.drawer != null }.drawer!!.account)
+            graph.authRepository.login("persona@example.org", "secret")
+            assertEquals("Persona De Prueba", awaitUntil { it.drawer?.account != null }.drawer!!.account!!.displayName)
+
+            viewModel.onLogout()
+            assertNull(awaitUntil { it.drawer?.account == null }.drawer!!.account)
+        }
+        assertNull(graph.env.sessionHolder.authToken.value)
+    }
+
+    @Test
+    fun aFreshLoginIsGreetedOnce() = runTest {
+        select(fixtureNode("mad"))
+        graph.authRepository.login("persona@example.org", "secret")          // the login screen has left the stack
+
+        viewModel().state.test {
+            val state = awaitUntil { it.messages.isNotEmpty() }
+            assertEquals(UiError.Resource(Res.string.welcome), state.messages.single().text)
+        }
+        assertEquals(false, graph.authRepository.justLoggedIn.value)
     }
 }

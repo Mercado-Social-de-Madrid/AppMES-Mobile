@@ -81,6 +81,8 @@ fun HomeScreen(
     onOfferClick: (Offer) -> Unit,
     onEntityClick: (Provider) -> Unit,
     onLoginClick: () -> Unit,
+    onRegisterClick: () -> Unit,
+    onProfileClick: () -> Unit,
     onChangeNodeClick: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -112,6 +114,9 @@ fun HomeScreen(
 
     val actions = DrawerActions(
         onLoginClick = closingDrawer(onLoginClick),
+        onRegisterClick = closingDrawer(onRegisterClick),
+        onProfileClick = closingDrawer(onProfileClick),
+        onLogoutClick = closingDrawer(viewModel::onLogout),
         onOpenLink = { url -> closingDrawer { open(url) }() },
         onEmailClick = { email ->
             closingDrawer { scope.launch { open(mailtoUri(email, getString(Res.string.contact_email_subject))) } }()

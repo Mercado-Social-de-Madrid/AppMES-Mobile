@@ -17,6 +17,9 @@ import net.mercadosocial.moneda.features.sync.domain.RefreshAllDataUseCase
 import net.mercadosocial.moneda.features.offers.data.FakeOffersDao
 import net.mercadosocial.moneda.features.offers.data.OffersRemoteDS
 import net.mercadosocial.moneda.features.offers.data.OffersRepository
+import net.mercadosocial.moneda.features.auth.data.AuthRemoteDS
+import net.mercadosocial.moneda.features.auth.data.AuthRepository
+import net.mercadosocial.moneda.features.auth.data.SessionCacheDS
 
 /** The real data layer over fake infrastructure (MockEngine, MapSettings, fake DAOs), for ViewModel tests. */
 class AppGraph {
@@ -31,6 +34,8 @@ class AppGraph {
     val providersRepository =
         ProvidersRepository(providersDao, ProvidersRemoteDS(env.client), categoriesRepository, nodesRepository, testApiEndpoint)
     val offersRepository = OffersRepository(offersDao, OffersRemoteDS(env.client), nodesRepository, testApiEndpoint)
+    val sessionCacheDS = SessionCacheDS(env.settings, testJson)
+    val authRepository = AuthRepository(AuthRemoteDS(env.client), sessionCacheDS, env.sessionHolder, testApiEndpoint)
     val refreshAllData = RefreshAllDataUseCase(
         nodesRepository = nodesRepository,
         newsRepository = newsRepository,
@@ -40,5 +45,5 @@ class AppGraph {
         syncCacheDS = SyncCacheDS(env.settings, testJson),
         contentLanguage = env.contentLanguage,
     )
-    val changeNode = ChangeNodeUseCase(nodesRepository, refreshAllData)
+    val changeNode = ChangeNodeUseCase(nodesRepository, refreshAllData, authRepository)
 }

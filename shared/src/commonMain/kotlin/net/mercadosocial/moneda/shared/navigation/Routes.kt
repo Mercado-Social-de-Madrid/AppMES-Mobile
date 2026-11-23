@@ -11,6 +11,10 @@ import kotlinx.serialization.modules.polymorphic
 sealed interface Routes : NavKey {
     @Serializable data object NodeSelection : Routes
     @Serializable data object Login : Routes
+    /** The node's web registration links (U8). */
+    @Serializable data object Register : Routes
+    /** "My profile": a placeholder until the profile unit (U9). */
+    @Serializable data object Profile : Routes
     @Serializable data object Home : Routes
     @Serializable data class NewsDetail(val id: String) : Routes
     /** The detail reads the stored entity by [id] (spec `entity-detail`). */
@@ -27,6 +31,8 @@ val navSavedStateConfiguration = SavedStateConfiguration {
         polymorphic(NavKey::class) {
             subclass(Routes.NodeSelection::class, Routes.NodeSelection.serializer())
             subclass(Routes.Login::class, Routes.Login.serializer())
+            subclass(Routes.Register::class, Routes.Register.serializer())
+            subclass(Routes.Profile::class, Routes.Profile.serializer())
             subclass(Routes.Home::class, Routes.Home.serializer())
             subclass(Routes.NewsDetail::class, Routes.NewsDetail.serializer())
             subclass(Routes.EntityDetail::class, Routes.EntityDetail.serializer())

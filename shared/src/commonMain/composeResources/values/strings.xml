@@ -7,7 +7,6 @@
     <string name="error_unexpected">Error al obtener datos</string>
     <!-- Auth (placeholder) -->
     <string name="login_title">Acceso</string>
-    <string name="login_not_available">El acceso con usuario aún no está disponible en esta versión.</string>
     <!-- Nodes -->
     <string name="select_mes">Selecciona Mercado Social</string>
     <string name="change_social_market">Cambiar Mercado Social</string>
@@ -93,4 +92,28 @@
     <string name="offer_discount_x">Descuento: %1$s</string>
     <string name="offer_discounted_price_x">Precio con descuento: %1$s</string>
     <string name="offer_not_available">Esta oferta ya no está disponible</string>
+    <!-- Login, session and registration (U7 + U8, legacy texts unless marked) -->
+    <string name="welcome">¡Bienvenid@!</string>
+    <string name="access_data_incorrect">Datos de acceso incorrectos</string>
+    <string name="password">Contraseña</string>
+    <string name="remember_password">Recordar contraseña</string>
+    <string name="remember_password_success_message">Hemos enviado las instrucciones para resetear tu contraseña a tu correo electrónico.</string>
+    <string name="go_to_email">Ir al correo</string>
+    <string name="send_to_email">Enviar al correo</string>
+    <string name="not_account_yet_register">¿No tienes cuenta? ¡Regístrate!</string>
+    <string name="logout">Cerrar sesión</string>
+    <string name="go_to_profile">Mi perfil</string>
+    <string name="already_have_account">Ya tengo cuenta</string>
+    <string name="dont_have_account">No tengo cuenta</string>
+    <string name="register">Registrarse</string>
+    <string name="mes_format">Mercado: %1$s</string>
+    <string name="guest_account_info_format">Cuenta invitada.\nVálida hasta: %1$s</string>
+    <string name="benefit_request_email_subject">Solicitud de ventaja o descuento Mercado Social. Número de socia: %1$s</string>
+    <string name="new_register">Nuevo registro</string>
+    <string name="select_profile">Selecciona tu perfil</string>
+    <string name="customer">Consumidora</string>
+    <string name="entity">Entidad</string>
+    <!-- New (U7): native Basque review pending -->
+    <string name="field_required">Campo obligatorio</string>
+    <string name="user_avatar">Imagen de perfil</string>
 </resources>

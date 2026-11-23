@@ -22,6 +22,10 @@ data class Node(
     val socialProfiles: List<SocialProfile> = emptyList(),
     /** The social-balance badge image the entity detail shows (absolute); null → the app's default badge. */
     val balanceBadgeUrl: String? = null,
+    /** Web registration for a consumer (legacy `RegisterWebActivity`); opened only when it is a web address. */
+    val registerConsumerUrl: String? = null,
+    /** Web registration for an entity. */
+    val registerProviderUrl: String? = null,
 )
 
 /** One of the node's social network profiles. [logoUrl] is absolute (resolved against the media URL). */

@@ -3,6 +3,7 @@ package net.mercadosocial.moneda.fixtures
 import kotlinx.serialization.builtins.ListSerializer
 import net.mercadosocial.moneda.features.nodes.data.NodeResponse
 import net.mercadosocial.moneda.features.nodes.data.toDomainNode
+import net.mercadosocial.moneda.testutil.TEST_BASE_URL
 import net.mercadosocial.moneda.features.nodes.domain.Node
 import net.mercadosocial.moneda.testutil.TEST_HOST
 import net.mercadosocial.moneda.testutil.testApiEndpoint
@@ -36,6 +37,8 @@ val NODES_JSON = """
     "webpage_link": "https://reasna.org/",
     "info_page_url": "https://$TEST_HOST/3/info",
     "self_register_allowed": false,
+    "register_consumer_url": "${TEST_BASE_URL}consumer_register/nav?from_app",
+    "register_provider_url": "",
     "member_card_enabled": false,
     "social_profiles": [
       {
@@ -80,6 +83,8 @@ val NODES_JSON = """
     "webpage_link": "https://www.mercadosocial.madrid/",
     "info_page_url": "https://$TEST_HOST/2/info",
     "self_register_allowed": true,
+    "register_consumer_url": "https://gestion.mercadosocial.madrid/accounts/signup/consumer/?from_app=true",
+    "register_provider_url": "https://gestion.mercadosocial.madrid/accounts/signup/provider/?from_app=true",
     "member_card_enabled": true,
     "social_profiles": [
       {
@@ -129,6 +134,8 @@ val NODES_JSON = """
     "webpage_link": "https://consumelonuestro.reasrioja.com/",
     "info_page_url": "https://consumelonuestro.reasrioja.com/",
     "self_register_allowed": false,
+    "register_consumer_url": "${TEST_BASE_URL}consumer_register/larioja?from_app",
+    "register_provider_url": "",
     "member_card_enabled": false,
     "social_profiles": [
       {
@@ -163,6 +170,8 @@ val NODES_JSON = """
     "webpage_link": "https://mercadosocialaragon.net/",
     "info_page_url": "https://$TEST_HOST/1/info",
     "self_register_allowed": true,
+    "register_consumer_url": "${TEST_BASE_URL}consumer_register/ara?from_app",
+    "register_provider_url": "https://mercadosocialaragon.net/participa-entidad/",
     "member_card_enabled": true,
     "social_profiles": [
       {
@@ -207,6 +216,8 @@ val NODES_JSON = """
     "webpage_link": null,
     "info_page_url": "https://$TEST_HOST/4/info",
     "self_register_allowed": false,
+    "register_consumer_url": "${TEST_BASE_URL}consumer_register/mur?from_app",
+    "register_provider_url": "",
     "member_card_enabled": false,
     "social_profiles": [],
     "takahe_server": null

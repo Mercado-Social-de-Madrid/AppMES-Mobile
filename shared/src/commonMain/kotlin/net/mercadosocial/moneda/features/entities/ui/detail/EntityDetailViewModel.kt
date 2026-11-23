@@ -14,6 +14,7 @@ import kotlinx.datetime.todayIn
 import mes_mobile_app.shared.generated.resources.Res
 import mes_mobile_app.shared.generated.resources.invalid_link
 import mes_mobile_app.shared.generated.resources.no_app_to_open_link
+import net.mercadosocial.moneda.features.auth.data.AuthRepository
 import net.mercadosocial.moneda.features.entities.data.ProvidersRepository
 import net.mercadosocial.moneda.features.entities.domain.BenefitLink
 import net.mercadosocial.moneda.features.entities.domain.ProviderDetail
@@ -36,7 +37,11 @@ class EntityDetailViewModel(
     nodesRepository: NodesRepository,
     private val mapLauncher: MapLauncher,
     private val clock: Clock,
+    authRepository: AuthRepository,
 ) : ViewModel() {
+
+    /** The logged-in account, for the member number in the benefit mail's subject (spec `entity-detail`). */
+    private val account = authRepository.account.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     data class UiState(
         val loading: Boolean = false,
@@ -54,7 +59,7 @@ class EntityDetailViewModel(
         data object None : UiAction
         data class OpenLink(val url: String) : UiAction
         /** The screen builds the mail, because its subject is a localized string. */
-        data class OpenBenefitMail(val address: String) : UiAction
+        data class OpenBenefitMail(val address: String, val memberId: String? = null) : UiAction
     }
 
     private val messages = MutableStateFlow<List<UserMessage>>(emptyList())
@@ -84,7 +89,7 @@ class EntityDetailViewModel(
     fun onBenefitLinkClick(link: String) {
         when (val target = classifyBenefitLink(link)) {
             is BenefitLink.Web -> _action.value = UiAction.OpenLink(target.url)
-            is BenefitLink.Email -> _action.value = UiAction.OpenBenefitMail(target.address)
+            is BenefitLink.Email -> _action.value = UiAction.OpenBenefitMail(target.address, memberId = account.value?.memberId)
             BenefitLink.Invalid -> addMessage(UiError.Resource(Res.string.invalid_link))
         }
     }

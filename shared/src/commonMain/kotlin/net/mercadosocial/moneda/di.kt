@@ -2,6 +2,11 @@ package net.mercadosocial.moneda
 
 import io.ktor.client.HttpClient
 import kotlinx.serialization.json.Json
+import net.mercadosocial.moneda.features.auth.data.AuthRemoteDS
+import net.mercadosocial.moneda.features.auth.data.AuthRepository
+import net.mercadosocial.moneda.features.auth.data.SessionCacheDS
+import net.mercadosocial.moneda.features.auth.ui.login.LoginViewModel
+import net.mercadosocial.moneda.features.auth.ui.register.RegisterViewModel
 import net.mercadosocial.moneda.api.ApiEndpoint
 import net.mercadosocial.moneda.api.SessionHolder
 import net.mercadosocial.moneda.api.createHttpClient
@@ -74,6 +79,11 @@ val dataModule = module {
         )
     }
 
+    // --- auth ---
+    singleOf(::AuthRemoteDS)
+    singleOf(::SessionCacheDS)
+    singleOf(::AuthRepository)
+
     // --- categories ---
     single<CategoriesDao> { get<AppDatabase>().categoriesDao() }
     singleOf(::CategoriesRemoteDS)
@@ -113,6 +123,8 @@ val dataModule = module {
 val viewModelsModule = module {
     viewModelOf(::NavigationViewModel)
     viewModelOf(::HomeViewModel)
+    viewModelOf(::LoginViewModel)
+    viewModelOf(::RegisterViewModel)
     viewModelOf(::EntitiesViewModel)
     viewModelOf(::EntityDetailViewModel)
     viewModelOf(::NodeSelectionViewModel)

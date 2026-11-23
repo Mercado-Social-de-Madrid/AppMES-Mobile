@@ -27,6 +27,8 @@ data class NodeResponse(
     @SerialName("member_card_enabled") val memberCardEnabled: Boolean = true,
     @SerialName("social_profiles") val socialProfiles: List<SocialProfileResponse>? = null,
     @SerialName("balance_badge") val balanceBadge: String? = null,
+    @SerialName("register_consumer_url") val registerConsumerUrl: String? = null,
+    @SerialName("register_provider_url") val registerProviderUrl: String? = null,
 )
 
 @Serializable

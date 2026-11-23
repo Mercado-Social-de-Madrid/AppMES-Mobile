@@ -5,9 +5,17 @@ import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import net.mercadosocial.moneda.features.auth.data.StoredAccount
 import net.mercadosocial.moneda.features.nodes.domain.Node
 import net.mercadosocial.moneda.testutil.AppGraph
 import net.mercadosocial.moneda.testutil.ViewModelTest
+import net.mercadosocial.moneda.testutil.respondFixture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import net.mercadosocial.moneda.fixtures.PERSON_PROFILE_JSON
+import net.mercadosocial.moneda.testutil.respondJson
+import kotlin.test.assertFalse
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -18,7 +26,7 @@ class NavigationViewModelTest : ViewModelTest() {
     private val graph = AppGraph()
     private val deepLinkHolder = DeepLinkHolder()
 
-    private fun viewModel() = NavigationViewModel(graph.nodesRepository, graph.refreshAllData, graph.changeNode, graph.env.sessionHolder, deepLinkHolder, graph.env.languageProvider)
+    private fun viewModel() = NavigationViewModel(graph.nodesRepository, graph.refreshAllData, graph.changeNode, graph.env.sessionHolder, graph.authRepository, deepLinkHolder, graph.env.languageProvider)
 
     @Test
     fun firstLaunchStartsOnNodeSelectionWithoutSyncing() = runTest {
@@ -96,6 +104,57 @@ class NavigationViewModelTest : ViewModelTest() {
             viewModel.onActionDone(action)
             assertEquals(NavigationViewModel.UiAction.None, awaitItem())
         }
+    }
+
+    @Test
+    fun anAccountWithoutItsTokenIsClearedOnStart() = runTest {
+        graph.sessionCacheDS.setAccount(StoredAccount(name = "Restored from a backup"))
+
+        viewModel()
+
+        assertNull(graph.sessionCacheDS.getAccount())
+    }
+
+    @Test
+    fun theAccountIsRefreshedOnStartOnlyWithASession() = runTest {
+        // The refresh goes out on the client's thread: the fake server reports it instead of reading `requests`.
+        var refresh = CompletableDeferred<String?>()
+        graph.env.handler = { request ->
+            if (request.url.encodedPath.endsWith("/consumer/")) {
+                refresh.complete(request.headers[HttpHeaders.Authorization])
+                respondJson(PERSON_PROFILE_JSON)
+            } else {
+                respondFixture(request)
+            }
+        }
+
+        viewModel()
+        graph.refreshAllData()                                  // waits for the start sync: no refresh without a session
+        assertFalse(refresh.isCompleted)
+
+        refresh = CompletableDeferred()
+        graph.authRepository.login("persona@example.org", "secret")
+        viewModel()
+
+        val token = withContext(Dispatchers.Default) { withTimeout(5_000) { refresh.await() } }
+        assertEquals("Token TEST_API_KEY", token)
+    }
+
+    @Test
+    fun expiryAlsoClearsTheAccount() = runTest {
+        graph.authRepository.login("persona@example.org", "secret")
+        // The start refresh fails, so no refresh in flight can write the account back after the clear.
+        graph.env.handler = { request ->
+            if (request.url.encodedPath.endsWith("/consumer/")) throw IllegalStateException("offline") else respondFixture(request)
+        }
+        val viewModel = viewModel()
+
+        viewModel.action.test {
+            assertEquals(NavigationViewModel.UiAction.None, awaitItem())
+            graph.env.sessionHolder.onSessionExpired()
+            assertEquals(NavigationViewModel.UiAction.SessionExpired, awaitItem())
+        }
+        assertNull(graph.sessionCacheDS.getAccount())
     }
 
     @Test

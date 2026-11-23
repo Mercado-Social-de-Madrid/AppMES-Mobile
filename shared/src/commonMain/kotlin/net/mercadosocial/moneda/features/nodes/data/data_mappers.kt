@@ -17,6 +17,8 @@ fun NodeResponse.toDomainNode(mediaUrl: String): Node = Node(
     memberCardEnabled = memberCardEnabled,
     socialProfiles = socialProfiles.orEmpty().mapNotNull { it.toDomainSocialProfile(mediaUrl) },
     balanceBadgeUrl = balanceBadge.orNullIfBlank()?.let { if (it.startsWith("http")) it else mediaUrl + it },
+    registerConsumerUrl = registerConsumerUrl.orNullIfBlank(),
+    registerProviderUrl = registerProviderUrl.orNullIfBlank(),
 )
 
 /** Shared with the entities' profiles. A profile without a URL is dropped; a relative logo gets [mediaUrl]. */

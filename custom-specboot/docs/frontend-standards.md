@@ -70,6 +70,17 @@ wide windows; use window size classes when a layout needs to adapt.
   (pattern: `HighlightedViewModel`; the merge rule is a pure domain function, `mergeHighlighted`).
 - Work that must outlive a screen (changing node and its sync) runs in `NavigationViewModel`: an entry's
   ViewModel is cleared when the entry leaves the back stack. The entry receives it as a callback.
+- A message that must outlive the screen that caused it (the login's "Welcome!", shown after the login entry has
+  left the back stack) is a one-shot flag in the repository (`AuthRepository.justLoggedIn`), turned into a
+  `UserMessage` by the screen that is shown next (`HomeViewModel`) and then cleared.
+- Secrets (passwords) are never written to `SavedStateHandle`; the other form fields are.
+- **Every form closes the software keyboard on submit**: its submit button and its keyboard action (`ImeAction`
+  done / send / search…) go through `rememberSubmitAction(submit)` (`shared/ui/SubmitAction.kt`), which hides
+  the keyboard and clears focus before submitting. Inside a dialog, build it in the dialog's content: a dialog
+  has its own window, focus and keyboard. A UI test asserts the field is not focused after the submit
+  (`assertIsNotFocused`).
+- A form that clears its own loading state shows the outcome only after `loading` is false, so no state carries
+  both (device timing shows the intermediate states the JVM conflates).
 - A filter with server-side criteria (text search, categories) shows a one-shot request's result in the server's
   order and never stores it; criteria the stored rows can answer are applied on the device, after the server
   ones, so a filter with only those works offline (pattern: `EntitiesViewModel`). The applied filter lives in

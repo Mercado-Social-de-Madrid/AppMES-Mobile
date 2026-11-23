@@ -123,9 +123,13 @@ class SessionHolder(private val secureStorage: SecureStorage) {
 }
 ```
 
-`AuthRepository` calls `setAuthToken` on login and logout. `NavigationViewModel` observes
-`sessionExpired` (doc 04). The legacy app keeps the session JSON (with `api_key`) in plain
-SharedPreferences (`shared_user_data`); the auth feature migrates the key into `SecureStorage` once and
+`AuthRepository` (`features/auth`) calls `setAuthToken` on login and logout, and keeps the account (name,
+member id, avatar…) in Settings (`SessionCacheDS`). The token is the source of truth: `AuthRepository.account` is
+null without it, whatever Settings hold. `NavigationViewModel` clears an account stored without its token on
+start (a backup restore), refreshes the account when logged in, and on `sessionExpired` clears the account and
+opens the login screen (doc 04). Every way out (logout, expiry, a node change in `ChangeNodeUseCase`) clears both.
+The legacy app keeps the session JSON (with `api_key`) in plain SharedPreferences (`shared_user_data`);
+`LegacyDataMigration` moves it into `SecureStorage` and Settings once through `AuthRepository.storeSession`, and
 deletes the old value (`custom-specboot/docs/data-model.md`, invariant 4).
 
 ---
@@ -145,7 +149,7 @@ Links: screens always call `LocalUriHandler.current`. `App()` provides the app's
 go to the system. It throws `IllegalArgumentException` when nothing can open the link, like Compose's default;
 callers use `tryOpenUri(uri)`, which returns `false` instead, and queue a `UserMessage`. On iOS every non-web
 scheme the app opens must be listed in `LSApplicationQueriesSchemes` (`Info.plist`) for `canOpenURL`
-(currently `mailto`, `tel`, and the maps apps' `om`, `osmandmaps`, `comgooglemaps`). Link builders that are
+(currently `mailto`, `tel`, the maps apps' `om`, `osmandmaps`, `comgooglemaps`, and Apple Mail's `message`). Link builders that are
 plain strings (`mailtoUri`, `geoUri`, `openStreetMapUrl`…, `util/MapUris.kt`) live in common code and are
 unit-tested; only the launching is per platform.
 
@@ -180,6 +184,7 @@ Implementations:
 | `LanguageProvider` | `AndroidLanguageProvider(context)`: per-app locale, else `es` (legacy `LangUtils`). Android 13+: `LocaleManager.applicationLocales` (`AppCompatDelegate.getApplicationLocales()` is empty there without an `AppCompatActivity`); below 13: AppCompat's value | `IosLanguageProvider`: first `NSLocale.preferredLanguages` entry |
 | `AppInfo` | `AndroidAppInfo(context)`: `versionName` and `PackageInfoCompat.getLongVersionCode` from the package manager | `IosAppInfo`: `CFBundleShortVersionString` / `CFBundleVersion` |
 | `MapLauncher` | `AndroidMapLauncher(context)`: `ACTION_VIEW` on a `geo:` link (every maps app is offered, the default respected); `false` on `ActivityNotFoundException`, and the caller opens `openStreetMapUrl` in the in-app browser. No `<queries>` entry: it does not resolve a handler first | `IosMapLauncher`: an action sheet with Apple Maps plus Organic Maps / OsmAnd / Google Maps when `canOpenURL` finds them (schemes in `LSApplicationQueriesSchemes`); anchored to the top view controller's view for iPad |
+| `MailAppLauncher` | `AndroidMailAppLauncher(context)`: `ACTION_MAIN` + `CATEGORY_APP_EMAIL` (the mail app's inbox, after a password reset); `false` on `ActivityNotFoundException`, and the caller shows "no app can open the link". No `<queries>` entry | `IosMailAppLauncher`: `message://` (Apple Mail) after `canOpenURL` (`message` in `LSApplicationQueriesSchemes`) |
 
 The secure-storage SharedPreferences file is excluded from Android backups
 (`dataExtractionRules` / `fullBackupContent` in the manifest), because Keystore keys are never backed up.
@@ -197,6 +202,7 @@ actual val platformModule = module {
     single<LanguageProvider> { AndroidLanguageProvider(androidContext()) }
     single<AppInfo> { AndroidAppInfo(androidContext()) }
     single<MapLauncher> { AndroidMapLauncher(androidContext()) }
+    single<MailAppLauncher> { AndroidMailAppLauncher(androidContext()) }
 }
 
 // iosMain/di.ios.kt
@@ -209,6 +215,7 @@ actual val platformModule = module {
     single<LanguageProvider> { IosLanguageProvider() }
     single<AppInfo> { IosAppInfo() }
     single<MapLauncher> { IosMapLauncher() }
+    single<MailAppLauncher> { IosMailAppLauncher() }
 }
 ```
 

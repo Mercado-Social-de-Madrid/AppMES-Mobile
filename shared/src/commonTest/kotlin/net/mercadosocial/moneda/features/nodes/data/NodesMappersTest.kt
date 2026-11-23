@@ -117,4 +117,23 @@ class NodesMappersTest {
 
         assertNull(testJson.decodeFromString(Node.serializer(), stored).balanceBadgeUrl)
     }
+
+    @Test
+    fun registrationLinksAreMappedAndBlankOnesAreAbsent() {
+        val madrid = node("mad")
+        assertEquals(true, madrid.registerConsumerUrl?.startsWith("http"))
+        assertEquals(true, madrid.registerProviderUrl?.startsWith("http"))
+        val navarra = node("nav")
+        assertEquals("${TEST_BASE_URL}consumer_register/nav?from_app", navarra.registerConsumerUrl)
+        assertNull(navarra.registerProviderUrl)                                 // "" in the API
+    }
+
+    @Test
+    fun aNodeStoredBeforeTheRegistrationLinksStillDecodes() {
+        val stored = """{"id":2,"name":"Madrid","shortname":"mad","enabledLangs":["es"],"memberCardEnabled":true,"socialProfiles":[]}"""
+
+        val node = testJson.decodeFromString(Node.serializer(), stored)
+        assertNull(node.registerConsumerUrl)
+        assertNull(node.registerProviderUrl)
+    }
 }
