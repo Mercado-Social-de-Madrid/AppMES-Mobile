@@ -36,10 +36,11 @@ Selecting a news item SHALL open the news detail, and selecting an offer SHALL o
 
 ### Requirement: Offer row
 
-An offer in the Highlighted list SHALL show its banner image (or the default offer image when it has none
-or it cannot be loaded), its title, the name of its entity and, when it has an end date, "Valid until:
-<dd/MM/yyyy>". An offer without a title SHALL show its entity's name as the title, without repeating it.
-Offer rows SHALL be distinguishable from news rows.
+An offer in the Highlighted list SHALL show, as the legacy row, its banner image on the left (or the
+default offer image when it has none or it cannot be loaded), its title, the name of its entity and, when it
+has an end date, "Valid until: <dd/MM/yyyy>". An offer without a title SHALL show its entity's name as the
+title, without repeating it. Offer rows SHALL be distinguishable from news rows by the news rows' highlighted
+background, with no label.
 
 #### Scenario: Offer with banner and end date
 

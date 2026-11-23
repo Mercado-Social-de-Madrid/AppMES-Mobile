@@ -10,8 +10,8 @@ all the content the app shows, keeps that choice across launches, and lets the u
 ### Requirement: Node selection on first launch
 
 When no node has been selected yet, the app SHALL open on a node-selection screen instead of the content
-screens. The screen SHALL list the nodes returned by the API that are marked visible, by name, in the
-order the API returns them. There is no default node.
+screens. The screen SHALL list the nodes returned by the API that are marked visible, as the legacy node
+buttons with their names in capitals, in the order the API returns them. There is no default node.
 
 #### Scenario: First launch shows the node list
 
@@ -57,8 +57,9 @@ device is offline.
 
 ### Requirement: Changing the node
 
-The user SHALL be able to open node selection again from the drawer's "Change Social Market" item and
-choose a different node. After a change, no content of the previous node SHALL be shown.
+The user SHALL be able to open node selection again from the drawer's "Change Social Market" item, as a
+dialog with the legacy node buttons and the warning that changing node logs the user out, and choose a
+different node. After a change, no content of the previous node SHALL be shown.
 
 #### Scenario: User switches from Madrid to Navarra
 
@@ -70,6 +71,11 @@ choose a different node. After a change, no content of the previous node SHALL b
 
 - **WHEN** the user opens node selection and selects the node that is already selected
 - **THEN** the stored content of that node is kept and the home screen is shown
+
+#### Scenario: Logout warning
+
+- **WHEN** the user opens node selection from the drawer
+- **THEN** the dialog warns that changing the Social Market logs the user out
 
 ### Requirement: Selected node kept when updating from the legacy app
 

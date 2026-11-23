@@ -10,23 +10,26 @@ list of news items and a detail view of each one with its full text and "more in
 ### Requirement: News list
 
 The node's stored news SHALL be listed in the Highlighted list (capability `highlighted`), together with
-the current offers, newest first by publication date. Each news item SHALL show its title, its publication
-date as `dd/MM/yyyy`, its short description as plain text, and its banner image when it has one.
+the current offers, newest first by publication date. Each news item SHALL show, as the
+legacy row, its banner image on the left (or the default news image), its title and "Published: <dd/MM/yyyy>",
+on the highlighted background that tells news apart from offers. The short description is not shown in the
+list.
 
 #### Scenario: News ordered by date
 
 - **WHEN** the stored news has items published on 2026-11-19, 2026-11-12 and 2024-05-21
-- **THEN** they are listed in that order, with dates shown as `19/11/2026`, `12/11/2026` and `21/05/2024`
+- **THEN** they are listed in that order, with dates shown as "Published: 19/11/2026", "Published: 12/11/2026"
+  and "Published: 21/05/2024"
 
 #### Scenario: Short description with HTML
 
 - **WHEN** an item's short description is `<p>Os esperamos el pr&oacute;ximo <strong>s&aacute;bado</strong></p>`
-- **THEN** the list shows `Os esperamos el próximo sábado`, without tags or entities
+- **THEN** the list does not show it (the legacy row has no description); the detail shows the full text
 
 #### Scenario: Item without banner
 
 - **WHEN** an item's banner image is empty or missing
-- **THEN** the item is shown without an image and without a broken-image placeholder
+- **THEN** the item shows the default news image
 
 #### Scenario: Relative and absolute banner paths
 
