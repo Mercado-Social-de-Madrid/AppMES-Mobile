@@ -282,9 +282,13 @@ fun ProductsScreen(
 - A screen that must intercept the back gesture (e.g. a form with unsaved changes) uses `AppBackHandler`
   (doc 05). Ordinary back navigation is handled by `NavDisplay`.
 - Use Material 3 components only (see doc 08).
-- A side panel of filters (legacy end-side drawers) is a `ModalBottomSheet` (`skipPartiallyExpanded = true`):
-  Material 3 has no end-side modal drawer, and mirroring the start drawer through the layout direction breaks
-  RTL. The sheet edits a **draft** kept in `rememberSaveable`; only its "Apply" button hands the filter to the
+- A side panel of filters (legacy end-side drawers) slides in from the end as the legacy one: two
+  `AnimatedVisibility` (a 60 % black scrim that closes it on tap, and the white panel with
+  `slideInHorizontally`), an `AppBackHandler` while visible, and the legacy start margin (94 dp: the layout's
+  30 dp plus `DrawerLayout`'s 64 dp minimum). Material 3 has no end-side modal drawer, and mirroring the start
+  drawer through the layout direction breaks RTL. On the home screen it is a `HomeTabSpec.overlay`, so it opens
+  below the toolbar and over the bottom bar, and `HomeTabSpec.onBack` turns the menu icon into a closing arrow.
+  The panel edits a **draft** kept in `rememberSaveable`; only its "Apply" button hands the filter to the
   ViewModel. Panel and dialog visibility are screen-local `rememberSaveable` state, not `UiState`.
 - When the state combines a user choice (a filter) with a result computed from it, the result carries the
   choice it was computed for, so `UiState` never shows a new filter next to the previous list
@@ -295,12 +299,12 @@ fun ProductsScreen(
 
 | Component | Role |
 |---|---|
-| `AppScaffold` | `Scaffold` + top app bar (title, back **or** menu button: `onBack` / `onMenu`, `actions`) + `snackbarHostState` + `contentWindowInsets` (a home tab drops the bottom side, see "Home screen") |
+| `AppScaffold` | `Scaffold` + top app bar (title, back **or** menu button: `onBack` / `onMenu`, `actions`) + `snackbarHostState` + `contentWindowInsets`. Home tabs use none (see "Home screen") |
 | `TopBarTitle` | Standard title text for the top bar |
-| `LoadingIndicator(enabled)` | Centered progress indicator |
-| `UnknownErrorView` | Error placeholder with optional retry |
-| `AppButton`, `AppDialog` | Styled buttons and dialogs |
-| `UiError`, `UserMessage` | See above |
+| `LoadingIndicator(enabled)` | Centred progress (the legacy turning logo, `MesProgress`) |
+| `UnknownErrorView` | Error placeholder (grey text) with an optional retry pill |
+| `legacy/` | The legacy styles as components: `MesButton`, `MesAlertDialog`, `MesTitleBand`, `MesSnackbarHost`… (doc 09) |
+| `UiError`, `UserMessage` | See above (`UserMessage.kind` picks the legacy message colour) |
 | `icons/` | Custom `ImageVector`s, one per file |
 
 ---
@@ -451,15 +455,18 @@ leaves the back stack. The entries receive it as a callback (`onNodeSelected`).
 
 ### Home screen (`features/home/`)
 
-`Routes.Home` is the start destination once a node is selected. `HomeScreen` owns the node drawer
-(`ModalNavigationDrawer` + `AppDrawer`) and a `Scaffold` with the bottom bar (`NavigationBar`); the tabs are
-**not routes**. `HomeViewModel` decides which tabs exist (from node flags) and keeps the selected one in
+`Routes.Home` is the start destination once a node is selected. `HomeScreen` owns the single toolbar, the node
+drawer (`ModalNavigationDrawer` + `AppDrawer`) and the bottom bar, laid out by the stateless `HomeLayout` as the
+legacy `activity_main`: the `MesTopBar` on top, and below it the drawer, which covers the tab content and the
+bottom bar. The menu icon turns into a back arrow while the drawer is open. The tabs are **not routes**. `HomeViewModel` decides which tabs exist (from node flags) and keeps the selected one in
 `SavedStateHandle`. Rules:
 
-- A feature whose list is a tab passes its screen to `HomeScreen`'s `when (state.selectedTab)`; the screen
-  keeps its own `AppScaffold` with `onMenu` (opens the drawer) and `contentWindowInsets` without the bottom
-  side, because the outer `Scaffold` (`contentWindowInsets = WindowInsets(0, 0, 0, 0)`) already pads for the
-  bottom bar. Tab ViewModels live in the `Home` entry's store.
+- A feature whose list is a tab passes its screen to `HomeScreen`'s `when (state.selectedTab)`. The tab screen
+  has **no scaffold and no toolbar**: it takes a `modifier` and fills the area `HomeLayout` gives it (already
+  padded for the bottom bar). Its title and toolbar actions are a `HomeTabSpec(title, actions)` in `HomeScreen`;
+  the feature provides the actions composable (e.g. `EntitiesTopBarActions`), and state they open (the filter
+  panel) is hoisted to `HomeScreen` and passed to the tab. Tab ViewModels live in the `Home` entry's store, so the
+  actions composable and the tab read the same instance.
 - Each tab body is wrapped in `rememberSaveableStateHolder().SaveableStateProvider("<nodeId>:<tab>")`, so its
   scroll survives tab switches and a new node starts fresh.
 - Details are pushed on the app back stack above `Home`; back from `Home` leaves the app.

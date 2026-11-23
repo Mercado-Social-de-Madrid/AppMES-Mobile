@@ -12,7 +12,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -20,11 +19,20 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.text.style.TextOverflow
 import mes_mobile_app.shared.generated.resources.Res
 import mes_mobile_app.shared.generated.resources.back
 import mes_mobile_app.shared.generated.resources.open_menu
 import org.jetbrains.compose.resources.stringResource
+import net.mercadosocial.moneda.shared.ui.legacy.LegacyToolbarHeight
+import net.mercadosocial.moneda.shared.ui.legacy.MesSnackbarHost
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import net.mercadosocial.moneda.shared.ui.legacy.StatusBarStrip
 
 /**
  * `Scaffold` + top app bar (title, back or menu button, actions) + snackbar host. [onBack] wins over [onMenu].
@@ -46,29 +54,35 @@ fun AppScaffold(
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(
-                title = title,
-                navigationIcon = {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+            Column {
+                StatusBarStrip()
+                TopAppBar(
+                    // The legacy title starts at 72 dp after a navigation icon (`contentInsetStartWithNavigation`).
+                    title = { Box(if (onBack != null || onMenu != null) Modifier.padding(start = 16.dp) else Modifier) { title() } },
+                    navigationIcon = {
+                        if (onBack != null) {
+                            IconButton(onClick = onBack) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+                            }
+                        } else if (onMenu != null) {
+                            IconButton(onClick = onMenu) {
+                                Icon(Icons.Filled.Menu, contentDescription = stringResource(Res.string.open_menu))
+                            }
                         }
-                    } else if (onMenu != null) {
-                        IconButton(onClick = onMenu) {
-                            Icon(Icons.Filled.Menu, contentDescription = stringResource(Res.string.open_menu))
-                        }
-                    }
-                },
-                actions = actions,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-            )
+                    },
+                    actions = actions,
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        titleContentColor = MaterialTheme.colorScheme.onPrimary,
+                        navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
+                        actionIconContentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                    expandedHeight = LegacyToolbarHeight,
+                    windowInsets = TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal),
+                )
+            }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { MesSnackbarHost(snackbarHostState) },
         contentWindowInsets = contentWindowInsets,
         content = content,
     )

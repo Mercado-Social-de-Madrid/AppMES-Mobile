@@ -62,8 +62,8 @@ net/mercadosocial/moneda/
 ├── shared/
 │   ├── navigation/             # Routes + navSavedStateConfiguration, Navigation (NavDisplay),
 │   │                           # NavigationViewModel, DeepLinks, menu items
-│   └── ui/                     # AppScaffold, AppButton, AppDialog, LoadingIndicator, error views,
-│                               # UiError, UserMessage, icons/
+│   └── ui/                     # AppScaffold, LoadingIndicator, error views, UiError, UserMessage,
+│                               # legacy/ (the legacy styles as components, doc 09), icons/
 ├── theme/                      # Color.kt, Typography.kt, Dimens.kt, Theme.kt (AppTheme)
 └── util/
     ├── <PlatformService>.kt    # interfaces implemented per platform: SecureStorage, ConnectivityChecker,

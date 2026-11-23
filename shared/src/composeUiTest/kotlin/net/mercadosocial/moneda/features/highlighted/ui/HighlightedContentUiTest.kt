@@ -17,6 +17,16 @@ import net.mercadosocial.moneda.util.preview_demo_data.offer1
 import net.mercadosocial.moneda.util.preview_demo_data.offerMinimal
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import net.mercadosocial.moneda.theme.MesColors
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.foundation.background
+import androidx.compose.ui.Modifier
 
 /** The Highlighted list's UI over hand-built states (Spanish texts: the default resources). */
 @OptIn(ExperimentalTestApi::class)
@@ -27,16 +37,25 @@ class HighlightedContentUiTest {
         onNewsClick: (News) -> Unit = {},
         onOfferClick: (Offer) -> Unit = {},
     ) = setContent {
-        AppTheme { HighlightedContent(state = state, onRetry = {}, onNewsClick = onNewsClick, onOfferClick = onOfferClick) }
+        AppTheme {
+            // On the home screen's content background, as in the app.
+            HighlightedContent(
+                state = state,
+                onRetry = {},
+                onNewsClick = onNewsClick,
+                onOfferClick = onOfferClick,
+                modifier = Modifier.background(MesColors.GreyInfo),
+            )
+        }
     }
 
     private fun listed(vararg items: HighlightedItem) = HighlightedViewModel.UiState(items = items.toList())
 
     @Test
-    fun offerRowShowsLabelTitleEntityAndValidity() = runComposeUiTest {
+    fun offerRowShowsTitleEntityAndValidityWithoutALabel() = runComposeUiTest {
         show(listed(HighlightedItem.OfferItem(offer1)))
 
-        onNodeWithText("Oferta").assertExists()
+        onAllNodesWithText("Oferta").assertCountEquals(0)                       // legacy row: no label
         onNodeWithText("Descubre la cosmética natural de JABONES MAMI").assertExists()
         onNodeWithText("Jabones Mami").assertExists()
         onNodeWithText("Válida hasta: 20/11/2027").assertExists()
@@ -52,12 +71,29 @@ class HighlightedContentUiTest {
     }
 
     @Test
-    fun newsRowIsUnchanged() = runComposeUiTest {
+    fun newsRowShowsTitleAndPublicationDateWithoutTheShortDescription() = runComposeUiTest {
         show(listed(HighlightedItem.NewsItem(news1)))
 
         onNodeWithText("MESticio de invierno: reserva el 10 de diciembre").assertExists()
-        onNodeWithText("19/11/2026").assertExists()
+        onNodeWithText("Publicada: 19/11/2026").assertExists()
+        onAllNodesWithText(news1.shortDescription).assertCountEquals(0)
         onAllNodesWithText("Oferta").assertCountEquals(0)
+    }
+
+    /** Spec `highlighted`: news rows are told apart by their background, offers have none. */
+    @Test
+    fun newsRowsHaveTheHighlightedBackground() = runComposeUiTest {
+        show(listed(HighlightedItem.OfferItem(offer1), HighlightedItem.NewsItem(news1)))
+
+        val screen = onRoot().captureToImage().toPixelMap()
+        fun rowBackground(title: String): Color {
+            val row = onNode(hasClickAction() and hasText(title, substring = true)).getBoundsInRoot()
+            val x = with(density) { ((row.left + row.right) / 2).toPx() }.toInt()
+            val y = with(density) { row.bottom.toPx() }.toInt() - 2              // inside the 5 dp bottom padding
+            return screen[x, y]
+        }
+        assertEquals(MesColors.PurpleExtraLight, rowBackground("MESticio de invierno: reserva el 10 de diciembre"))
+        assertEquals(MesColors.GreyInfo, rowBackground("Descubre la cosmética natural de JABONES MAMI"))   // the list shows through
     }
 
     @Test

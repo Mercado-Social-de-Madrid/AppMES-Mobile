@@ -19,6 +19,7 @@ import net.mercadosocial.moneda.theme.AppTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import androidx.compose.ui.test.onNodeWithContentDescription
 
 /** The login screen's UI over hand-built states (Spanish texts: the default resources). */
 @OptIn(ExperimentalTestApi::class)
@@ -34,8 +35,8 @@ class LoginContentUiTest {
         onNodeWithText("Email").assertExists()
         onNodeWithText("Contraseña").assertExists()
         onNodeWithText("Entrar").assertExists()
-        onNodeWithText("Recordar contraseña").assertExists()
-        onNodeWithText("¿No tienes cuenta? ¡Regístrate!").assertExists()
+        onNodeWithText("Recordar\ncontraseña").assertExists()
+        onNodeWithText("¿No tienes cuenta?\n¡Regístrate!").assertExists()
         onAllNodesWithText("Campo obligatorio").assertCountEquals(0)
     }
 
@@ -61,8 +62,8 @@ class LoginContentUiTest {
 
         onNodeWithText("Email").performTextInput("persona@example.org")
         onNodeWithText("Entrar").performClick()
-        onNodeWithText("Recordar contraseña").performClick()
-        onNodeWithText("¿No tienes cuenta? ¡Regístrate!").performClick()
+        onNodeWithText("Recordar\ncontraseña").performClick()
+        onNodeWithText("¿No tienes cuenta?\n¡Regístrate!").performClick()
 
         // The state is fixed here, so the field goes back to "" and some Android versions report that too.
         assertTrue("email:persona@example.org" in calls)
@@ -74,7 +75,7 @@ class LoginContentUiTest {
         show(LoginViewModel.UiState(email = "a@example.org", password = "x", loading = true))
 
         onAllNodesWithText("Entrar").assertCountEquals(0)                       // a progress indicator instead
-        onNodeWithText("Recordar contraseña").assertIsNotEnabled()
+        onNodeWithText("Recordar\ncontraseña").assertIsNotEnabled()
     }
 
     @Test
@@ -86,7 +87,7 @@ class LoginContentUiTest {
         )
 
         onNodeWithText("persona@example.org").assertIsFocused()                 // ready to type
-        onNodeWithText("Enviar al correo").performClick()
+        onNodeWithText("ENVIAR AL CORREO").performClick()
 
         assertEquals(true, sent)
     }
@@ -97,8 +98,8 @@ class LoginContentUiTest {
         show(LoginViewModel.UiState(resetDialog = LoginViewModel.ResetDialog.Sent), LoginActions(onGoToEmail = { opened = true }))
 
         onNodeWithText("Hemos enviado las instrucciones", substring = true).assertExists()
-        onNodeWithText("Volver").assertExists()
-        onNodeWithText("Ir al correo").performClick()
+        onNodeWithText("ATRÁS").assertExists()                  // legacy dialog buttons: upper case
+        onNodeWithText("IR AL CORREO").performClick()
 
         assertEquals(true, opened)
     }
@@ -137,10 +138,20 @@ class LoginContentUiTest {
         )
 
         onNodeWithText("persona@example.org").assertIsFocused()
-        onNodeWithText("Enviar al correo").performClick()
+        onNodeWithText("ENVIAR AL CORREO").performClick()
 
         onNodeWithText("persona@example.org").assertIsNotFocused()
         assertEquals(1, sent)
     }
-}
 
+    /** Spec `session`, "Show the password": the legacy eye on the password field. */
+    @Test
+    fun theEyeShowsThePassword() = runComposeUiTest {
+        show(LoginViewModel.UiState(email = "a@example.org", password = "secreto"))
+
+        onNodeWithContentDescription("Mostrar contraseña").performClick()
+        onNodeWithContentDescription("Ocultar contraseña").assertExists()
+        onNodeWithContentDescription("Ocultar contraseña").performClick()
+        onNodeWithContentDescription("Mostrar contraseña").assertExists()
+    }
+}

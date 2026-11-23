@@ -11,7 +11,7 @@ incrementally, replicating the architecture of the Festiverso KMP project (`~/KM
 | 0b. Validate spec with a real feature in `:shared` | ✅ Android (2026-11-20) — News + Nodes built, 89 host + 7 device tests, verified on emulators (Android 8.1 and 15); ⏳ iOS needs a Mac |
 | 1. Inventory of the Java app | ✅ Inventory written (2026-11-20, `docs/migration/inventory.md`); decisions in §7, all questions settled |
 | 2. Release pipeline (internal testing track) | ⬜ Not started |
-| 3. Feature-by-feature migration to parity | 🔄 U1 app shell (2026-11-20, `migrate-app-shell`), U2 + U3 categories and entities list (2026-11-21, `migrate-entities-list`) U4 entity detail (2026-11-21, `migrate-entity-detail`), U6 offers and Highlighted (2026-11-22, `migrate-offers`) and U7 + U8 login, session and registration (2026-11-23, `migrate-session`) done on Android; next U11 member card |
+| 3. Feature-by-feature migration to parity | 🔄 U1 app shell (2026-11-20, `migrate-app-shell`), U2 + U3 categories and entities list (2026-11-21, `migrate-entities-list`) U4 entity detail (2026-11-21, `migrate-entity-detail`), U6 offers and Highlighted (2026-11-22, `migrate-offers`) and U7 + U8 login, session and registration (2026-11-23, `migrate-session`) done on Android; U0–U8 rebuilt with the legacy look (2026-11-23, `ui-legacy-parity`); next U11 member card |
 | 4. Parity release replacing the legacy app | ⬜ Not started |
 
 ### Done so far
@@ -115,7 +115,9 @@ Order: the inventory's units in the order of its §4. For each unit (one OpenSpe
 3. **Generate the Kotlin code from the spec** (`docs/architecture/`), not by line-by-line translation
    (don't use the IDE Java→Kotlin converter for shared code).
 4. **Migrate or drop the legacy device data** the unit owns (inventory §5.1) in `LegacyDataMigration`.
-5. **Build the UI** in Compose Multiplatform and wire its routes.
+5. **Build the UI** in Compose Multiplatform and wire its routes, replicating the legacy XML layouts
+   (`docs/architecture/09-legacy-ui.md`): analyse the legacy layouts first, bring important legacy UX problems
+   to the user, and compare screenshots of the new and legacy screens before closing the unit.
 6. **Ship to the testing track** and mark the unit done in the inventory.
 
 Tooling: a `/migrate-feature <name>` skill that runs this loop and pauses for review after
@@ -136,12 +138,16 @@ When every unit is done:
    format opens the right place) and the `tel:` / `mailto:` links of the entity detail. U6: the Highlighted list,
    the offer detail (banner full screen, entity link, discount lines) and the offer tap in the entity detail.
    U7/U8: login and the reset dialogs, "Ir al correo" (`message://`, Apple Mail), the drawer's account header and
-   avatar, logout, the token in the Keychain across launches, and the registration links.
+   avatar, logout, the token in the Keychain across launches, and the registration links. `ui-legacy-parity`: a
+   visual check of every screen against the Android captures (fonts, the toolbar and drawer below it, the filter
+   side panel, the title bands, the gradients, the node dialog, the legacy messages), with the iOS dark mode on
+   (the app stays light).
 2. Phase 2: signing and the Play internal testing track.
 3. Continue Phase 3 with U11 (member card), following the order in the inventory §4.
 5. Native review of the Basque strings written for the app rather than taken from the legacy app: the new
    U1 texts, `entity_image` (U3), U4's `entities_benefits`, `entity_not_available`, `previous_photo`,
    `next_photo` and `cancel`, U6's `offer_discount_x`, `offer_discounted_price_x` and `offer_not_available`, and
-   U7's `field_required` and `user_avatar`.
+   U7's `field_required` and `user_avatar`, and `ui-legacy-parity`'s `show_password`, `hide_password` and
+   `close_filter` (`dialog_back`, `published` and `change_social_market_warning` come from the legacy app).
 4. Check the entities list's scrolling on real hardware: the emulators render in software, so U3 could not
    measure it.

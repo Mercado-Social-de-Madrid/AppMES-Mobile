@@ -53,4 +53,11 @@ class ArchitectureTest {
         commonMain.classes().withNameEndingWith("ViewModel")
             .assertTrue { it.resideInPackage("..ui..") || it.resideInPackage("..shared.navigation..") }
     }
+
+    /** Spec `visual-style`, "Light theme only": the app never follows the system's dark mode (no dark theme yet). */
+    @Test
+    fun themeIgnoresTheSystemDarkMode() {
+        commonMain.imports.assertFalse { it.name == "androidx.compose.foundation.isSystemInDarkTheme" }
+        commonMain.files.assertFalse { it.text.contains("darkColorScheme(") }
+    }
 }

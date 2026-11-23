@@ -38,10 +38,18 @@ There is no web frontend.
   `uriHandler.tryOpenUri(url)` and, when it returns `false`, queue the `no_app_to_open_link` message (never let
   `openUri` throw into composition). Back interception (unsaved forms, an open drawer) uses `AppBackHandler`.
 - Errors are `UiError` (`Message` for server text, `Resource` for our localized strings), rendered with `asString()`.
-- Shared components in `shared/ui/`: `AppScaffold` (with `snackbarHostState`), `TopBarTitle`, `LoadingIndicator`,
-  `UnknownErrorView`, `SocialProfilesRow` (node and entity social profiles), `AppButton`, `AppDialog`, `UiError`,
-  `UserMessage`, `icons/`. Theme in `theme/` (static `AppTheme`,
-  light/dark), reproducing the legacy MES branding (colors, `font/`, logos) from `MES_Android/app/src/main/res`.
+- Shared components in `shared/ui/`: `AppScaffold` (with `snackbarHostState`), `TopBarTitle`, `LoadingIndicator`
+  (draws `MesProgress`), `UnknownErrorView`, `SocialProfilesRow` (drawer social profiles), `HtmlText`, `UiError`,
+  `UserMessage` (with a `MessageKind`). Theme in `theme/`: a static, **light-only** `AppTheme` with the legacy
+  palette (`MesColors`) and fonts (`MesFonts`, legacy sizes mapped to Material roles).
+- **Legacy UI parity**: every migrated screen replicates its legacy XML layout (structure, sizes, colours, fonts,
+  icons). Read `docs/architecture/09-legacy-ui.md` first: it maps each legacy style to a token or component and
+  records the UX fixes. Use the legacy components in `shared/ui/legacy/` (`MesButton`, `CircleIconButton`,
+  `MesTitleBand`, `SectionBanner`, `greenGradientBackground`, `WhiteCard`, `FramedCard`, `UnderlinedTextField`,
+  `BoxedTextField`, `LegacySwitch`, `MesProgress`, `MesAlertDialog`, `MesDialogButton`, `MesTopBar`, `NodeButton`,
+  `MesSnackbarHost`); a raw Material component is only used where none exists, styled with the tokens. Minor
+  legacy UX/accessibility problems are fixed keeping the look and recorded in doc 09; important ones go to the
+  user. No dark theme until it is decided.
 
 ## Localization
 
@@ -75,10 +83,12 @@ wide windows; use window size classes when a layout needs to adapt.
   `UserMessage` by the screen that is shown next (`HomeViewModel`) and then cleared.
 - Secrets (passwords) are never written to `SavedStateHandle`; the other form fields are.
 - **Every form closes the software keyboard on submit**: its submit button and its keyboard action (`ImeAction`
-  done / send / search…) go through `rememberSubmitAction(submit)` (`shared/ui/SubmitAction.kt`), which hides
-  the keyboard and clears focus before submitting. Inside a dialog, build it in the dialog's content: a dialog
-  has its own window, focus and keyboard. A UI test asserts the field is not focused after the submit
-  (`assertIsNotFocused`).
+  done / send / search…) go through `rememberSubmitAction(focusSink, submit)` (`shared/ui/SubmitAction.kt`),
+  which hides the keyboard and moves the focus to the form's `SubmitFocusSink(focusSink)` (an invisible
+  target hidden from screen readers) before submitting. Moving the focus, not clearing it: see the API ≤ 27
+  trap below. Inside a dialog, build both in the dialog's content: a dialog has its own window, focus and
+  keyboard. A UI test asserts the field is not focused after the submit (`assertIsNotFocused`), run on
+  Android 8.1 as well as 15.
 - A form that clears its own loading state shows the outcome only after `loading` is false, so no state carries
   both (device timing shows the intermediate states the JVM conflates).
 - A filter with server-side criteria (text search, categories) shows a one-shot request's result in the server's
@@ -123,8 +133,9 @@ Before committing UI changes:
 `/ui-verify` (Playwright, headless Chromium) **does not apply**: this is a native mobile app.
 UI verification is done on an **Android emulator** (and an iOS simulator when the change targets
 iOS): install with `./gradlew :androidApp:installDebug`, exercise the flow, and record what was
-checked (screenshots via `adb exec-out screencap -p > shot.png` when evidence is needed). Compare
-behavior side by side with the legacy app when porting a screen.
+checked (screenshots via `adb exec-out screencap -p > shot.png` when evidence is needed). When porting a
+screen, compare it **visually** with the legacy app: screenshots of both side by side, every difference a
+recorded fix or a user decision (doc 09, "Capturing the legacy app"), and its behaviour.
 
 ### UI traps
 
@@ -134,7 +145,8 @@ the environment it was verified against.
 - **Basque UI but Spanish content** (2026-11-20, Android 15 emulator) → per-app locale read through
   `AppCompatDelegate` is empty without an `AppCompatActivity` → fixed in `AndroidLanguageProvider`
   (`LocaleManager` on 13+). To test Basque without touching the device language:
-  `adb shell cmd locale set-app-locales net.mercadosocial.moneda --locales eu-ES` (empty `--locales ""` resets).
+  `adb shell cmd locale set-app-locales net.mercadosocial.moneda --locales eu-ES` (empty `--locales ""` resets;
+  restart the app before stopping the emulator, or the reset may not persist: seen 2026-11-23 on Android 15).
 - **Tapping by text hits the wrong node** (2026-11-20) → `uiautomator dump` text of an HTML description can
   contain a button's label → match the exact label, not a substring.
 - **Drawer open on every start** (2026-11-20, Android 15 and 8.1) → `ModalNavigationDrawer` whose
@@ -152,6 +164,30 @@ the environment it was verified against.
   emulators say nothing about a list; check smoothness on real hardware.
 - **Typing into a Compose text field** (2026-11-21) → `adb shell input text pan` types into the focused field and
   `adb shell input keyevent 66` sends the IME action (e.g. "Search").
+- **A legacy PNG comes out too small** (2026-11-23, Android 15 and 8.1) → Compose Resources draws an unsized
+  raster image at its pixel size, ignoring its `drawable-<density>` folder → give every PNG an explicit dp size
+  (legacy px ÷ density factor), e.g. `Modifier.width(288.dp).aspectRatio(w / h)`.
+- **A closed drawer's items still "exist" in UI tests** (2026-11-23) → `ModalNavigationDrawer` keeps its sheet
+  composed off screen → assert `assertIsNotDisplayed()`, not `assertDoesNotExist()`.
+- **`hasAnyDescendant(hasText(…))` finds no clickable row** (2026-11-23) → a clickable row merges its texts into
+  one node in the merged tree → match `hasClickAction() and hasText(title, substring = true)`.
+- **`captureToImage()` on a node fails** (2026-11-23, Android 8.1 emulator: "Failed to capture a node to bitmap")
+  → capture `onRoot()` once and read the pixel at the node's `getBoundsInRoot()` (converted with `density`).
+- **The app is gone after the device tests** (2026-11-23) → `connectedAndroidDeviceTest` uninstalls the app it
+  installed → run `installDebug` again before checking screens by hand.
+- **"Keyboard closes" UI tests fail on Android 8.1 only** (2026-11-23, API 27; pass on 15) → on API ≤ 27,
+  `clearFocus()` makes the view system re-focus the first focusable view, so a text field is focused again,
+  though the keyboard stays closed (`dumpsys input_method` → `mInputShown=false`) → move the focus to a
+  non-text target instead: `rememberSubmitAction` requests the form's `SubmitFocusSink`.
+- **Every legacy text block comes out a few dp shorter** (2026-11-23, Android 8.1) → Compose trims a single
+  line to the font (`LineHeightStyle.Trim.Both` by default), while Android pads it to the glyph box
+  (`includeFontPadding`); and SinkinSans' natural line is 1.0 em, not 1.2 → the theme's SinkinSans styles use
+  `lineHeight = size + 5` with `Trim.None` (doc 09, "Line height"). A one-off text with its own `lineHeight`
+  needs the same.
+- **Material components are bigger than their AppCompat originals** (2026-11-23) → `TopAppBar` 64 dp (legacy
+  56), `OutlinedTextField` 56 dp (legacy `EditText` about 42), `AlertDialog` wraps its content (legacy: the
+  screen less 26 dp each side) → use the `shared/ui/legacy` components, which set the legacy sizes, and measure
+  any new one against the legacy capture.
 - **Planting legacy preferences** to test `LegacyDataMigration` on a debug build:
   `adb push file.xml /data/local/tmp/` then
   `adb shell run-as net.mercadosocial.moneda cp /data/local/tmp/file.xml shared_prefs/net.mercadosocial.moneda_preferences.xml`.

@@ -100,7 +100,7 @@
     <string name="remember_password_success_message">Hemos enviado las instrucciones para resetear tu contraseña a tu correo electrónico.</string>
     <string name="go_to_email">Ir al correo</string>
     <string name="send_to_email">Enviar al correo</string>
-    <string name="not_account_yet_register">¿No tienes cuenta? ¡Regístrate!</string>
+    <string name="not_account_yet_register">¿No tienes cuenta?\n¡Regístrate!</string>
     <string name="logout">Cerrar sesión</string>
     <string name="go_to_profile">Mi perfil</string>
     <string name="already_have_account">Ya tengo cuenta</string>
@@ -116,4 +116,12 @@
     <!-- New (U7): native Basque review pending -->
     <string name="field_required">Campo obligatorio</string>
     <string name="user_avatar">Imagen de perfil</string>
+    <!-- Legacy UI parity (new: native Basque review pending) -->
+    <string name="show_password">Mostrar contraseña</string>
+    <string name="hide_password">Ocultar contraseña</string>
+    <string name="change_social_market_warning">Ten en cuenta que si has accedido con tu usuario, al cambiar de Mercado Social se cerrará la sesión</string>
+    <string name="dialog_back">Atrás</string>
+    <string name="close_filter">Cerrar el filtro</string>
+    <string name="published">Publicada: %1$s</string>
+    <string name="remember_password_link">Recordar\ncontraseña</string>
 </resources>

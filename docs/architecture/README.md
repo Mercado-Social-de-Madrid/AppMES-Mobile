@@ -18,6 +18,7 @@ Every deliberate departure from Festiverso is listed in
 | 06 | [Conventions](06-conventions.md) | Naming, error handling summary, logging, checklist |
 | 07 | [Golden feature](07-golden-feature.md) | A complete feature, file by file — copy this when creating a feature |
 | 08 | [Differences from Festiverso](08-differences-from-festiverso.md) | Normalizations and why |
+| 09 | [Legacy UI parity](09-legacy-ui.md) | Legacy styles → tokens and components, screen layouts, recorded UX fixes, visual comparison |
 
 ## The architecture in one picture
 

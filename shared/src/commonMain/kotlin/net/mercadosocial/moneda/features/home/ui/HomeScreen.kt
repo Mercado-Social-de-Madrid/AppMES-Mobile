@@ -8,24 +8,16 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.AccountBox
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,7 +27,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -58,8 +49,6 @@ import net.mercadosocial.moneda.features.news.domain.News
 import net.mercadosocial.moneda.features.offers.domain.Offer
 import net.mercadosocial.moneda.features.highlighted.ui.HighlightedScreen
 import net.mercadosocial.moneda.shared.ui.AppBackHandler
-import net.mercadosocial.moneda.shared.ui.AppScaffold
-import net.mercadosocial.moneda.shared.ui.TopBarTitle
 import net.mercadosocial.moneda.shared.ui.asString
 import net.mercadosocial.moneda.theme.AppTheme
 import net.mercadosocial.moneda.util.mailtoUri
@@ -68,10 +57,58 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import net.mercadosocial.moneda.shared.ui.legacy.showMesSnackbar
+import net.mercadosocial.moneda.shared.ui.legacy.MesSnackbarHost
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.testTag
+import net.mercadosocial.moneda.features.entities.ui.EntitiesFilterOverlay
+import net.mercadosocial.moneda.features.entities.ui.EntitiesTopBarActions
+import net.mercadosocial.moneda.features.nodes.domain.Node
+import net.mercadosocial.moneda.features.nodes.ui.ChangeNodeDialog
+import net.mercadosocial.moneda.shared.ui.legacy.MesTopBar
+import net.mercadosocial.moneda.shared.ui.legacy.TopBarNavigation
+import net.mercadosocial.moneda.theme.MesColors
+import androidx.compose.material3.DrawerState
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import mes_mobile_app.shared.generated.resources.ic_tab_entities
+import mes_mobile_app.shared.generated.resources.ic_tab_highlighted
+import mes_mobile_app.shared.generated.resources.ic_tab_member_card
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
+import mes_mobile_app.shared.generated.resources.dialog_back
+import net.mercadosocial.moneda.shared.ui.legacy.MesAlertDialog
 
-/** Insets for a tab's own `AppScaffold`: the bottom side belongs to the home bottom bar. */
-private val tabContentInsets: WindowInsets
-    @Composable get() = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
+/**
+ * What the single home toolbar shows for the selected tab (design D3 of `ui-legacy-parity`): its title and its
+ * actions. The tabs have no toolbar of their own.
+ */
+data class HomeTabSpec(
+    val title: StringResource,
+    val actions: @Composable RowScope.() -> Unit = {},
+    /** While set (a tab panel is open), the toolbar shows a back arrow that runs it, as the legacy drawer toggle. */
+    val onBack: (() -> Unit)? = null,
+    /** Drawn below the toolbar over the tabs and the bottom bar (the entities filter panel). */
+    val overlay: @Composable () -> Unit = {},
+)
 
 /** The app's main frame (legacy `MainActivity`): node drawer + bottom bar + the selected tab. */
 @Composable
@@ -83,21 +120,22 @@ fun HomeScreen(
     onLoginClick: () -> Unit,
     onRegisterClick: () -> Unit,
     onProfileClick: () -> Unit,
-    onChangeNodeClick: () -> Unit,
+    /** A node chosen in the drawer's dialog; the caller changes it in an app-wide scope. */
+    onNodeSelected: (Node) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
     val snackbarHostState = remember { SnackbarHostState() }
-    val openDrawer: () -> Unit = { scope.launch { drawerState.open() } }
-
-    AppBackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
+    // The entities filter panel is opened from the toolbar, so its state lives here; a new node starts closed.
+    var entitiesPanelOpen by rememberSaveable(state.nodeId) { mutableStateOf(false) }
+    var nodeDialogOpen by rememberSaveable { mutableStateOf(false) }
 
     state.messages.firstOrNull()?.let { message ->
         val text = message.text.asString()
         LaunchedEffect(message.id) {
-            snackbarHostState.showSnackbar(text)
+            snackbarHostState.showMesSnackbar(text, message.kind)
             viewModel.onMessageShown(message.id)
         }
     }
@@ -121,59 +159,155 @@ fun HomeScreen(
         onEmailClick = { email ->
             closingDrawer { scope.launch { open(mailtoUri(email, getString(Res.string.contact_email_subject))) } }()
         },
-        onChangeNodeClick = closingDrawer(onChangeNodeClick),
+        onChangeNodeClick = closingDrawer { nodeDialogOpen = true },
         onWhatsNewClick = closingDrawer(viewModel::onWhatsNewClick),
     )
 
-    ModalNavigationDrawer(
+    val tab = when (state.selectedTab) {
+        HomeTab.Entities -> HomeTabSpec(
+            title = Res.string.entities,
+            actions = { EntitiesTopBarActions(onSearchClick = { entitiesPanelOpen = true }) },
+            onBack = if (entitiesPanelOpen) ({ entitiesPanelOpen = false }) else null,
+            overlay = { EntitiesFilterOverlay(open = entitiesPanelOpen, onOpenChange = { entitiesPanelOpen = it }) },
+        )
+        HomeTab.Highlighted -> HomeTabSpec(Res.string.highlighted)
+        HomeTab.MemberCard -> HomeTabSpec(Res.string.member_card)
+    }
+    HomeLayout(
         drawerState = drawerState,
+        tab = tab,
         drawerContent = {
             // Always a full-width sheet: an empty one measures 0 wide, and the drawer then starts on screen.
             val drawer = state.drawer
             if (drawer != null) AppDrawer(model = drawer, actions = actions) else ModalDrawerSheet { }
         },
+        bottomBar = { HomeBottomBar(tabs = state.tabs, selected = state.selectedTab, onSelect = viewModel::onTabSelected) },
+        snackbarHost = { MesSnackbarHost(snackbarHostState) },
     ) {
-        Scaffold(
-            bottomBar = { HomeBottomBar(tabs = state.tabs, selected = state.selectedTab, onSelect = viewModel::onTabSelected) },
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),      // each tab's top bar handles the status bar
-        ) { padding ->
-            val tabStates = rememberSaveableStateHolder()
-            Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-                tabStates.SaveableStateProvider("${state.nodeId}:${state.selectedTab.name}") {   // a new node starts fresh
-                    when (state.selectedTab) {
-                        HomeTab.Highlighted -> HighlightedScreen(
-                            onNewsClick = onNewsClick,
-                            onOfferClick = onOfferClick,
-                            onMenu = openDrawer,
-                            contentWindowInsets = tabContentInsets,
-                        )
-                        HomeTab.Entities -> EntitiesScreen(
-                            onEntityClick = onEntityClick,
-                            onMenu = openDrawer,
-                            contentWindowInsets = tabContentInsets,
-                        )
-                        HomeTab.MemberCard -> ComingSoonTab(Res.string.member_card, onMenu = openDrawer)
-                    }
-                }
+        val tabStates = rememberSaveableStateHolder()
+        tabStates.SaveableStateProvider("${state.nodeId}:${state.selectedTab.name}") {   // a new node starts fresh
+            when (state.selectedTab) {
+                HomeTab.Highlighted -> HighlightedScreen(
+                    onNewsClick = onNewsClick,
+                    onOfferClick = onOfferClick,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                HomeTab.Entities -> EntitiesScreen(
+                    onEntityClick = onEntityClick,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                HomeTab.MemberCard -> ComingSoonTab()
             }
         }
+    }
+
+    if (nodeDialogOpen) {
+        ChangeNodeDialog(
+            onNodeSelected = { node ->
+                nodeDialogOpen = false
+                onNodeSelected(node)
+            },
+            onDismiss = { nodeDialogOpen = false },
+        )
     }
 
     state.whatsNew?.let { WhatsNewAlert(dialog = it, onDismiss = viewModel::onWhatsNewDismissed) }
 }
 
+/**
+ * The home frame, stateless (legacy `activity_main`): one toolbar on top, and below it the drawer, which covers the
+ * tab content and the bottom bar. As the legacy `ActionBarDrawerToggle`, the menu icon turns into a back arrow while
+ * the drawer is open; the arrow and the system back close it.
+ */
+@Composable
+fun HomeLayout(
+    drawerState: DrawerState,
+    tab: HomeTabSpec,
+    drawerContent: @Composable () -> Unit,
+    bottomBar: @Composable () -> Unit,
+    snackbarHost: @Composable () -> Unit = {},
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val drawerOpening = drawerState.targetValue == DrawerValue.Open
+
+    AppBackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        val tabBack = tab.onBack
+        MesTopBar(
+            title = stringResource(tab.title),
+            navigation = if (drawerOpening || tabBack != null) TopBarNavigation.Back else TopBarNavigation.Menu,
+            onNavigation = {
+                when {
+                    tabBack != null -> tabBack()
+                    drawerOpening -> scope.launch { drawerState.close() }
+                    else -> scope.launch { drawerState.open() }
+                }
+            },
+            actions = tab.actions,
+        )
+        Box(modifier = Modifier.weight(1f)) {
+            ModalNavigationDrawer(
+                drawerState = drawerState,
+                modifier = Modifier.fillMaxSize().testTag(HOME_DRAWER_AREA_TAG),
+                drawerContent = drawerContent,
+            ) {
+                Scaffold(
+                    bottomBar = bottomBar,
+                    snackbarHost = snackbarHost,
+                    containerColor = MesColors.GreyInfo,
+                    contentWindowInsets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal),   // the toolbar has the top
+                ) { padding ->
+                    Box(modifier = Modifier.fillMaxSize().padding(padding), content = content)
+                }
+            }
+            tab.overlay()
+        }
+    }
+}
+
+/**
+ * Legacy `BottomNavigationView` (`activity_main`): green_light, 56 dp, no indicator; the icon and the label purple
+ * when selected (label 14 sp bold), otherwise 12 sp in `TabUnselectedReadable` (design D9: the legacy
+ * `purple_light_design` had 3.69:1). The member-card icon is always purple, as the legacy `app:iconTint`.
+ */
 @Composable
 fun HomeBottomBar(tabs: List<HomeTab>, selected: HomeTab, onSelect: (HomeTab) -> Unit) {
-    NavigationBar {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MesColors.GreenLight)
+            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+            .height(56.dp)
+            .selectableGroup(),
+    ) {
         tabs.forEach { tab ->
-            val label = stringResource(tab.title)
-            NavigationBarItem(
-                selected = tab == selected,
-                onClick = { onSelect(tab) },
-                icon = { Icon(tab.icon, contentDescription = null) },
-                label = { Text(label) },
-            )
+            val isSelected = tab == selected
+            val color = if (isSelected) MesColors.Purple else MesColors.TabUnselectedReadable
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(tab) }),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(
+                    painter = painterResource(tab.icon),
+                    contentDescription = null,
+                    tint = if (tab == HomeTab.MemberCard) MesColors.Purple else color,
+                    modifier = Modifier.size(26.dp),
+                )
+                Text(
+                    text = stringResource(tab.title),
+                    color = color,
+                    fontFamily = FontFamily.Default,
+                    fontSize = if (isSelected) 14.sp else 12.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -185,26 +319,23 @@ private val HomeTab.title: StringResource
         HomeTab.Highlighted -> Res.string.highlighted
     }
 
-private val HomeTab.icon: ImageVector
+private val HomeTab.icon: DrawableResource
     get() = when (this) {
-        HomeTab.MemberCard -> Icons.Filled.AccountBox
-        HomeTab.Entities -> Icons.AutoMirrored.Filled.List
-        HomeTab.Highlighted -> Icons.Filled.Star
+        HomeTab.MemberCard -> Res.drawable.ic_tab_member_card
+        HomeTab.Entities -> Res.drawable.ic_tab_entities
+        HomeTab.Highlighted -> Res.drawable.ic_tab_highlighted
     }
 
 /** Placeholder for the tabs whose unit is not migrated yet (U11 member card). */
 @Composable
-private fun ComingSoonTab(title: StringResource, onMenu: () -> Unit) {
-    AppScaffold(
-        title = { TopBarTitle(stringResource(title)) },
-        onMenu = onMenu,
-        contentWindowInsets = tabContentInsets,
-    ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp), contentAlignment = Alignment.Center) {
-            Text(stringResource(Res.string.coming_soon), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-        }
+private fun ComingSoonTab() {
+    Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        Text(stringResource(Res.string.coming_soon), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
     }
 }
+
+/** The area below the home toolbar that the drawer covers (UI tests check the drawer opens there). */
+const val HOME_DRAWER_AREA_TAG = "home_drawer_area"
 
 @Composable
 private fun WhatsNewAlert(dialog: WhatsNewDialog, onDismiss: () -> Unit) {
@@ -212,17 +343,18 @@ private fun WhatsNewAlert(dialog: WhatsNewDialog, onDismiss: () -> Unit) {
         is WhatsNewDialog.CurrentVersion -> Res.string.whats_new_current_version to listOf(dialog.notes)
         is WhatsNewDialog.AllVersions -> Res.string.whats_new_last_versions to dialog.notes
     }
-    AlertDialog(
+    MesAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(title)) },
+        title = stringResource(title),
         text = {
             Text(
                 text = notes.map { "${stringResource(Res.string.version_x, it.versionName)}\n\n${stringResource(it.notes)}" }
                     .joinToString("\n\n\n"),
+                style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             )
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.back)) } },
+        dismissText = stringResource(Res.string.dialog_back),
     )
 }
 

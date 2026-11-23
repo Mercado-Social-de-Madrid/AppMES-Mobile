@@ -1,7 +1,11 @@
 package net.mercadosocial.moneda.features.home.ui
 
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -44,19 +48,37 @@ class AppDrawerUiTest {
     }
 
     @Test
-    fun loggedInShowsTheAccountProfileAndLogout() = runComposeUiTest {
+    fun loggedInHeaderOpensTheProfileAndTheLinkLogsOut() = runComposeUiTest {
         val calls = mutableListOf<String>()
         show(model(person), DrawerActions(onProfileClick = { calls += "profile" }, onLogoutClick = { calls += "logout" }))
 
         onNodeWithText("Persona De Prueba").assertExists()
-        onNodeWithText("persona@example.org").assertExists()
         onNodeWithText("Mercado: Madrid").assertExists()
+        onAllNodesWithText("persona@example.org").assertCountEquals(0)          // legacy: no username
+        onAllNodesWithText("Mi perfil").assertCountEquals(0)                    // legacy: no profile button
         onAllNodesWithText("Entrar").assertCountEquals(0)
         onAllNodesWithText("Cuenta invitada", substring = true).assertCountEquals(0)
-        onNodeWithText("Mi perfil").performClick()
-        onNodeWithText("Cerrar sesión").performClick()
 
+        onNodeWithTag(ACCOUNT_HEADER_TAG).performClick()
+        assertEquals(listOf("profile"), calls)
+
+        onNodeWithText("Cerrar sesión").performClick()                         // temporary, until U9
         assertEquals(listOf("profile", "logout"), calls)
+    }
+
+    @Test
+    fun loggedOutHeaderIsNotClickable() = runComposeUiTest {
+        show(model())
+
+        onNodeWithTag(ACCOUNT_HEADER_TAG).assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
+    }
+
+    @Test
+    fun theVersionIsShownAtTheBottom() = runComposeUiTest {
+        show(model())
+
+        onNodeWithText("5.0.0").assertExists()
+        onNodeWithText("Novedades de la versión").assertExists()
     }
 
     @Test

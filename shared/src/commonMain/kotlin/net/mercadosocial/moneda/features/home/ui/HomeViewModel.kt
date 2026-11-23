@@ -22,6 +22,7 @@ import net.mercadosocial.moneda.features.nodes.domain.SocialProfile
 import net.mercadosocial.moneda.shared.ui.UiError
 import net.mercadosocial.moneda.shared.ui.UserMessage
 import net.mercadosocial.moneda.util.AppInfo
+import net.mercadosocial.moneda.shared.ui.MessageKind
 
 /** Bottom-bar tabs, in the legacy order. */
 enum class HomeTab { MemberCard, Entities, Highlighted }
@@ -97,7 +98,7 @@ class HomeViewModel(
         viewModelScope.launch {
             authRepository.justLoggedIn.collect { justLoggedIn ->
                 if (justLoggedIn) {
-                    messages.update { it + UserMessage(UiError.Resource(Res.string.welcome)) }
+                    messages.update { it + UserMessage(UiError.Resource(Res.string.welcome), kind = MessageKind.Success) }
                     authRepository.onWelcomeShown()
                 }
             }

@@ -1,14 +1,11 @@
 package net.mercadosocial.moneda.features.news.ui.detail
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -39,6 +36,14 @@ import net.mercadosocial.moneda.util.tryOpenUri
 import net.mercadosocial.moneda.util.preview_demo_data.news1
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import net.mercadosocial.moneda.shared.ui.legacy.showMesSnackbar
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
+import mes_mobile_app.shared.generated.resources.published
+import net.mercadosocial.moneda.shared.ui.legacy.MesButton
+import net.mercadosocial.moneda.shared.ui.legacy.MesTitleBand
+import net.mercadosocial.moneda.shared.ui.legacy.greenGradientBackground
+import net.mercadosocial.moneda.util.formatDate
 
 @Composable
 fun NewsDetailScreen(
@@ -62,7 +67,7 @@ fun NewsDetailScreen(
     state.messages.firstOrNull()?.let { message ->
         val text = message.text.asString()
         LaunchedEffect(message.id) {
-            snackbarHostState.showSnackbar(text)
+            snackbarHostState.showMesSnackbar(text, message.kind)
             viewModel.onMessageShown(message.id)
         }
     }
@@ -82,26 +87,37 @@ fun NewsDetailScreen(
     }
 }
 
+/**
+ * Legacy `activity_novelty_detail` for a news item (design D6 of `ui-legacy-parity`): on the green gradient, the
+ * opaque title band, the banner across the screen, "Publicada: …" centred, the description, and the more-info
+ * button.
+ */
 @Composable
 fun NewsDetailContent(news: News, onMoreInfoClick: () -> Unit, modifier: Modifier = Modifier) {
     val description = remember(news.descriptionHtml) { htmlToAnnotatedString(news.descriptionHtml) }
-    Column(modifier = modifier.verticalScroll(rememberScrollState())) {
+    Column(
+        modifier = modifier.greenGradientBackground().verticalScroll(rememberScrollState()).padding(bottom = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        MesTitleBand(news.title)
         if (news.bannerUrl != null) {
             AsyncImage(
                 model = news.bannerUrl,
                 contentDescription = stringResource(Res.string.news_image),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().height(220.dp),
+                contentScale = ContentScale.FillWidth,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(news.title, style = MaterialTheme.typography.headlineSmall)
-            Text(news.publishedDateText, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            Text(description, style = MaterialTheme.typography.bodyLarge)
-            news.moreInfoText?.let { text ->
-                Button(onClick = onMoreInfoClick, modifier = Modifier.fillMaxWidth()) { Text(text) }
-            }
+        news.publishedDate?.let {
+            Text(
+                stringResource(Res.string.published, formatDate(it)),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 15.dp),
+            )
         }
+        Text(description, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.fillMaxWidth().padding(top = 10.dp).padding(15.dp))
+        news.moreInfoText?.let { text -> MesButton(text = text, onClick = onMoreInfoClick, modifier = Modifier.padding(15.dp)) }
     }
 }
 

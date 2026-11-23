@@ -3,6 +3,7 @@ package net.mercadosocial.moneda.features.entities.ui
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -50,7 +51,7 @@ class FilterPanelKeyboardUiTest {
 
         onNodeWithText("pan").performClick()
         onNodeWithText("pan").assertIsFocused()
-        onNodeWithText("Borrar filtro").performClick()
+        onNodeWithContentDescription("Borrar filtro").performClick()
 
         onNodeWithText("pan").assertIsNotFocused()
         assertEquals(1, removed)

@@ -18,6 +18,12 @@ Multiplatform, Android + iOS), beyond the generic ones in
 - **Characterization tests first**: for ported behavior, add `commonTest` tests that pin the legacy
   behavior (DTO parsing with real JSON, filters, sorting, date formats, node/language fallbacks)
   before or together with the implementation.
+- **Legacy UI analysis (migration changes with screens)**: a task reads each legacy layout behind the
+  unit's screens (`res/layout`, and the styles, dimens, colours, fonts, drawables and strings they use),
+  captures the legacy screens on the emulator, and maps them to the tokens and components of
+  `docs/architecture/09-legacy-ui.md`. Legacy UX or accessibility problems found there are listed: minor ones
+  are fixed keeping the look and recorded in doc 09; important ones (layout, navigation, behaviour) go to the
+  user before the design is final.
 
 ## During implementation
 
@@ -37,7 +43,8 @@ Multiplatform, Android + iOS), beyond the generic ones in
   both `platformModule`s (`androidMain` **and** `iosMain`).
 - **Forms**: a spec whose screen has a text field and a submit (button or keyboard action) includes a
   "Keyboard closes on submit" requirement, with one scenario per submit; the code wraps each submit with
-  `rememberSubmitAction` and a UI test asserts the field lost focus (`frontend-standards.md`).
+  `rememberSubmitAction` (with the form's `SubmitFocusSink`) and a UI test asserts the field lost focus, on
+  Android 8.1 and 15 (`frontend-standards.md`).
 - **Strings**: every new user-visible string in `composeResources/values/strings.xml` (es) **and**
   `values-eu/strings.xml` (eu), reusing legacy texts where they exist.
 - **Navigation**: new screens get a `Routes.<X>` (also registered in `navSavedStateConfiguration`) and an
@@ -56,6 +63,10 @@ Multiplatform, Android + iOS), beyond the generic ones in
 - **UI changes**: instead of `/ui-verify` (browser-only, not applicable), verify the flow on an
   Android emulator (`./gradlew :androidApp:installDebug`) — and the iOS simulator when the change
   targets iOS — and record what was checked. Compare with the legacy app's behavior for ported screens.
+- **Visual comparison (screens)**: capture every new or changed screen in the new app and in the legacy
+  app with comparable data, on the Android 8.1 emulator, and compare them side by side (doc 09, "Capturing the
+  legacy app"). Every visible difference is a recorded fix or a user decision; anything else is fixed. Also
+  check Android 15 (insets), Basque (long labels) and the system dark mode (the app stays light).
 - **Architecture check**: no `android.*` / `java.*` / `platform.*` imports in `commonMain`
   (`grep -rnE "^import (android|java|platform)\." shared/src/commonMain` prints nothing).
 

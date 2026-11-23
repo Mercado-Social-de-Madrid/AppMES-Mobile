@@ -11,20 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -79,7 +69,6 @@ import net.mercadosocial.moneda.util.formatDate
 import net.mercadosocial.moneda.shared.ui.AppScaffold
 import net.mercadosocial.moneda.shared.ui.HtmlText
 import net.mercadosocial.moneda.shared.ui.LoadingIndicator
-import net.mercadosocial.moneda.shared.ui.SocialProfilesRow
 import net.mercadosocial.moneda.shared.ui.TopBarTitle
 import net.mercadosocial.moneda.shared.ui.UnknownErrorView
 import net.mercadosocial.moneda.shared.ui.asString
@@ -92,6 +81,32 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import net.mercadosocial.moneda.shared.ui.legacy.showMesSnackbar
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import mes_mobile_app.shared.generated.resources.ic_benefit_no
+import mes_mobile_app.shared.generated.resources.ic_benefit_yes
+import mes_mobile_app.shared.generated.resources.ic_contact_map
+import mes_mobile_app.shared.generated.resources.ic_contact_web
+import mes_mobile_app.shared.generated.resources.ic_drawer_email
+import mes_mobile_app.shared.generated.resources.ic_legacy_phone
+import net.mercadosocial.moneda.features.nodes.domain.SocialProfile
+import net.mercadosocial.moneda.shared.ui.legacy.CircleIconButton
+import net.mercadosocial.moneda.shared.ui.legacy.MesButton
+import net.mercadosocial.moneda.shared.ui.legacy.MesTitleBand
+import net.mercadosocial.moneda.shared.ui.legacy.SectionBanner
+import net.mercadosocial.moneda.theme.MesColors
 
 /** Test tag of the benefit section, which has no text of its own while the benefit is not loaded. */
 const val BENEFIT_SECTION_TAG = "benefit_section"
@@ -135,7 +150,7 @@ fun EntityDetailScreen(
     state.messages.firstOrNull()?.let { message ->
         val text = message.text.asString()
         LaunchedEffect(message.id) {
-            snackbarHostState.showSnackbar(text)
+            snackbarHostState.showMesSnackbar(text, message.kind)
             viewModel.onMessageShown(message.id)
         }
     }
@@ -166,7 +181,11 @@ fun EntityDetailScreen(
     }
 }
 
-/** Stateless; sections in the legacy order, each left out when it has no data. */
+/**
+ * Stateless; the legacy `activity_entity_info` as one column on `grey_info` (design D5 of `ui-legacy-parity`): the
+ * opaque title band first (no overlap), the gallery, the logo and categories, the texts, the contact circles, the
+ * badge, then the purple section banners. Each section is left out when it has no data.
+ */
 @Composable
 fun EntityDetailContent(
     detail: ProviderDetail,
@@ -175,29 +194,44 @@ fun EntityDetailContent(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.verticalScroll(rememberScrollState())) {
+        MesTitleBand(detail.name)
         EntityGalleryPager(photoUrls = detail.photoUrls, onPhotoClick = actions.onPhotoClick)
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Header(detail)
-            detail.shortDescription?.let { Text(it, style = MaterialTheme.typography.bodyLarge, fontStyle = FontStyle.Italic) }
-            detail.descriptionHtml?.let { HtmlText(it, actions.onOpenLink) }
-            detail.servicesHtml?.let {
-                SectionTitle(stringResource(Res.string.products_and_services))
-                HtmlText(it, actions.onOpenLink)
-            }
-            ContactSection(detail, actions)
-            detail.balanceUrl?.let { url -> BalanceBadge(badgeUrl = balanceBadgeUrl, onClick = { actions.onOpenLink(url) }) }
-            // Unknown until the first sync after the update from version 2 (design D1): hidden, never "none".
-            if (detail.detailsLoaded) {
-                BenefitSection(detail.benefit, actions)
-                OffersSection(detail.offers, actions.onOfferClick)
-            }
+        LogoAndCategories(detail)
+        HorizontalDivider(color = MesColors.Separator)
+        detail.shortDescription?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodyLarge,
+                fontStyle = FontStyle.Italic,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp).padding(12.dp),
+            )
+        }
+        detail.descriptionHtml?.let { HtmlText(it, actions.onOpenLink, Modifier.padding(horizontal = 12.dp).padding(top = 12.dp)) }
+        detail.servicesHtml?.let {
+            SubTitle(stringResource(Res.string.products_and_services), Modifier.padding(start = 12.dp, top = 12.dp, bottom = 7.dp))
+            HtmlText(it, actions.onOpenLink, Modifier.padding(horizontal = 12.dp))
+        }
+        ContactSection(detail, actions)
+        detail.balanceUrl?.let { url -> BalanceBadge(badgeUrl = balanceBadgeUrl, onClick = { actions.onOpenLink(url) }) }
+        // Unknown until the first sync after the update from version 2 (design D1): hidden, never "none".
+        if (detail.detailsLoaded) {
+            BenefitSection(detail.benefit, actions)
+            OffersSection(detail.offers, actions.onOfferClick)
         }
     }
 }
 
+/**
+ * The logo in a 3 dp orange ring (100 dp) and the categories beside it. The legacy logo overlapped the gallery by
+ * 50 dp; by the "no overlap" decision it sits below it.
+ */
 @Composable
-private fun Header(detail: ProviderDetail) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun LogoAndCategories(detail: ProviderDetail) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, top = 10.dp, bottom = 10.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         // A logo that fails to load is hidden, like a missing one.
         var logoFailed by remember(detail.logoUrl) { mutableStateOf(false) }
         if (detail.logoUrl != null && !logoFailed) {
@@ -206,59 +240,94 @@ private fun Header(detail: ProviderDetail) {
                 contentDescription = stringResource(Res.string.entity_logo),
                 contentScale = ContentScale.Crop,
                 onError = { logoFailed = true },
-                modifier = Modifier.size(64.dp).clip(CircleShape),
+                modifier = Modifier
+                    .size(100.dp)
+                    .background(MesColors.OrangeMes, CircleShape)
+                    .padding(3.dp)
+                    .clip(CircleShape)
+                    .background(Color.White),
             )
         }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(detail.name, style = MaterialTheme.typography.titleLarge)
-            if (detail.categories.isNotEmpty()) {
-                Text(detail.categoriesText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        if (detail.categories.isNotEmpty()) {
+            Text(detail.categoriesText, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(10.dp))
         }
     }
 }
 
+/** Legacy "Contacto": orange circles with black icons, then the social profiles in purple circles. */
 @Composable
 private fun ContactSection(detail: ProviderDetail, actions: EntityDetailActions) {
     val hasActions = detail.website != null || detail.email != null || detail.phone != null || detail.location != null
     if (!hasActions && detail.socialProfiles.isEmpty()) return
-    SectionTitle(stringResource(Res.string.contact))
-    if (hasActions) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            detail.website?.let { url ->
-                ContactButton(Icons.Filled.Home, stringResource(Res.string.visit_website)) { actions.onOpenLink(url) }
+    Column(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            stringResource(Res.string.contact),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MesColors.Purple,
+            modifier = Modifier.padding(bottom = 7.dp),
+        )
+        if (hasActions) {
+            Row(modifier = Modifier.padding(bottom = 12.dp)) {
+                detail.website?.let { url ->
+                    CircleIconButton(painterResource(Res.drawable.ic_contact_web), stringResource(Res.string.visit_website), { actions.onOpenLink(url) })
+                }
+                detail.email?.let { address ->
+                    CircleIconButton(painterResource(Res.drawable.ic_drawer_email), stringResource(Res.string.send_email_to_entity), { actions.onOpenLink("mailto:$address") })
+                }
+                detail.phone?.let { number ->
+                    CircleIconButton(painterResource(Res.drawable.ic_legacy_phone), stringResource(Res.string.dial_phone_entity), { actions.onOpenLink("tel:$number") })
+                }
+                if (detail.location != null) {
+                    CircleIconButton(painterResource(Res.drawable.ic_contact_map), stringResource(Res.string.entity_map_location), actions.onMapClick)
+                }
             }
-            detail.email?.let { address ->
-                ContactButton(Icons.Filled.Email, stringResource(Res.string.send_email_to_entity)) { actions.onOpenLink("mailto:$address") }
-            }
-            detail.phone?.let { number ->
-                ContactButton(Icons.Filled.Phone, stringResource(Res.string.dial_phone_entity)) { actions.onOpenLink("tel:$number") }
-            }
-            if (detail.location != null) {
-                ContactButton(Icons.Filled.Place, stringResource(Res.string.entity_map_location), actions.onMapClick)
+        }
+        if (detail.socialProfiles.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.Center) {
+                detail.socialProfiles.forEach { profile -> SocialCircle(profile) { actions.onOpenLink(profile.url) } }
             }
         }
     }
-    if (detail.socialProfiles.isNotEmpty()) {
-        SocialProfilesRow(detail.socialProfiles, onClick = { actions.onOpenLink(it.url) })
-    }
 }
 
+/** Legacy `BtnRRSS`: a 50 dp purple circle with the profile's logo in white. */
 @Composable
-private fun ContactButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick) {
-        Icon(icon, contentDescription = description, tint = MaterialTheme.colorScheme.primary)
+private fun SocialCircle(profile: SocialProfile, onClick: () -> Unit) {
+    val placeholder = rememberVectorPainter(Icons.Filled.Share)
+    Box(
+        modifier = Modifier
+            .padding(5.dp)
+            .size(50.dp)
+            .clip(CircleShape)
+            .background(MesColors.Purple)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        AsyncImage(
+            model = profile.logoUrl,
+            contentDescription = profile.name,
+            fallback = placeholder,
+            error = placeholder,
+            colorFilter = ColorFilter.tint(Color.White),
+            modifier = Modifier.size(26.dp),
+        )
     }
 }
 
+/** Legacy `view_distintivo`: the purple text, then the badge 150 dp high; the whole row opens the balance. */
 @Composable
 private fun BalanceBadge(badgeUrl: String?, onClick: () -> Unit) {
     val fallback = painterResource(Res.drawable.img_default_balance_badge)
     Row(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(4.dp),
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        Text(
+            stringResource(Res.string.distintivo_info),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MesColors.Purple,
+            modifier = Modifier.weight(1f).padding(end = 16.dp),
+        )
         AsyncImage(
             model = badgeUrl,
             contentDescription = stringResource(Res.string.balance_badge),
@@ -266,21 +335,22 @@ private fun BalanceBadge(badgeUrl: String?, onClick: () -> Unit) {
             error = fallback,
             fallback = fallback,
             contentScale = ContentScale.Fit,
-            modifier = Modifier.size(72.dp),
+            modifier = Modifier.height(150.dp).padding(bottom = 30.dp),
         )
-        Text(stringResource(Res.string.distintivo_info), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
 @Composable
 private fun BenefitSection(benefit: BenefitInfo, actions: EntityDetailActions) {
     if (benefit == BenefitInfo.NotLoaded) return
-    Column(modifier = Modifier.testTag(BENEFIT_SECTION_TAG), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle(stringResource(Res.string.members_benefits))
-        when (benefit) {
-            BenefitInfo.NotLoaded -> Unit
-            BenefitInfo.None -> Text(stringResource(Res.string.no_benefit_currently), style = MaterialTheme.typography.bodyLarge)
-            is BenefitInfo.Active -> ActiveBenefit(benefit, actions)
+    Column(modifier = Modifier.testTag(BENEFIT_SECTION_TAG)) {
+        SectionBanner(stringResource(Res.string.members_benefits))
+        Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+            when (benefit) {
+                BenefitInfo.NotLoaded -> Unit
+                BenefitInfo.None -> Text(stringResource(Res.string.no_benefit_currently), style = MaterialTheme.typography.bodyMedium)
+                is BenefitInfo.Active -> ActiveBenefit(benefit, actions)
+            }
         }
     }
 }
@@ -288,63 +358,68 @@ private fun BenefitSection(benefit: BenefitInfo, actions: EntityDetailActions) {
 @Composable
 private fun ColumnScope.ActiveBenefit(benefit: BenefitInfo.Active, actions: EntityDetailActions) {
     // Each link button sits under the text it belongs to, so two links never look like the same button twice.
-    benefit.texts.forMembersHtml?.let { HtmlText(it, actions.onOpenLink) }
+    benefit.texts.forMembersHtml?.let { HtmlText(it, actions.onOpenLink, Modifier.padding(bottom = 16.dp)) }
     benefit.membersLink?.let { BenefitLinkButton(benefit.linkText, it, actions) }
     if (benefit.texts.forEntitiesHtml != null || benefit.entitiesLink != null) {
-        Text(stringResource(Res.string.entities_benefits), style = MaterialTheme.typography.titleSmall)
-        benefit.texts.forEntitiesHtml?.let { HtmlText(it, actions.onOpenLink) }
+        SubTitle(stringResource(Res.string.entities_benefits), Modifier.padding(bottom = 7.dp))
+        benefit.texts.forEntitiesHtml?.let { HtmlText(it, actions.onOpenLink, Modifier.padding(bottom = 16.dp)) }
         benefit.entitiesLink?.let { BenefitLinkButton(benefit.linkText, it, actions) }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-        AvailabilityMark(stringResource(Res.string.benefit_in_person), benefit.inPerson)
-        AvailabilityMark(stringResource(Res.string.benefit_online), benefit.online)
+    AvailabilityMark(stringResource(Res.string.benefit_in_person), benefit.inPerson)
+    AvailabilityMark(stringResource(Res.string.benefit_online), benefit.online, Modifier.padding(bottom = 16.dp))
+    benefit.discountCode?.let {
+        Text(stringResource(Res.string.benefit_code_x, it), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 16.dp))
     }
-    benefit.discountCode?.let { Text(stringResource(Res.string.benefit_code_x, it), style = MaterialTheme.typography.bodyLarge) }
     if (!benefit.includesIntercoopMembers) {
-        Text(stringResource(Res.string.benefits_not_for_intercoop), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.benefits_not_for_intercoop), style = MaterialTheme.typography.bodyMedium, color = MesColors.GreyReadable)
     }
 }
 
 @Composable
-private fun BenefitLinkButton(label: String?, link: String, actions: EntityDetailActions) {
-    OutlinedButton(onClick = { actions.onBenefitLinkClick(link) }, modifier = Modifier.fillMaxWidth()) {
-        Text(label ?: link)
-    }
+private fun ColumnScope.BenefitLinkButton(label: String?, link: String, actions: EntityDetailActions) {
+    MesButton(
+        text = label ?: link,
+        onClick = { actions.onBenefitLinkClick(link) },
+        modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp),
+    )
 }
 
-/** A check or a cross next to its label, so the meaning never depends on colour alone. */
+/** Legacy `drawableStart` check or cross next to its label, so the meaning never depends on colour alone. */
 @Composable
-private fun AvailabilityMark(label: String, available: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Icon(
-            imageVector = if (available) Icons.Filled.Check else Icons.Filled.Close,
+private fun AvailabilityMark(label: String, available: Boolean, modifier: Modifier = Modifier) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Image(
+            painter = painterResource(if (available) Res.drawable.ic_benefit_yes else Res.drawable.ic_benefit_no),
             contentDescription = null,
-            tint = if (available) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(24.dp),
         )
-        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 4.dp))
     }
 }
 
 @Composable
 private fun OffersSection(offers: List<ProviderOffer>, onOfferClick: (String) -> Unit) {
-    HorizontalDivider()
-    SectionTitle(stringResource(Res.string.entity_offers))
+    SectionBanner(stringResource(Res.string.entity_offers))
     if (offers.isEmpty()) {
-        Text(stringResource(Res.string.no_offers_right_now), style = MaterialTheme.typography.bodyLarge)
+        Text(
+            stringResource(Res.string.no_offers_right_now),
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp).padding(top = 10.dp).padding(12.dp),
+        )
         return
     }
     offers.forEach { offer -> OfferRow(offer, onClick = { onOfferClick(offer.id) }) }
 }
 
-/** Opens the offer detail; the offers table may not hold it yet, and the detail then says so (design D2). */
+/**
+ * Legacy `row_entity_offer`: the image 120 dp high across the row, then the title (bold, grey) and the date (grey).
+ * Opens the offer detail; the offers table may not hold it yet, and the detail then says so.
+ */
 @Composable
 private fun OfferRow(offer: ProviderOffer, onClick: () -> Unit) {
     val banner = painterResource(Res.drawable.img_default_banner)
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    Column(modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)) {
         AsyncImage(
             model = offer.imageUrl,
             contentDescription = stringResource(Res.string.entity_image),
@@ -352,24 +427,33 @@ private fun OfferRow(offer: ProviderOffer, onClick: () -> Unit) {
             error = banner,
             fallback = banner,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)),
+            modifier = Modifier.fillMaxWidth().height(120.dp).background(Color.White),
         )
-        Column {
-            Text(offer.title, style = MaterialTheme.typography.titleSmall)
+        Column(modifier = Modifier.padding(15.dp)) {
+            Text(
+                offer.title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold,
+                color = MesColors.GreyReadable,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
             offer.endDate?.let {
                 Text(
                     stringResource(Res.string.valid_until, formatDate(it)),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MesColors.GreyReadable,
+                    modifier = Modifier.padding(top = 10.dp),
                 )
             }
         }
     }
 }
 
+/** Legacy bold 15 sp sub-heading ("Productos y servicios", "Ventajas para entidades"). */
 @Composable
-private fun SectionTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+private fun SubTitle(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, modifier = modifier)
 }
 
 @Preview

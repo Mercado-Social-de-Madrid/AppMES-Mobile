@@ -7,7 +7,7 @@ import net.mercadosocial.moneda.features.nodes.domain.Node
 import net.mercadosocial.moneda.shared.navigation.Routes
 import net.mercadosocial.moneda.shared.navigation.replaceAll
 
-/** [onNodeSelected] runs the node change in an app-wide scope (see NodeSelectionViewModel). */
+/** First launch only; from the drawer, the home screen shows `ChangeNodeDialog`. [onNodeSelected] runs the node change in an app-wide scope (see NodeSelectionViewModel). */
 fun EntryProviderScope<NavKey>.nodesEntries(backStack: NavBackStack<NavKey>, onNodeSelected: (Node) -> Unit) {
     entry<Routes.NodeSelection> {
         NodeSelectionScreen(
@@ -15,7 +15,6 @@ fun EntryProviderScope<NavKey>.nodesEntries(backStack: NavBackStack<NavKey>, onN
                 onNodeSelected(node)
                 backStack.replaceAll(listOf(Routes.Home))           // back leaves the app; HomeViewModel returns to Entities
             },
-            onBack = if (backStack.size > 1) ({ backStack.removeLastOrNull() }) else null,
         )
     }
 }

@@ -1,0 +1,188 @@
+# 09 — Legacy UI parity
+
+Every migrated screen replicates the legacy XML layout (`MES_Android/app/src/main/res`). This document maps the
+legacy styles to the Compose tokens and components that replace them, records the layout notes of the screens
+migrated so far, and lists the UX fixes made on top of the legacy look. It comes from the change
+`ui-legacy-parity`; the binding requirements are in the `visual-style` spec.
+
+Rules:
+
+- **Read the XML first.** Before writing a screen, read its layout, the styles, dimens, drawables and strings it
+  uses, and capture the legacy screen (see "Capturing the legacy app"). The Compose screen copies the structure,
+  sizes, colours and fonts.
+- **Use the legacy components** in `shared/ui/legacy/` and the `MesColors` / `MesFonts` tokens. A raw Material
+  component is only used where no legacy component exists, styled with the tokens.
+- **UX problems:** a minor UX or accessibility problem is fixed without asking, keeping the look, and recorded in
+  the table at the end. An important one (it changes the layout, the navigation or the behaviour) goes to the
+  user before it is fixed.
+- **Light only.** The legacy app has no dark theme; `AppTheme` ignores the system's dark mode.
+
+## Tokens
+
+### Colours (`theme/Color.kt`, `MesColors`)
+
+| Legacy (`colors.xml`) | Value | Token | Used for |
+|---|---|---|---|
+| `purple` / `colorAccent` / `toolbar` | `#5A366C` | `Purple` (`primary`) | toolbar, pills, banners, links, title band |
+| `purple_dark` / `colorPrimaryDark` | `#4D2F5C` | `PurpleDark` | text on orange (D9) |
+| `purple_light` | `#B7A0BF` | `PurpleLight` | |
+| `purple_extra_light` | `#E4DCE6` | `PurpleExtraLight` (`surfaceVariant`) | news rows |
+| `purple_light_design` | `#864EA3` | `PurpleLightDesign` | replaced by `TabUnselectedReadable` (D9) |
+| `green` / `colorPrimary` | `#B6B10A` | `Green` (`secondary`) | green pill, selected node |
+| `green_dark` | `#989409` | `GreenDark` | |
+| `green_light` | `#DAD40C` | `GreenLight` | bottom bar, gradient end |
+| `green_extra_light` | `#F7FFC7` | `GreenExtraLight` | gradient start |
+| `orange_mes` | `#FF841D` | `OrangeMes` (`tertiary`) | drawer header, contact circles, logo ring |
+| `orange_mes_dark` | `#E8791E` | `OrangeMesDark` | (palette; unused so far) |
+| `grey` | `#807F7F` | `Grey` | icons only; text uses `GreyReadable` (D9) |
+| `grey_unselected` | `#999999` | `GreyUnselected` | unselected node blob |
+| `grey_disabled` | `#7DABABAB` | `GreyDisabled` | disabled pill |
+| separator / dividers | `#CACACA` | `Separator` (`outlineVariant`) | dividers |
+| `grey_info` | `#F8F7F2` | `GreyInfo` (`background`, `surface`) | content background |
+| `transblack_entities` | `#CC000000` | `TransBlackEntities` | band over entity photos |
+| `black_semitransp` | `#60000000` | `BlackSemitransp` | gallery arrows |
+| `yellow`, `red`, `red_dark` | | `Yellow`, `Red`, `RedDark` (`error`) | |
+| Toasty success / error / info | | `ToastSuccess`, `ToastError`, `GreyToast` | `MesSnackbarHost` |
+
+### Text (`theme/Typography.kt`, `MesFonts`)
+
+| Legacy | Compose |
+|---|---|
+| `TextBase` (SinkinSans 13 sp, +5 dp line spacing) | `bodyMedium` |
+| `text_small` 11 sp | `bodySmall` |
+| `text_medium` 15 sp | `bodyLarge` |
+| `text_large` 17 sp | `titleMedium` |
+| `text_extra_large` 20 sp | `bodyLarge.copy(fontSize = 20.sp)` |
+| `TextTitle` (League Gothic 32 sp): toolbar title | `titleLarge` (Material's top-bar role), `headlineSmall` |
+| `ButtonMes` text (League Gothic 24 sp) | `labelLarge` |
+| `@font/comfortaa_bold` (names, title band) | `MesFonts.comfortaa` |
+| `NavigationView`, `BottomNavigationView`, `SwitchCompat`, `CheckBox` labels (system font; 14 sp for the switch and checkbox) | `FontFamily.Default`, set explicitly |
+| Plain `EditText` with no style (filter search, `text_large`) | `FontFamily.Default` 17 sp (`UnderlinedTextField`) |
+
+**Line height.** SinkinSans' natural line height is 1.0 em (hhea 810 / -190), so a legacy `TextBase` line is the
+font size plus its 5 dp `lineSpacingExtra`: the SinkinSans styles use `lineHeight = size + 5`. Android also pads the
+first and last lines to the glyph box (`includeFontPadding`), so the styles keep the full line
+(`LineHeightStyle.Trim.None`): Compose's default trim made every legacy text block about 5 dp shorter. Each block
+is within 3 dp of the legacy one. `labelLarge` (buttons) is 24 sp in a 32 dp line, so `MesButton` is 52 dp high as
+`ButtonMes`.
+
+Fonts are in `composeResources/font/`; their licences (Apache 2.0, SIL OFL 1.1) and copyright lines are in
+`composeResources/files/licenses/`.
+
+### Shapes, buttons and other styles → components (`shared/ui/legacy/`)
+
+| Legacy | Component |
+|---|---|
+| `ButtonMes` (purple pill, radius 25, min width 200, padding 25 × 10) / `ButtonMes.Green` | `MesButton(green = …)` |
+| `BtnEntityInfo` (50 dp orange circle, black icon) / `BtnRRSS` (purple, white icon) | `CircleIconButton` |
+| `tv_entity_name` / `tv_novelty_title` (Comfortaa Bold 22 sp on a band) | `MesTitleBand` (opaque purple, first in the column) |
+| Purple section header (17 sp white, padding 12, start margin 20) | `SectionBanner` |
+| `green_gradient` | `Modifier.greenGradientBackground()` |
+| `bg_white_corners` | `WhiteCard` |
+| `bg_frame_black_corners` | `FramedCard` |
+| `EditText` with the accent underline | `UnderlinedTextField` |
+| `EditTextAuth` (`bg_frame_grey`, 10 dp padding, 15 sp) + `TextInputLayout` password toggle | `BoxedTextField(isPassword = true)`: 42 dp high (48 with the eye), not Material's 56 dp field |
+| `SwitchCompat` | `LegacySwitch` (display only; the row is the toggle) |
+| `ProgressMES` (turning `ic_mes_v3_green`) | `MesProgress` (`LoadingIndicator` uses it) |
+| AppCompat `AlertDialog` (upper-case purple buttons; the screen width less 26 dp each side) | `MesAlertDialog` (same width; not capped in landscape, which was not checked), `MesDialogButton` |
+| `toolbar.xml` | `MesTopBar` (`TopBarNavigation`); `AppScaffold` uses the same colours and title style. Both 56 dp high (`LegacyToolbarHeight`, not Material's 64), the title 16 dp further in after a navigation icon (72 dp, `contentInsetStartWithNavigation`) |
+| `colorPrimaryDark` status bar | `StatusBarStrip` (drawn above every toolbar and on toolbar-less screens; `MainActivity` sets white status-bar icons and a black navigation bar) |
+| `row_mes_item` (`bg_logo_mes_green` blob: the text plus 10 dp, at least the nine-patch's 145 × 48 dp) | `NodeButton` |
+| Toasty | `UserMessage.kind` + `MesSnackbarHost` |
+
+### Icons
+
+Legacy PNGs are copied from the highest density present into `drawable-<density>/` (language variants such as
+`mipmap-eu-xhdpi` into `drawable-eu-xhdpi/`); vectors into `drawable/` (write `@android:color/…` as hex: the Compose
+parser does not resolve it). **Give every PNG an explicit dp size** (legacy px ÷ density factor): Compose Resources
+draws an unsized raster image at its pixel size, so it comes out too small on dense screens. Files are renamed by
+role:
+
+| Legacy | Resource |
+|---|---|
+| `ic_entities`, `ic_novelties`, `ic_member_card` | `ic_tab_entities`, `ic_tab_highlighted`, `ic_tab_member_card` |
+| `ic_search` | `ic_toolbar_search` |
+| `ic_drawer_user`, `ic_swap`, `ic_nav_email`, `ic_nav_web`, `ic_whats_new` | `ic_drawer_social_market`, `ic_legacy_swap`, `ic_drawer_email`, `ic_drawer_web`, `ic_legacy_whats_new` |
+| `ic_avatar_2` | `img_drawer_avatar` |
+| `ic_web`, `ic_phone`, `ic_map_marker2` | `ic_contact_web`, `ic_legacy_phone`, `ic_contact_map` |
+| `ic_green_check`, `ic_red_cross` | `ic_benefit_yes`, `ic_benefit_no` |
+| `ic_arrow_gallery_left/right` | `ic_gallery_left/right` |
+| `ic_info`, `ic_remove_filters_thin` | `ic_legacy_info`, `ic_remove_filter` |
+| `ic_entity_not_found`, `ic_offer_solid`, `ic_mes_v3_green`, `img_logo`, `ic_persons` | `ic_entity_not_found`, `img_offer_solid`, `img_mes_progress`, `img_logo_mes`, `ic_register_person` |
+| `bg_logo_mes_green.9.png` | `bg_node_blob` (nine-patch border removed) |
+
+## Screens
+
+**Shell** (`activity_main`, `HomeScreen` / `HomeLayout`). One `MesTopBar` on top; below it the drawer, which
+covers the tabs and the bottom bar. The menu icon turns into a back arrow while the drawer (or a tab panel) is
+open. Tabs have no toolbar: their title and actions are a `HomeTabSpec`, and a panel such as the entities
+filter is its `overlay`.
+
+**Drawer** (`view_header_menu`, `navigation_drawer`). A 280 dp square white sheet (`NavigationView`'s maximum width). The orange header: the 100 dp
+white avatar; logged out, "Ya tengo cuenta" / Entrar and "No tengo cuenta" / Registrarse pills; logged in, the
+name, "Mercado: X", the guest notice and an arrow, and the whole header opens the profile (a temporary "Cerrar
+sesión" link stays until U9). The menu on `#FAFAFA` with 54 % black icons and system-font labels, grey section
+titles under dividers; the social profiles; the bare version pinned at the bottom, outside the scrolling part.
+
+**Bottom bar** (`BottomNavigationView`). A plain 56 dp row on `GreenLight`, no indicator: purple selected (14 sp
+bold), `TabUnselectedReadable` unselected (12 sp); the member-card icon always purple.
+
+**Node selection** (`fragment_intro_last_item`, `view_select_mes`, `view_dialog_change_social_market`). First
+launch: "Selecciona Mercado Social" and the `NodeButton`s centred on `GreyInfo`, no toolbar. From the drawer: a
+`MesAlertDialog` with the scrolling selector, the purple logout warning and "ATRÁS".
+
+**Entities** (`row_entity`, `fragment_entities_list`, `fragment_filter_entities`). Rows 230 dp, edge to edge:
+the photo, and a `TransBlackEntities` band with the name (Comfortaa Bold 20 sp) and the categories. Empty state:
+`ic_entity_not_found` and grey text 200 dp wide. Filter: a white panel from the right, 94 dp from the left edge
+(the layout's 30 dp plus `DrawerLayout`'s 64 dp), over a 60 % black scrim, below the toolbar and over the bottom
+bar; search field, switches, categories, the green "Aplicar filtros" pill and the remove icon.
+
+**Entity detail** (`activity_entity_info`, `row_entity_offer`). One column on `GreyInfo`: title band, gallery
+200 dp, logo (100 dp, orange ring) and categories, divider, short description, description, services, "Contacto"
+with orange and purple circles, the badge row, the "Ventajas para soci@s" and "Ofertas de la entidad" banners,
+offer rows with a 120 dp image.
+
+**Highlighted** (`row_novelty`). Padding 5, 2 dp apart, 5 dp corners; an 80 dp image, the bold title, the grey
+entity (offers), the date right-aligned. News rows on `PurpleExtraLight`; no label, no short description.
+
+**News and offer details** (`activity_novelty_detail`). On the green gradient: the title band, the image across
+the screen, the date and the entity centred, the discount lines, the description, the more-info pill.
+
+**Login and registration** (`activity_login`, `activity_register_web`). Login in the standard scaffold with a back
+arrow; centred on the gradient: the logo (288 dp wide; a Basque variant under `drawable-eu-xhdpi`), a `WhiteCard`
+with `BoxedTextField`s, the "Entrar" pill, and the two wrap-content links with a spacer between them. Registration: "Selecciona tu perfil" and a `FramedCard` per profile.
+
+**Other states.** Loading is `MesProgress`; errors are grey `TextBase` text and a retry pill; dialogs are
+`MesAlertDialog`.
+
+## Recorded UX and accessibility fixes
+
+Made without asking because they keep the look (contrast computed with the WCAG formula):
+
+| Legacy problem | Fix |
+|---|---|
+| Unselected bottom-bar labels `#864EA3` on `GreenLight` (3.69:1) | `TabUnselectedReadable` `#74428E` (4.60:1) |
+| White header texts and yellow guest notice on orange (2.45:1) | `OnOrangeReadable` = `PurpleDark` (4.57:1) |
+| White text on the Toasty success green `#388E3C` (4.12:1) | `ToastSuccess` `#2E7D32` (5.13:1) |
+| White node names on the grey and green blobs (2.85:1, 2.26:1) | Black names (7.4:1, 9.3:1), same blobs (user decision) |
+| Grey `#807F7F` secondary text on `GreyInfo` (3.72:1) | `GreyReadable` `#6F6E6E` (4.74:1) |
+| The offer detail's entity looked like plain text, though it opens the entity | Purple and underlined |
+| The drawer's version text covered the last items | Version outside the scrolling part |
+| Translucent title band floating over the content | Opaque, first in the column (user decision) |
+| Entity logo overlapping the gallery by 50 dp | Below the gallery (user decision) |
+| Login with no way back | Standard scaffold with a back arrow (user decision) |
+| Logout only in the profile, not migrated yet | Temporary "Cerrar sesión" link in the drawer until U9 (user decision) |
+
+## Capturing the legacy app
+
+Build the legacy debug app (package `net.mercadosocial.moneda.debug`, staging server) and install it on the
+emulator next to the new app (`net.mercadosocial.moneda`): the packages differ, so both coexist. Always target the
+emulator with `ANDROID_SERIAL`. Capture each screen with `adb exec-out screencap -p > legacy-<screen>.png`, then the
+same screen in the new app with comparable data, and compare them side by side (`magick a.png b.png +append`).
+Every visible difference must be a fix in the table above or a user decision; anything else is fixed. Compare
+on the same emulator, and measure what looks close (crop both at full size, read pixel rows or the text's bounding
+box with ImageMagick): a few dp of height or a size step (14 vs 15 sp) is hard to see at a glance but adds up over a
+screen. Read the legacy XML for every size, including the styles a view inherits (`TextBase`, AppCompat's defaults
+for a plain `EditText`, `SwitchCompat`, `CheckBox`, `?attr/actionBarSize`). The installed legacy build may predate
+the source (its `orange_mes` was `#F78154`): the source wins. Check also
+Android 15 (edge-to-edge insets), Basque (long labels) and the system dark mode (the app stays light).

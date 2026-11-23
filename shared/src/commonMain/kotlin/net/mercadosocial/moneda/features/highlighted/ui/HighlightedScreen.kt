@@ -1,26 +1,18 @@
 package net.mercadosocial.moneda.features.highlighted.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -31,8 +23,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import mes_mobile_app.shared.generated.resources.Res
 import mes_mobile_app.shared.generated.resources.highlighted
-import mes_mobile_app.shared.generated.resources.img_default_offer
-import mes_mobile_app.shared.generated.resources.news_image
 import mes_mobile_app.shared.generated.resources.no_novelties
 import mes_mobile_app.shared.generated.resources.novelty_image
 import mes_mobile_app.shared.generated.resources.offer
@@ -40,9 +30,7 @@ import mes_mobile_app.shared.generated.resources.valid_until
 import net.mercadosocial.moneda.features.highlighted.domain.HighlightedItem
 import net.mercadosocial.moneda.features.news.domain.News
 import net.mercadosocial.moneda.features.offers.domain.Offer
-import net.mercadosocial.moneda.shared.ui.AppScaffold
 import net.mercadosocial.moneda.shared.ui.LoadingIndicator
-import net.mercadosocial.moneda.shared.ui.TopBarTitle
 import net.mercadosocial.moneda.shared.ui.UnknownErrorView
 import net.mercadosocial.moneda.shared.ui.asString
 import net.mercadosocial.moneda.theme.AppTheme
@@ -54,6 +42,17 @@ import net.mercadosocial.moneda.util.preview_demo_data.offerMinimal
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import mes_mobile_app.shared.generated.resources.img_mes_progress
+import mes_mobile_app.shared.generated.resources.img_offer_solid
+import mes_mobile_app.shared.generated.resources.published
+import net.mercadosocial.moneda.theme.MesColors
 
 /** The home screen's "Highlighted" tab (legacy `NoveltiesFragment`): current offers and news, newest first. */
 @Composable
@@ -61,24 +60,17 @@ fun HighlightedScreen(
     viewModel: HighlightedViewModel = koinViewModel(),
     onNewsClick: (News) -> Unit,
     onOfferClick: (Offer) -> Unit,
-    onMenu: (() -> Unit)? = null,
-    contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
+    modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-
-    AppScaffold(
-        title = { TopBarTitle(stringResource(Res.string.highlighted)) },
-        onMenu = onMenu,
-        contentWindowInsets = contentWindowInsets,
-    ) { padding ->
-        HighlightedContent(
-            state = state,
-            onRetry = viewModel::onRetry,
-            onNewsClick = onNewsClick,
-            onOfferClick = onOfferClick,
-            modifier = Modifier.fillMaxSize().padding(padding),
-        )
-    }
+    // The toolbar is the home screen's (design D3).
+    HighlightedContent(
+        state = state,
+        onRetry = viewModel::onRetry,
+        onNewsClick = onNewsClick,
+        onOfferClick = onOfferClick,
+        modifier = modifier,
+    )
 }
 
 /** Stateless: the list states of spec `highlighted` ("Highlighted list states"). */
@@ -108,8 +100,7 @@ fun HighlightedList(
 ) {
     LazyColumn(
         modifier = modifier,
-        contentPadding = PaddingValues(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = 5.dp, vertical = 3.dp),
     ) {
         items(items, key = { it.key }) { item ->
             when (item) {
@@ -120,65 +111,89 @@ fun HighlightedList(
     }
 }
 
-/** Moved unchanged from the U0 news list. */
+/**
+ * Legacy `row_novelty` for a news item (design D6 of `ui-legacy-parity`): on `purple_extra_light`, which tells news
+ * apart from offers; the banner (or the default news image) on the left, the title, and "Publicada: …" on the right.
+ * No short description (the detail shows the full text).
+ */
 @Composable
 fun NewsItem(news: News, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Card(onClick = onClick, modifier = modifier.fillMaxWidth()) {
-        if (news.bannerUrl != null) {
-            AsyncImage(
-                model = news.bannerUrl,
-                contentDescription = stringResource(Res.string.news_image),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().height(160.dp),
-            )
-        }
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(news.title, style = MaterialTheme.typography.titleMedium)
-            Text(news.publishedDateText, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            Text(news.shortDescription, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        }
-    }
+    NoveltyRow(
+        imageUrl = news.bannerUrl,
+        defaultImage = painterResource(Res.drawable.img_mes_progress),
+        title = news.title,
+        subtitle = null,
+        date = news.publishedDate?.let { stringResource(Res.string.published, formatDate(it)) },
+        background = MesColors.PurpleExtraLight,
+        onClick = onClick,
+        modifier = modifier,
+    )
 }
 
-/** Legacy `row_novelty` for an offer: image, "Offer" label, title, entity and validity (design D7). */
+/** Legacy `row_novelty` for an offer: the image (or `ic_offer_solid`), the title, the entity in grey, the validity. */
 @Composable
 fun OfferItem(offer: Offer, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val defaultImage = painterResource(Res.drawable.img_default_offer)
-    Card(onClick = onClick, modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            AsyncImage(
-                model = offer.bannerUrl,
-                contentDescription = stringResource(Res.string.novelty_image),
-                placeholder = defaultImage,
-                error = defaultImage,
-                fallback = defaultImage,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(80.dp).clip(RoundedCornerShape(8.dp)),
+    NoveltyRow(
+        imageUrl = offer.bannerUrl,
+        defaultImage = painterResource(Res.drawable.img_offer_solid),
+        title = offer.displayTitle,
+        // Without a title the entity's name is already the title: not repeated (spec `highlighted`).
+        subtitle = offer.providerName.takeIf { offer.title != null },
+        date = offer.endDate?.let { stringResource(Res.string.valid_until, formatDate(it)) },
+        background = Color.Transparent,
+        onClick = onClick,
+        modifier = modifier,
+    )
+}
+
+/** Legacy `row_novelty`: padding 5, 2 dp apart, 5 dp corners; an 80 dp square image, then the texts. */
+@Composable
+private fun NoveltyRow(
+    imageUrl: String?,
+    defaultImage: Painter,
+    title: String,
+    subtitle: String?,
+    date: String?,
+    background: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp)
+            .clip(RoundedCornerShape(5.dp))
+            .background(background)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(5.dp),
+    ) {
+        AsyncImage(
+            model = imageUrl,
+            contentDescription = stringResource(Res.string.novelty_image),
+            placeholder = defaultImage,
+            error = defaultImage,
+            fallback = defaultImage,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(80.dp),
+        )
+        Column(modifier = Modifier.weight(1f).padding(start = 8.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color.Black,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(end = 5.dp),
             )
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(4.dp)) {
-                    Text(
-                        stringResource(Res.string.offer),
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                }
-                Text(offer.displayTitle, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                // Without a title the entity's name is already the title: not repeated (spec `highlighted`).
-                if (offer.title != null) {
-                    offer.providerName?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                }
-                offer.endDate?.let {
-                    Text(
-                        stringResource(Res.string.valid_until, formatDate(it)),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
+            subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MesColors.GreyReadable) }
+            date?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
+                )
             }
         }
     }

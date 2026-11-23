@@ -101,7 +101,8 @@ Festiverso has no tests; MES tests the real code against fake infrastructure:
 - **Koin**: a test calls `verify()` on every module, so a missing binding fails the build.
 - **Konsist**: no `android.*` / `java.*` / `platform.*` imports in `commonMain`; package == folder; files in
   `ui/` don't import `*Response`, `*Request` or `*Entity`; no `androidx.compose.material.` (Material 2)
-  imports; naming of `*RemoteDS`, `*Dao`, `*Repository`, `*UseCase`, `*ViewModel`.
+  imports; naming of `*RemoteDS`, `*Dao`, `*Repository`, `*UseCase`, `*ViewModel`; no `isSystemInDarkTheme` or
+  `darkColorScheme` in `commonMain` (light theme only, doc 09).
 - **Strings**: `StringResourcesTest` fails when a key exists in `values/strings.xml` but not in `values-eu/` (or the
   other way round).
 - **detekt** with the Compose rules set runs in CI once it exists.
@@ -136,7 +137,8 @@ and `iosTest` source sets (`kotlin.srcDir`), not to `commonTest`, so `testAndroi
 5. `data/<X>Repository.kt` with the `Flow`s, `sync` (`ApiResult<Unit>`) and `deleteAll` functions.
 6. Register the DAO, RemoteDS and Repository in `dataModule`. If the data is node content, call `sync` and `deleteAll` from `RefreshAllDataUseCase`.
 7. `ui/.../<X>ViewModel.kt` with `UiState` (`messages` and `UiAction` if needed). Register it in `viewModelsModule`.
-8. `ui/.../<X>Screen.kt` with stateless sub-views and previews with demo data.
+8. `ui/.../<X>Screen.kt` with stateless sub-views and previews with demo data, replicating the legacy XML layout
+   with the tokens and `shared/ui/legacy/` components (doc 09); compare screenshots with the legacy screen.
 9. `ui/navigation.kt` with `<feature>Entries(backStack)`; add the routes to `Routes` and `navSavedStateConfiguration`, and call the entries from `Navigation.kt`.
 10. Strings in `strings.xml` for every locale.
 11. Tests in `commonTest` (repository over `MockEngine` + fake DAO, ViewModel).

@@ -19,7 +19,7 @@ import org.jetbrains.compose.resources.stringResource
 fun ComingSoonScreen(title: String, onBack: () -> Unit) {
     AppScaffold(title = { TopBarTitle(title) }, onBack = onBack) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp), contentAlignment = Alignment.Center) {
-            Text(stringResource(Res.string.coming_soon), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+            Text(stringResource(Res.string.coming_soon), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
         }
     }
 }

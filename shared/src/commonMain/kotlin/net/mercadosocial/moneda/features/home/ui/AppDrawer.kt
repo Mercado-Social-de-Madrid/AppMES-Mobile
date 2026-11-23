@@ -7,24 +7,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import mes_mobile_app.shared.generated.resources.Res
@@ -34,7 +25,6 @@ import mes_mobile_app.shared.generated.resources.contact
 import mes_mobile_app.shared.generated.resources.email
 import mes_mobile_app.shared.generated.resources.enter
 import mes_mobile_app.shared.generated.resources.social_market
-import mes_mobile_app.shared.generated.resources.version_x
 import mes_mobile_app.shared.generated.resources.web
 import mes_mobile_app.shared.generated.resources.whats_new
 import net.mercadosocial.moneda.features.nodes.domain.SocialProfile
@@ -42,11 +32,9 @@ import net.mercadosocial.moneda.shared.ui.SocialProfilesRow
 import net.mercadosocial.moneda.theme.AppTheme
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
@@ -55,7 +43,6 @@ import mes_mobile_app.shared.generated.resources.already_have_account
 import mes_mobile_app.shared.generated.resources.dont_have_account
 import mes_mobile_app.shared.generated.resources.go_to_profile
 import mes_mobile_app.shared.generated.resources.guest_account_info_format
-import mes_mobile_app.shared.generated.resources.img_default_avatar
 import mes_mobile_app.shared.generated.resources.logout
 import mes_mobile_app.shared.generated.resources.mes_format
 import mes_mobile_app.shared.generated.resources.register
@@ -65,6 +52,32 @@ import net.mercadosocial.moneda.features.auth.domain.Account
 import net.mercadosocial.moneda.features.auth.domain.AccountType
 import net.mercadosocial.moneda.util.formatDate
 import org.jetbrains.compose.resources.painterResource
+import androidx.compose.material3.DrawerDefaults
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.sp
+import mes_mobile_app.shared.generated.resources.ic_drawer_email
+import mes_mobile_app.shared.generated.resources.ic_drawer_social_market
+import mes_mobile_app.shared.generated.resources.ic_drawer_web
+import mes_mobile_app.shared.generated.resources.ic_gallery_right
+import mes_mobile_app.shared.generated.resources.ic_legacy_swap
+import mes_mobile_app.shared.generated.resources.ic_legacy_whats_new
+import mes_mobile_app.shared.generated.resources.img_drawer_avatar
+import net.mercadosocial.moneda.shared.ui.legacy.MesButton
+import net.mercadosocial.moneda.theme.MesColors
+import org.jetbrains.compose.resources.DrawableResource
 
 /** Callbacks of the drawer items; the screen closes the drawer before running them. */
 data class DrawerActions(
@@ -78,91 +91,99 @@ data class DrawerActions(
     val onWhatsNewClick: () -> Unit = {},
 )
 
-/** The node menu (legacy `navigation_drawer.xml` + `view_header_menu.xml`). Stateless. */
+/** Legacy `NavigationView` defaults: items and section titles in the system font, 14 sp medium. */
+private val DrawerItemText = Color(0xDE000000)        // 87 % black
+private val DrawerIconAndTitle = Color(0x8A000000)    // 54 % black
+private val DrawerMenuBackground = Color(0xFFFAFAFA)
+
+/**
+ * The node menu (legacy `activity_main` drawer: `view_header_menu.xml` + `navigation_drawer.xml`, the social
+ * profiles, and the version pinned at the bottom). Stateless. It opens below the home toolbar (design D3), so it
+ * has no status-bar inset; the version sits below the scrolling part and never covers an item (design D9).
+ */
 @Composable
 fun AppDrawer(model: DrawerModel, actions: DrawerActions, modifier: Modifier = Modifier) {
-    ModalDrawerSheet(modifier = modifier) {
-        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+    ModalDrawerSheet(
+        modifier = modifier.width(280.dp),                 // `NavigationView`'s maximum width
+        drawerShape = RectangleShape,
+        drawerContainerColor = Color.White,
+        windowInsets = DrawerDefaults.windowInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Start),
+    ) {
+        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             if (model.showAccountHeader) {
                 AccountHeader(account = model.account, nodeName = model.nodeName, actions = actions)
-            } else {
-                Spacer(Modifier.height(12.dp))
             }
-            model.infoPageUrl?.let { url ->
-                DrawerItem(stringResource(Res.string.social_market, model.nodeName), Icons.Filled.Info) { actions.onOpenLink(url) }
-            }
-            DrawerItem(stringResource(Res.string.change_social_market), Icons.Filled.Place, actions.onChangeNodeClick)
+            Column(modifier = Modifier.fillMaxWidth().background(DrawerMenuBackground).padding(vertical = 8.dp)) {
+                model.infoPageUrl?.let { url ->
+                    DrawerItem(stringResource(Res.string.social_market, model.nodeName), Res.drawable.ic_drawer_social_market) {
+                        actions.onOpenLink(url)
+                    }
+                }
+                DrawerItem(stringResource(Res.string.change_social_market), Res.drawable.ic_legacy_swap, actions.onChangeNodeClick)
 
-            if (model.showContact) {
-                SectionTitle(stringResource(Res.string.contact))
-                model.contactEmail?.let { email ->
-                    DrawerItem(stringResource(Res.string.email), Icons.Filled.Email) { actions.onEmailClick(email) }
+                if (model.showContact) {
+                    SectionTitle(stringResource(Res.string.contact))
+                    model.contactEmail?.let { email ->
+                        DrawerItem(stringResource(Res.string.email), Res.drawable.ic_drawer_email) { actions.onEmailClick(email) }
+                    }
+                    model.webpageLink?.let { url ->
+                        DrawerItem(stringResource(Res.string.web), Res.drawable.ic_drawer_web) { actions.onOpenLink(url) }
+                    }
                 }
-                model.webpageLink?.let { url ->
-                    DrawerItem(stringResource(Res.string.web), Icons.Filled.Home) { actions.onOpenLink(url) }
-                }
+
+                SectionTitle(stringResource(Res.string.about_app))
+                DrawerItem(stringResource(Res.string.whats_new), Res.drawable.ic_legacy_whats_new, actions.onWhatsNewClick)
             }
             if (model.socialProfiles.isNotEmpty()) {
                 SocialProfilesRow(
                     model.socialProfiles,
                     onClick = { actions.onOpenLink(it.url) },
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 20.dp),
                 )
             }
-
-            SectionTitle(stringResource(Res.string.about_app))
-            DrawerItem(stringResource(Res.string.whats_new), Icons.Filled.Star, actions.onWhatsNewClick)
-            Text(
-                text = stringResource(Res.string.version_x, model.appVersion),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
-            )
         }
+        Text(
+            text = model.appVersion,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(10.dp),
+        )
     }
 }
 
+/**
+ * Legacy `view_header_menu`: orange, the white avatar on the left. Logged out, "Ya tengo cuenta" / "Entrar" and
+ * "No tengo cuenta" / "Registrarse"; logged in, the name, the Social Market, the guest notice and an arrow, and the
+ * whole header opens the profile. Texts in dark purple instead of the legacy white (design D9: contrast).
+ */
 @Composable
 private fun AccountHeader(account: Account?, nodeName: String, actions: DrawerActions) {
-    Surface(color = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-        Column(
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (account == null) LoggedOutHeader(actions) else LoggedInHeader(account, nodeName, actions)
-        }
+    val profileLabel = stringResource(Res.string.go_to_profile)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MesColors.OrangeMes)
+            .then(if (account != null) Modifier.clickable(onClickLabel = profileLabel, role = Role.Button, onClick = actions.onProfileClick) else Modifier)
+            .padding(15.dp)
+            .testTag(ACCOUNT_HEADER_TAG),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        HeaderAvatar(account?.avatarUrl)
+        Spacer(Modifier.width(10.dp))
+        if (account == null) LoggedOutHeader(actions, Modifier.weight(1f)) else LoggedInHeader(account, nodeName, actions, Modifier.weight(1f))
     }
 }
 
-/** Legacy `view_enter_buttons`. */
 @Composable
-private fun LoggedOutHeader(actions: DrawerActions) {
-    val buttonColors = ButtonDefaults.buttonColors(
-        containerColor = MaterialTheme.colorScheme.onPrimary,
-        contentColor = MaterialTheme.colorScheme.primary,
-    )
-    Text(stringResource(Res.string.already_have_account), style = MaterialTheme.typography.labelLarge)
-    Button(onClick = actions.onLoginClick, colors = buttonColors) { Text(stringResource(Res.string.enter)) }
-    Text(stringResource(Res.string.dont_have_account), style = MaterialTheme.typography.labelLarge)
-    Button(onClick = actions.onRegisterClick, colors = buttonColors) { Text(stringResource(Res.string.register)) }
-}
-
-/** Legacy `view_user_info`: avatar, name, username, the Social Market, the guest notice, profile and logout. */
-@Composable
-private fun LoggedInHeader(account: Account, nodeName: String, actions: DrawerActions) {
-    val avatar = painterResource(Res.drawable.img_default_avatar)
-    val avatarModifier = Modifier.size(64.dp).clip(CircleShape)
-    if (account.avatarUrl == null) {
-        // The default avatar is black: tinted like the header's text, as the legacy app did (white).
-        Image(
-            painter = avatar,
-            contentDescription = stringResource(Res.string.user_avatar),
-            colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimary),
-            modifier = avatarModifier,
-        )
+private fun HeaderAvatar(avatarUrl: String?) {
+    val avatar = painterResource(Res.drawable.img_drawer_avatar)
+    val avatarModifier = Modifier.size(if (avatarUrl == null) 100.dp else 90.dp).clip(CircleShape)
+    if (avatarUrl == null) {
+        // Legacy `ic_avatar_2` tinted white.
+        Image(painter = avatar, contentDescription = null, colorFilter = ColorFilter.tint(Color.White), modifier = avatarModifier)
     } else {
         AsyncImage(
-            model = account.avatarUrl,
+            model = avatarUrl,
             contentDescription = stringResource(Res.string.user_avatar),
             placeholder = avatar,
             error = avatar,
@@ -170,44 +191,89 @@ private fun LoggedInHeader(account: Account, nodeName: String, actions: DrawerAc
             modifier = avatarModifier,
         )
     }
-    Text(account.displayName, style = MaterialTheme.typography.titleMedium)
-    Text(account.username, style = MaterialTheme.typography.bodyMedium)
-    Text(stringResource(Res.string.mes_format, nodeName), style = MaterialTheme.typography.bodyMedium)
-    account.guestUntil?.let { until ->
-        Text(stringResource(Res.string.guest_account_info_format, formatDate(until)), style = MaterialTheme.typography.bodySmall)
+}
+
+/** Legacy `view_enter_buttons`. */
+@Composable
+private fun LoggedOutHeader(actions: DrawerActions, modifier: Modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(stringResource(Res.string.already_have_account), style = MaterialTheme.typography.bodyMedium, color = MesColors.OnOrangeReadable)
+        Spacer(Modifier.height(5.dp))
+        MesButton(stringResource(Res.string.enter), onClick = actions.onLoginClick, minWidth = 0.dp, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(20.dp))
+        Text(stringResource(Res.string.dont_have_account), style = MaterialTheme.typography.bodyMedium, color = MesColors.OnOrangeReadable)
+        Spacer(Modifier.height(5.dp))
+        MesButton(stringResource(Res.string.register), onClick = actions.onRegisterClick, minWidth = 0.dp, modifier = Modifier.fillMaxWidth())
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(
-            onClick = actions.onProfileClick,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onPrimary),
-        ) { Text(stringResource(Res.string.go_to_profile)) }
-        OutlinedButton(
-            onClick = actions.onLogoutClick,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onPrimary),
-        ) { Text(stringResource(Res.string.logout)) }
+}
+
+/**
+ * Legacy `view_user_info` (the username and the profile button are hidden there too). "Cerrar sesión" is a
+ * temporary link, styled as the legacy `btn_logout`, until U9 brings the profile and its logout button.
+ */
+@Composable
+private fun LoggedInHeader(account: Account, nodeName: String, actions: DrawerActions, modifier: Modifier) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(account.displayName, style = MaterialTheme.typography.titleMedium, color = MesColors.OnOrangeReadable)
+            Spacer(Modifier.height(5.dp))
+            Text(stringResource(Res.string.mes_format, nodeName), style = MaterialTheme.typography.bodyMedium, color = MesColors.OnOrangeReadable)
+            account.guestUntil?.let { until ->
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    stringResource(Res.string.guest_account_info_format, formatDate(until)),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,                  // design D9: bold, the legacy yellow had 1.87:1
+                    color = MesColors.OnOrangeReadable,
+                )
+            }
+            Text(
+                text = stringResource(Res.string.logout),
+                style = MaterialTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.Underline),
+                color = MesColors.OnOrangeReadable,
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .padding(top = 10.dp)
+                    .clickable(role = Role.Button, onClick = actions.onLogoutClick)
+                    .padding(5.dp),
+            )
+        }
+        Image(
+            painter = painterResource(Res.drawable.ic_gallery_right),
+            contentDescription = null,
+            modifier = Modifier.width(30.dp),
+            contentScale = ContentScale.FillWidth,
+        )
     }
 }
 
 @Composable
-private fun DrawerItem(label: String, icon: ImageVector, onClick: () -> Unit) {
-    NavigationDrawerItem(
-        label = { Text(label) },
-        icon = { Icon(icon, contentDescription = null) },
-        selected = false,
-        onClick = onClick,
-        modifier = Modifier.padding(horizontal = 12.dp),
-    )
+private fun DrawerItem(label: String, icon: DrawableResource, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = DrawerIconAndTitle, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(32.dp))
+        Text(label, fontFamily = FontFamily.Default, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = DrawerItemText)
+    }
 }
 
 @Composable
 private fun SectionTitle(text: String) {
-    HorizontalDivider(modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp))
+    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MesColors.Separator)
     Text(
         text = text,
-        style = MaterialTheme.typography.titleSmall,
-        modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp),
+        fontFamily = FontFamily.Default,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Medium,
+        color = DrawerIconAndTitle,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
     )
 }
+
+/** The drawer's account header (UI tests tap it to open the profile). */
+const val ACCOUNT_HEADER_TAG = "drawer_account_header"
 
 @Preview
 @Composable

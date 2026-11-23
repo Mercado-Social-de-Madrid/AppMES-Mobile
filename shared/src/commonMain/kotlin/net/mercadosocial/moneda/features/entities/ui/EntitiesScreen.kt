@@ -1,10 +1,7 @@
 package net.mercadosocial.moneda.features.entities.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,18 +10,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,9 +51,7 @@ import net.mercadosocial.moneda.features.entities.domain.EntitiesFilter
 import net.mercadosocial.moneda.features.entities.domain.Provider
 import net.mercadosocial.moneda.features.entities.domain.SearchMatch
 import net.mercadosocial.moneda.features.entities.domain.SimilarityLevel
-import net.mercadosocial.moneda.shared.ui.AppScaffold
 import net.mercadosocial.moneda.shared.ui.LoadingIndicator
-import net.mercadosocial.moneda.shared.ui.TopBarTitle
 import net.mercadosocial.moneda.shared.ui.UnknownErrorView
 import net.mercadosocial.moneda.shared.ui.asString
 import net.mercadosocial.moneda.theme.AppTheme
@@ -73,6 +62,25 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import androidx.compose.foundation.layout.Box
+import mes_mobile_app.shared.generated.resources.ic_toolbar_search
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import mes_mobile_app.shared.generated.resources.ic_entity_not_found
+import net.mercadosocial.moneda.theme.MesColors
+import net.mercadosocial.moneda.theme.MesFonts
+import mes_mobile_app.shared.generated.resources.dialog_back
+import net.mercadosocial.moneda.shared.ui.legacy.MesAlertDialog
+import androidx.compose.foundation.layout.size
 
 /** Test tag of the dot the search action shows while a filter is applied (it has no text of its own). */
 const val ACTIVE_FILTER_BADGE_TAG = "active_filter_badge"
@@ -90,8 +98,7 @@ data class EntitiesActions(
 fun EntitiesScreen(
     viewModel: EntitiesViewModel = koinViewModel(),
     onEntityClick: (Provider) -> Unit,
-    onMenu: (() -> Unit)? = null,
-    contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
+    modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     EntitiesContent(
@@ -102,45 +109,77 @@ fun EntitiesScreen(
             onRemoveFilter = viewModel::onRemoveFilter,
             onRetry = viewModel::onRetry,
         ),
-        onMenu = onMenu,
-        contentWindowInsets = contentWindowInsets,
+        modifier = modifier,
     )
 }
 
-/** Stateless except for screen-local UI state: the panel, its draft and the dialogs (design D5). */
+/**
+ * The tab's filter panel, drawn by the home screen below its toolbar and over the bottom bar (design D5). It reads
+ * the same [EntitiesViewModel] as the tab (same navigation entry).
+ */
+@Composable
+fun EntitiesFilterOverlay(open: Boolean, onOpenChange: (Boolean) -> Unit, viewModel: EntitiesViewModel = koinViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    FilterPanel(
+        visible = open,
+        applied = state.filter,
+        categories = state.categories,
+        onApply = { filter ->
+            onOpenChange(false)
+            viewModel.onApplyFilter(filter)
+        },
+        onRemove = {
+            onOpenChange(false)
+            viewModel.onRemoveFilter()
+        },
+        onDismiss = { onOpenChange(false) },
+    )
+}
+
+/**
+ * The tab's actions in the home toolbar (design D3): the search icon that opens the filter panel, with a badge while
+ * a filter is applied. It reads the same [EntitiesViewModel] as the tab (same navigation entry).
+ */
+@Composable
+fun EntitiesTopBarActions(onSearchClick: () -> Unit, viewModel: EntitiesViewModel = koinViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    EntitiesSearchAction(filterActive = state.filter.isActive, onClick = onSearchClick)
+}
+
+/** Stateless search icon of [EntitiesTopBarActions]. */
+@Composable
+fun EntitiesSearchAction(filterActive: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        BadgedBox(badge = { if (filterActive) Badge(modifier = Modifier.testTag(ACTIVE_FILTER_BADGE_TAG)) }) {
+            // Legacy `mipmap-xhdpi/ic_search` (57 px), drawn at its own 28.5 dp by the action menu.
+            Icon(
+                painterResource(Res.drawable.ic_toolbar_search),
+                contentDescription = stringResource(Res.string.search),
+                modifier = Modifier.size(28.5.dp),
+            )
+        }
+    }
+}
+
+/** Stateless except for screen-local UI state: the search-match dialog. The filter panel is [EntitiesFilterOverlay]. */
 @Composable
 fun EntitiesContent(
     state: EntitiesViewModel.UiState,
     actions: EntitiesActions,
-    onMenu: (() -> Unit)? = null,
-    contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
+    modifier: Modifier = Modifier,
 ) {
-    var panelOpen by rememberSaveable { mutableStateOf(false) }
     var markerEntityId by rememberSaveable { mutableStateOf<String?>(null) }
     // Kept above the `when`, so the scroll position survives the loading state of a retry.
     val listState = rememberLazyListState()
     ScrollToTopOnNewFilter(filter = state.filter, listState = listState)
 
-    AppScaffold(
-        title = { TopBarTitle(stringResource(Res.string.entities)) },
-        onMenu = onMenu,
-        actions = {
-            IconButton(onClick = { panelOpen = true }) {
-                BadgedBox(
-                    badge = { if (state.filter.isActive) Badge(modifier = Modifier.testTag(ACTIVE_FILTER_BADGE_TAG)) },
-                ) {
-                    Icon(Icons.Filled.Search, contentDescription = stringResource(Res.string.search))
-                }
-            }
-        },
-        contentWindowInsets = contentWindowInsets,
-    ) { padding ->
+    Box(modifier = modifier) {
         val error = state.error
-        val contentModifier = Modifier.fillMaxSize().padding(padding)
+        val contentModifier = Modifier.fillMaxSize()
         when {
             state.loading -> LoadingIndicator(enabled = true, modifier = contentModifier)
             error != null -> UnknownErrorView(message = error.asString(), modifier = contentModifier, onRetry = actions.onRetry)
-            state.isEmpty -> UnknownErrorView(message = stringResource(Res.string.empty_state_text_entities), modifier = contentModifier)
+            state.isEmpty -> EntitiesEmptyView(modifier = contentModifier)
             else -> EntitiesList(
                 entities = state.entities,
                 listState = listState,
@@ -149,22 +188,6 @@ fun EntitiesContent(
                 modifier = contentModifier,
             )
         }
-    }
-
-    if (panelOpen) {
-        FilterPanel(
-            applied = state.filter,
-            categories = state.categories,
-            onApply = { filter ->
-                panelOpen = false
-                actions.onApplyFilter(filter)
-            },
-            onRemove = {
-                panelOpen = false
-                actions.onRemoveFilter()
-            },
-            onDismiss = { panelOpen = false },
-        )
     }
 
     state.entities.firstOrNull { it.id == markerEntityId }?.searchMatch?.let { match ->
@@ -196,8 +219,7 @@ fun EntitiesList(
     LazyColumn(
         modifier = modifier,
         state = listState,
-        contentPadding = PaddingValues(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        // Legacy rows touch each other, edge to edge.
     ) {
         items(entities, key = { it.id }) { entity ->
             EntityItem(entity = entity, onClick = { onEntityClick(entity) }, onMarkerClick = { onMarkerClick(entity) })
@@ -205,10 +227,15 @@ fun EntitiesList(
     }
 }
 
+/**
+ * Legacy `row_entity`: the photo fills a 230 dp row; at the bottom a translucent black band (min 78 dp) with the
+ * name in Comfortaa Bold 20 sp (2 lines), the categories (1 line) and, for a search result, its white marker.
+ * The favourites star waits for U10.
+ */
 @Composable
 fun EntityItem(entity: Provider, onClick: () -> Unit, onMarkerClick: () -> Unit, modifier: Modifier = Modifier) {
     val banner = painterResource(Res.drawable.img_default_banner)
-    Card(onClick = onClick, modifier = modifier.fillMaxWidth()) {
+    Box(modifier = modifier.fillMaxWidth().height(230.dp).background(Color.White).clickable(role = Role.Button, onClick = onClick)) {
         AsyncImage(
             model = entity.coverImageUrl,
             contentDescription = stringResource(Res.string.entity_image),
@@ -216,21 +243,35 @@ fun EntityItem(entity: Provider, onClick: () -> Unit, onMarkerClick: () -> Unit,
             error = banner,
             fallback = banner,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth().height(140.dp),
+            modifier = Modifier.fillMaxSize(),
         )
         Row(
-            modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 12.dp, end = 4.dp),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .heightIn(min = 78.dp)
+                .background(MesColors.TransBlackEntities)
+                .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(entity.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    entity.name,
+                    color = Color.White,
+                    fontFamily = MesFonts.comfortaa,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    lineHeight = 25.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 val categories = entity.categoriesText
                 if (categories.isNotEmpty()) {
                     Text(
                         categories,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -240,7 +281,7 @@ fun EntityItem(entity: Provider, onClick: () -> Unit, onMarkerClick: () -> Unit,
                     Icon(
                         painter = painterResource(if (match.exact) Res.drawable.ic_exact_result else Res.drawable.ic_semantic_result),
                         contentDescription = stringResource(Res.string.search_result),
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = Color.White,
                     )
                 }
             }
@@ -255,11 +296,11 @@ fun SearchMatchDialog(match: SearchMatch, onDismiss: () -> Unit) {
     } else {
         stringResource(Res.string.search_result_similarity, stringResource(match.level.label))
     }
-    AlertDialog(
+    MesAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.search_result)) },
-        text = { Text(text) },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.back)) } },
+        title = stringResource(Res.string.search_result),
+        text = { Text(text, style = MaterialTheme.typography.bodyMedium) },
+        dismissText = stringResource(Res.string.dialog_back),
     )
 }
 
@@ -293,3 +334,26 @@ private fun EntitiesSearchResultPreview() {
 private fun SearchMatchDialogPreview() {
     AppTheme { SearchMatchDialog(match = SearchMatch(exact = false, level = SimilarityLevel.Medium), onDismiss = {}) }
 }
+
+/** Legacy `view_empty_list`: the `ic_entity_not_found` icon and the text below, grey (readable grey, design D9). */
+@Composable
+private fun EntitiesEmptyView(modifier: Modifier = Modifier) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Image(
+                painter = painterResource(Res.drawable.ic_entity_not_found),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(MesColors.Grey),
+                modifier = Modifier.size(85.dp),          // 256 px at xxhdpi: sized explicitly (see LoginScreen's logo)
+            )
+            Text(
+                stringResource(Res.string.empty_state_text_entities),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MesColors.GreyReadable,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 15.dp).width(200.dp),
+            )
+        }
+    }
+}
+

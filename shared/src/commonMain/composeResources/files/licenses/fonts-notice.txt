@@ -1,0 +1,13 @@
+Fonts bundled with the MES app
+
+Sinkin Sans Regular (sinkinsans_regular.otf)
+  © 2014 K-Type (www.k-type.com). Sinkin Sans is a trademark of K-Type.
+  Licensed under the Apache License, Version 2.0 (apache-2.0.txt). Not modified.
+
+Comfortaa Bold (comfortaa_bold.ttf)
+  Copyright 2011 The Comfortaa Project Authors (aajohan@gmail.com), with Reserved Font Name "Comfortaa".
+  Licensed under the SIL Open Font License, Version 1.1 (ofl-1.1.txt).
+
+League Gothic Regular (league_gothic.ttf)
+  Copyright 2020 The League Gothic Project Authors (https://github.com/theleagueof/league-gothic).
+  Licensed under the SIL Open Font License, Version 1.1 (ofl-1.1.txt).

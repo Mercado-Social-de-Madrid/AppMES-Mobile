@@ -100,7 +100,7 @@
     <string name="remember_password_success_message">Zure pasahitza berrezartzeko jarraibideak zure posta elektronikora bidali ditugu.</string>
     <string name="go_to_email">Joan emailera</string>
     <string name="send_to_email">Bidali emailera</string>
-    <string name="not_account_yet_register">Ez duzu konturik? Eman izena!</string>
+    <string name="not_account_yet_register">Ez duzu konturik?\nEman izena!</string>
     <string name="logout">Saioa itxi</string>
     <string name="go_to_profile">Nire profila</string>
     <string name="already_have_account">Dagoeneko kontua dut</string>
@@ -116,4 +116,12 @@
     <!-- New (U7): native Basque review pending -->
     <string name="field_required">Derrigorrezko eremua</string>
     <string name="user_avatar">Profileko irudia</string>
+    <!-- Legacy UI parity (new: native Basque review pending) -->
+    <string name="show_password">Pasahitza erakutsi</string>
+    <string name="hide_password">Pasahitza ezkutatu</string>
+    <string name="change_social_market_warning">Zure erabiltzailearekin saioa hasi baduzu, Merkatu Soziala aldatzerakoan saioa itxiko dela kontuan izan.</string>
+    <string name="dialog_back">Atzera</string>
+    <string name="close_filter">Iragazkia itxi</string>
+    <string name="published">Argitaratua: %1$s</string>
+    <string name="remember_password_link">Pasahitza gogoratu</string>
 </resources>

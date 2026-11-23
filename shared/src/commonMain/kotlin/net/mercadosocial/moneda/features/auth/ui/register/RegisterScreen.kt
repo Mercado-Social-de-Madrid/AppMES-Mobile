@@ -1,15 +1,12 @@
 package net.mercadosocial.moneda.features.auth.ui.register
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +31,18 @@ import net.mercadosocial.moneda.theme.AppTheme
 import net.mercadosocial.moneda.util.tryOpenUri
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import net.mercadosocial.moneda.shared.ui.legacy.showMesSnackbar
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.ContentScale
+import mes_mobile_app.shared.generated.resources.ic_register_person
+import mes_mobile_app.shared.generated.resources.ic_tab_entities
+import net.mercadosocial.moneda.shared.ui.legacy.FramedCard
+import net.mercadosocial.moneda.shared.ui.legacy.greenGradientBackground
+import net.mercadosocial.moneda.theme.MesColors
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 
 /** "New registration" (legacy `RegisterWebActivity`): the node's web registration, in the in-app browser. */
 @Composable
@@ -45,7 +54,7 @@ fun RegisterScreen(viewModel: RegisterViewModel = koinViewModel(), onBack: () ->
     state.messages.firstOrNull()?.let { message ->
         val text = message.text.asString()
         LaunchedEffect(message.id) {
-            snackbarHostState.showSnackbar(text)
+            snackbarHostState.showMesSnackbar(text, message.kind)
             viewModel.onMessageShown(message.id)
         }
     }
@@ -72,18 +81,32 @@ fun RegisterContent(
     onOpenLink: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(stringResource(Res.string.select_profile), style = MaterialTheme.typography.titleLarge)
-        consumerUrl?.let { url ->
-            Button(onClick = { onOpenLink(url) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.customer)) }
+    // Legacy `activity_register_web` (design D7): "Selecciona tu perfil", then a framed card per profile.
+    Column(modifier = modifier.greenGradientBackground(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(stringResource(Res.string.select_profile), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(10.dp))   // TextBase
+        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            consumerUrl?.let { url ->
+                ProfileCard(Res.drawable.ic_register_person, stringResource(Res.string.customer)) { onOpenLink(url) }
+            }
+            providerUrl?.let { url ->
+                ProfileCard(Res.drawable.ic_tab_entities, stringResource(Res.string.entity)) { onOpenLink(url) }
+            }
         }
-        providerUrl?.let { url ->
-            OutlinedButton(onClick = { onOpenLink(url) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.entity)) }
-        }
+    }
+}
+
+/** Legacy `btn_register_*`: a black frame, the 30 dp purple icon and the 17 sp purple label. */
+@Composable
+private fun ProfileCard(icon: DrawableResource, label: String, onClick: () -> Unit) {
+    FramedCard(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(10.dp)) {
+        Image(
+            painterResource(icon),
+            contentDescription = null,
+            colorFilter = ColorFilter.tint(MesColors.Purple),
+            contentScale = ContentScale.FillWidth,
+            modifier = Modifier.width(30.dp),
+        )
+        Text(label, style = MaterialTheme.typography.titleMedium, color = MesColors.Purple, modifier = Modifier.padding(top = 5.dp))
     }
 }
 

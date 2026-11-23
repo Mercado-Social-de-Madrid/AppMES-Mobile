@@ -1,6 +1,11 @@
 package net.mercadosocial.moneda.features.entities.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -9,7 +14,10 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
 import net.mercadosocial.moneda.features.entities.domain.EntitiesFilter
@@ -28,7 +36,7 @@ class EntitiesContentUiTest {
     @Test
     fun listShowsNamesAndCategories() = runComposeUiTest {
         setContent {
-            AppTheme { EntitiesContent(state = EntitiesViewModel.UiState(entities = previewProviders), actions = EntitiesActions()) }
+            AppTheme { EntitiesTab(state = EntitiesViewModel.UiState(entities = previewProviders), actions = EntitiesActions()) }
         }
 
         onNodeWithText("3 Letras PAN").assertIsDisplayed()
@@ -42,7 +50,7 @@ class EntitiesContentUiTest {
         var opened: String? = null
         setContent {
             AppTheme {
-                EntitiesContent(
+                EntitiesTab(
                     state = EntitiesViewModel.UiState(entities = previewProviders),
                     actions = EntitiesActions(onEntityClick = { opened = it.id }),
                 )
@@ -58,7 +66,7 @@ class EntitiesContentUiTest {
     fun markerExplainsASemanticResult() = runComposeUiTest {
         setContent {
             AppTheme {
-                EntitiesContent(
+                EntitiesTab(
                     state = EntitiesViewModel.UiState(entities = previewSearchResults, filter = EntitiesFilter(text = "pan")),
                     actions = EntitiesActions(),
                 )
@@ -74,7 +82,7 @@ class EntitiesContentUiTest {
     fun markerExplainsAnExactResult() = runComposeUiTest {
         setContent {
             AppTheme {
-                EntitiesContent(
+                EntitiesTab(
                     state = EntitiesViewModel.UiState(entities = previewSearchResults, filter = EntitiesFilter(text = "pan")),
                     actions = EntitiesActions(),
                 )
@@ -94,7 +102,7 @@ class EntitiesContentUiTest {
         var applied: EntitiesFilter? = null
         setContent {
             AppTheme {
-                EntitiesContent(
+                EntitiesTab(
                     state = state,
                     actions = EntitiesActions(
                         onApplyFilter = { applied = it; state = state.copy(filter = it) },
@@ -119,16 +127,38 @@ class EntitiesContentUiTest {
         onNodeWithText("Aplicar filtros").assertDoesNotExist()                                // the panel closed
 
         onNodeWithContentDescription("Buscar").performClick()
-        onNodeWithText("Borrar filtro").performClick()
+        onNodeWithContentDescription("Borrar filtro").performClick()
         waitForIdle()
 
         onNodeWithTag(ACTIVE_FILTER_BADGE_TAG, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
+    fun aScrimTapClosesThePanelWithoutApplying() = runComposeUiTest {
+        var applied = 0
+        setContent {
+            AppTheme {
+                EntitiesTab(
+                    state = EntitiesViewModel.UiState(entities = previewProviders, categories = previewCategories),
+                    actions = EntitiesActions(onApplyFilter = { applied++ }),
+                )
+            }
+        }
+
+        onNodeWithContentDescription("Buscar").performClick()
+        waitForIdle()
+        onNodeWithText("Aplicar filtros").assertIsDisplayed()
+        onNodeWithTag(FILTER_SCRIM_TAG).performTouchInput { click(centerLeft + Offset(10f, 0f)) }   // the strip left of the panel
+        waitForIdle()
+
+        onNodeWithText("Aplicar filtros").assertDoesNotExist()
+        assertEquals(0, applied)
+    }
+
+    @Test
     fun semanticSearchInfoIsExplained() = runComposeUiTest {
         setContent {
-            AppTheme { EntitiesContent(state = EntitiesViewModel.UiState(entities = previewProviders), actions = EntitiesActions()) }
+            AppTheme { EntitiesTab(state = EntitiesViewModel.UiState(entities = previewProviders), actions = EntitiesActions()) }
         }
 
         onNodeWithContentDescription("Buscar").performClick()
@@ -140,7 +170,7 @@ class EntitiesContentUiTest {
     @Test
     fun emptyState() = runComposeUiTest {
         setContent {
-            AppTheme { EntitiesContent(state = EntitiesViewModel.UiState(filter = EntitiesFilter(withBadge = true)), actions = EntitiesActions()) }
+            AppTheme { EntitiesTab(state = EntitiesViewModel.UiState(filter = EntitiesFilter(withBadge = true)), actions = EntitiesActions()) }
         }
 
         onNodeWithText("No se ha encontrado ninguna entidad con esos criterios de búsqueda…").assertIsDisplayed()
@@ -151,7 +181,7 @@ class EntitiesContentUiTest {
         var retried = 0
         setContent {
             AppTheme {
-                EntitiesContent(
+                EntitiesTab(
                     state = EntitiesViewModel.UiState(error = UiError.Message("Sin conexión")),
                     actions = EntitiesActions(onRetry = { retried++ }),
                 )
@@ -162,5 +192,25 @@ class EntitiesContentUiTest {
         onNodeWithText("Reintentar").performClick()
 
         assertEquals(1, retried)
+    }
+}
+
+/** The tab as the home screen shows it: the toolbar's search action (design D3), the content and the side panel. */
+@Composable
+private fun EntitiesTab(state: EntitiesViewModel.UiState, actions: EntitiesActions) {
+    var panelOpen by remember { mutableStateOf(false) }
+    Column {
+        EntitiesSearchAction(filterActive = state.filter.isActive, onClick = { panelOpen = true })
+        Box(modifier = Modifier.weight(1f)) {
+            EntitiesContent(state = state, actions = actions)
+            FilterPanel(
+                visible = panelOpen,
+                applied = state.filter,
+                categories = state.categories,
+                onApply = { panelOpen = false; actions.onApplyFilter(it) },
+                onRemove = { panelOpen = false; actions.onRemoveFilter() },
+                onDismiss = { panelOpen = false },
+            )
+        }
     }
 }

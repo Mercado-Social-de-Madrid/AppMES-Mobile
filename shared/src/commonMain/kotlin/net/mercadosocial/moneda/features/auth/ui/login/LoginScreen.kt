@@ -1,6 +1,5 @@
 package net.mercadosocial.moneda.features.auth.ui.login
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,14 +10,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,7 +25,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -45,6 +40,7 @@ import mes_mobile_app.shared.generated.resources.login_title
 import mes_mobile_app.shared.generated.resources.not_account_yet_register
 import mes_mobile_app.shared.generated.resources.password
 import mes_mobile_app.shared.generated.resources.remember_password
+import mes_mobile_app.shared.generated.resources.remember_password_link
 import mes_mobile_app.shared.generated.resources.remember_password_success_message
 import mes_mobile_app.shared.generated.resources.send_to_email
 import net.mercadosocial.moneda.shared.ui.AppScaffold
@@ -53,7 +49,28 @@ import net.mercadosocial.moneda.shared.ui.asString
 import net.mercadosocial.moneda.theme.AppTheme
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import net.mercadosocial.moneda.shared.ui.SubmitFocusSink
 import net.mercadosocial.moneda.shared.ui.rememberSubmitAction
+import net.mercadosocial.moneda.shared.ui.legacy.showMesSnackbar
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import mes_mobile_app.shared.generated.resources.dialog_back
+import mes_mobile_app.shared.generated.resources.img_logo_mes
+import net.mercadosocial.moneda.shared.ui.legacy.BoxedTextField
+import net.mercadosocial.moneda.shared.ui.legacy.MesAlertDialog
+import net.mercadosocial.moneda.shared.ui.legacy.MesButton
+import net.mercadosocial.moneda.shared.ui.legacy.MesDialogButton
+import net.mercadosocial.moneda.shared.ui.legacy.UnderlinedTextField
+import net.mercadosocial.moneda.shared.ui.legacy.WhiteCard
+import net.mercadosocial.moneda.shared.ui.legacy.greenGradientBackground
+import org.jetbrains.compose.resources.painterResource
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.layout.ContentScale
 
 /** What the user can do on the login screen. */
 data class LoginActions(
@@ -92,7 +109,7 @@ fun LoginScreen(
     state.messages.firstOrNull()?.let { message ->
         val text = message.text.asString()
         LaunchedEffect(message.id) {
-            snackbarHostState.showSnackbar(text)
+            snackbarHostState.showMesSnackbar(text, message.kind)
             viewModel.onMessageShown(message.id)
         }
     }
@@ -124,86 +141,111 @@ fun LoginScreen(
 @Composable
 fun LoginContent(state: LoginViewModel.UiState, actions: LoginActions, modifier: Modifier = Modifier) {
     // Every submit closes the software keyboard first (spec `session`, "Keyboard closes on submit").
-    val login = rememberSubmitAction(actions.onLoginClick)
-    Column(
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        val required = stringResource(Res.string.field_required)
-        OutlinedTextField(
-            value = state.email,
-            onValueChange = actions.onEmailChange,
-            label = { Text(stringResource(Res.string.email)) },
-            isError = state.emailMissing,
-            supportingText = if (state.emailMissing) ({ Text(required) }) else null,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = state.password,
-            onValueChange = actions.onPasswordChange,
-            label = { Text(stringResource(Res.string.password)) },
-            isError = state.passwordMissing,
-            supportingText = if (state.passwordMissing) ({ Text(required) }) else null,
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { login() }),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Button(onClick = login, enabled = !state.loading, modifier = Modifier.fillMaxWidth()) {
-            Box(contentAlignment = Alignment.Center) {
-                if (state.loading) CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                else Text(stringResource(Res.string.enter))
+    val formFocusSink = remember { FocusRequester() }
+    val login = rememberSubmitAction(formFocusSink, actions.onLoginClick)
+    // Legacy `activity_login` (design D7 of `ui-legacy-parity`) inside the standard scaffold with a back arrow: the
+    // logo, the fields in a white card, the "Entrar" pill and the two links, centred on the green gradient.
+    Box(modifier = modifier.greenGradientBackground(), contentAlignment = Alignment.Center) {
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            SubmitFocusSink(formFocusSink)
+            // Legacy `img_logo` (xhdpi only, 576 × 199 px = 288 × 100 dp; a Basque variant under `eu`). Sized
+            // explicitly: Compose Resources draws an unsized PNG at its pixel size, not at its density's dp size.
+            Image(
+                painterResource(Res.drawable.img_logo_mes),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.width(288.dp).aspectRatio(576f / 199f),
+            )
+            val required = stringResource(Res.string.field_required)
+            WhiteCard(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
+                BoxedTextField(
+                    value = state.email,
+                    onValueChange = actions.onEmailChange,
+                    placeholder = stringResource(Res.string.email),
+                    isError = state.emailMissing,
+                    supportingText = if (state.emailMissing) required else null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                    modifier = Modifier.padding(top = 10.dp),        // legacy `EditTextAuth` margin: 30 dp from the card top
+                )
+                BoxedTextField(
+                    value = state.password,
+                    onValueChange = actions.onPasswordChange,
+                    placeholder = stringResource(Res.string.password),
+                    isPassword = true,
+                    isError = state.passwordMissing,
+                    supportingText = if (state.passwordMissing) required else null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { login() }),
+                    modifier = Modifier.padding(vertical = 10.dp),
+                )
+            }
+            MesButton(text = stringResource(Res.string.enter), onClick = login, enabled = !state.loading, modifier = Modifier.padding(top = 20.dp)) {
+                if (state.loading) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+                else Text(stringResource(Res.string.enter), style = MaterialTheme.typography.labelLarge)
+            }
+            // Legacy row: the two links wrap their text (the line breaks are in the strings), a spacer between them.
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp).padding(top = 30.dp), verticalAlignment = Alignment.CenterVertically) {
+                LoginLink(stringResource(Res.string.remember_password_link), actions.onRememberPasswordClick, enabled = !state.loading)
+                Spacer(Modifier.weight(1f).padding(horizontal = 5.dp))
+                LoginLink(stringResource(Res.string.not_account_yet_register), actions.onRegisterClick, enabled = true)
             }
         }
-        TextButton(onClick = actions.onRememberPasswordClick, enabled = !state.loading) {
-            Text(stringResource(Res.string.remember_password))
-        }
-        TextButton(onClick = actions.onRegisterClick) {
-            Text(stringResource(Res.string.not_account_yet_register), textAlign = TextAlign.Center)
-        }
     }
-
     when (state.resetDialog) {
-        LoginViewModel.ResetDialog.AskEmail -> AlertDialog(
+        LoginViewModel.ResetDialog.AskEmail -> {
+            // Built for the dialog: it has its own window, focus and keyboard.
+            val dialogFocusSink = remember { FocusRequester() }
+            MesAlertDialog(
+                onDismissRequest = actions.onResetDialogDismissed,
+                title = stringResource(Res.string.remember_password),
+                dismissText = stringResource(Res.string.cancel),
+                text = {
+                    // The field takes focus when the dialog opens, so the e-mail can be typed at once.
+                    val focus = remember { FocusRequester() }
+                    LaunchedEffect(Unit) { focus.requestFocus() }
+                    val sendReset = rememberSubmitAction(dialogFocusSink, actions.onSendReset)
+                    SubmitFocusSink(dialogFocusSink)
+                    // Legacy: a plain `EditText` with the e-mail hint (`LoginPresenter.onRememberPasswordClick`).
+                    UnderlinedTextField(
+                        value = state.resetEmail,
+                        onValueChange = actions.onResetEmailChange,
+                        placeholder = stringResource(Res.string.email),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(onSend = { sendReset() }),
+                        modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                    )
+                },
+                confirmContent = {
+                    val sendReset = rememberSubmitAction(dialogFocusSink, actions.onSendReset)
+                    MesDialogButton(stringResource(Res.string.send_to_email), onClick = sendReset, enabled = state.resetEmail.isNotBlank())
+                },
+            )
+        }
+        LoginViewModel.ResetDialog.Sent -> MesAlertDialog(
             onDismissRequest = actions.onResetDialogDismissed,
-            title = { Text(stringResource(Res.string.remember_password)) },
-            text = {
-                // The field takes focus when the dialog opens, so the e-mail can be typed at once.
-                val focus = remember { FocusRequester() }
-                LaunchedEffect(Unit) { focus.requestFocus() }
-                // Built inside the dialog: it has its own window, focus and keyboard.
-                val sendReset = rememberSubmitAction(actions.onSendReset)
-                OutlinedTextField(
-                    value = state.resetEmail,
-                    onValueChange = actions.onResetEmailChange,
-                    label = { Text(stringResource(Res.string.email)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = { sendReset() }),
-                    modifier = Modifier.focusRequester(focus),
-                )
-            },
-            confirmButton = {
-                val sendReset = rememberSubmitAction(actions.onSendReset)
-                TextButton(onClick = sendReset, enabled = state.resetEmail.isNotBlank()) {
-                    Text(stringResource(Res.string.send_to_email))
-                }
-            },
-            dismissButton = { TextButton(onClick = actions.onResetDialogDismissed) { Text(stringResource(Res.string.cancel)) } },
-        )
-        LoginViewModel.ResetDialog.Sent -> AlertDialog(
-            onDismissRequest = actions.onResetDialogDismissed,
-            title = { Text(stringResource(Res.string.remember_password)) },
-            text = { Text(stringResource(Res.string.remember_password_success_message), style = MaterialTheme.typography.bodyLarge) },
-            confirmButton = { TextButton(onClick = actions.onGoToEmail) { Text(stringResource(Res.string.go_to_email)) } },
-            dismissButton = { TextButton(onClick = actions.onResetDialogDismissed) { Text(stringResource(Res.string.back)) } },
+            title = stringResource(Res.string.remember_password),
+            text = { Text(stringResource(Res.string.remember_password_success_message), style = MaterialTheme.typography.bodyMedium) },
+            confirmText = stringResource(Res.string.go_to_email),
+            onConfirm = actions.onGoToEmail,
+            dismissText = stringResource(Res.string.dialog_back),
         )
         null -> Unit
     }
+}
+
+/** Legacy `btn_remember_password` / `btn_register`: `TextBase`, centred, black. */
+@Composable
+private fun LoginLink(text: String, onClick: () -> Unit, enabled: Boolean, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = Color.Black,
+        textAlign = TextAlign.Center,
+        modifier = modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(vertical = 8.dp),
+    )
 }
 
 @Preview

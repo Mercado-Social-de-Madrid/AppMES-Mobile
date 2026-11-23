@@ -1,18 +1,15 @@
 package net.mercadosocial.moneda.features.offers.ui.detail
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,6 +44,14 @@ import net.mercadosocial.moneda.util.tryOpenUri
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import net.mercadosocial.moneda.shared.ui.legacy.showMesSnackbar
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import net.mercadosocial.moneda.shared.ui.legacy.MesTitleBand
+import net.mercadosocial.moneda.shared.ui.legacy.greenGradientBackground
+import net.mercadosocial.moneda.theme.MesColors
 
 /** What the user can do on the offer detail. */
 data class OfferDetailActions(
@@ -71,7 +76,7 @@ fun OfferDetailScreen(
     state.messages.firstOrNull()?.let { message ->
         val text = message.text.asString()
         LaunchedEffect(message.id) {
-            snackbarHostState.showSnackbar(text)
+            snackbarHostState.showMesSnackbar(text, message.kind)
             viewModel.onMessageShown(message.id)
         }
     }
@@ -108,14 +113,23 @@ fun OfferDetailBody(
     }
 }
 
-/** Stateless; the legacy layout plus the discount (design D6). */
+/**
+ * Legacy `activity_novelty_detail` for an offer, plus U6's discount lines (design D6 of `ui-legacy-parity`): on the
+ * green gradient, the opaque title band, the image (it opens full screen), the validity and the entity centred, the
+ * discount, and the description. The entity is a purple underlined link (design D9: the legacy plain text gave no
+ * hint it opens the entity).
+ */
 @Composable
 fun OfferDetailContent(
     offer: Offer,
     actions: OfferDetailActions,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.verticalScroll(rememberScrollState())) {
+    Column(
+        modifier = modifier.greenGradientBackground().verticalScroll(rememberScrollState()).padding(bottom = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        MesTitleBand(offer.displayTitle)
         offer.bannerUrl?.let { url ->
             val defaultImage = painterResource(Res.drawable.img_default_offer)
             AsyncImage(
@@ -123,35 +137,43 @@ fun OfferDetailContent(
                 contentDescription = stringResource(Res.string.novelty_image),
                 placeholder = defaultImage,
                 error = defaultImage,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().height(220.dp).clickable { actions.onBannerClick(url) },
+                contentScale = ContentScale.FillWidth,
+                modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { actions.onBannerClick(url) },
             )
         }
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(offer.displayTitle, style = MaterialTheme.typography.headlineSmall)
-            val providerId = offer.providerId
-            val providerName = offer.providerName
-            if (providerId != null && providerName != null) {
-                TextButton(onClick = { actions.onEntityClick(providerId) }) {
-                    Text(providerName, style = MaterialTheme.typography.titleMedium)
-                }
-            }
-            offer.endDate?.let {
-                Text(
-                    stringResource(Res.string.valid_until, formatDate(it)),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            offer.discountPercentText?.let {
-                Text(stringResource(Res.string.offer_discount_x, it), style = MaterialTheme.typography.titleMedium)
-            }
-            offer.discountedPriceText?.let {
-                Text(stringResource(Res.string.offer_discounted_price_x, it), style = MaterialTheme.typography.titleMedium)
-            }
-            offer.descriptionHtml?.let { HtmlText(it, actions.onOpenLink) }
+        offer.endDate?.let {
+            CenteredText(stringResource(Res.string.valid_until, formatDate(it)), Modifier.padding(top = 15.dp))
+        }
+        val providerId = offer.providerId
+        val providerName = offer.providerName
+        if (providerId != null && providerName != null) {
+            Text(
+                providerName,
+                style = MaterialTheme.typography.titleMedium.copy(textDecoration = TextDecoration.Underline),
+                color = MesColors.Purple,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .padding(top = 15.dp)
+                    .clickable(role = Role.Button) { actions.onEntityClick(providerId) }
+                    .padding(horizontal = 15.dp, vertical = 4.dp),
+            )
+        }
+        offer.discountPercentText?.let { CenteredText(stringResource(Res.string.offer_discount_x, it), Modifier.padding(top = 10.dp)) }
+        offer.discountedPriceText?.let { CenteredText(stringResource(Res.string.offer_discounted_price_x, it), Modifier.padding(top = 10.dp)) }
+        offer.descriptionHtml?.let {
+            HtmlText(
+                it,
+                actions.onOpenLink,
+                Modifier.fillMaxWidth().padding(top = 10.dp).padding(15.dp),
+                style = MaterialTheme.typography.bodyLarge,
+            )
         }
     }
+}
+
+@Composable
+private fun CenteredText(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = modifier.padding(horizontal = 15.dp))
 }
 
 @Preview

@@ -18,8 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +42,14 @@ import mes_mobile_app.shared.generated.resources.previous_photo
 import net.mercadosocial.moneda.theme.AppTheme
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import mes_mobile_app.shared.generated.resources.ic_gallery_left
+import mes_mobile_app.shared.generated.resources.ic_gallery_right
+import net.mercadosocial.moneda.theme.MesColors
 
 /** Test tag of the "n / total" label of a gallery pager. */
 const val GALLERY_PAGE_LABEL_TAG = "gallery_page_label"
@@ -61,7 +67,7 @@ fun EntityGalleryPager(photoUrls: List<String>, onPhotoClick: (page: Int) -> Uni
         return
     }
     val pagerState = rememberPagerState { photoUrls.size }
-    Box(modifier = modifier.fillMaxWidth().height(GALLERY_HEIGHT)) {
+    Box(modifier = modifier.fillMaxWidth().height(GALLERY_HEIGHT).background(Color.White)) {
         HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
             AsyncImage(
                 model = photoUrls[page],
@@ -109,20 +115,20 @@ private fun androidx.compose.foundation.layout.BoxScope.PagerControls(pagerState
     val scope = rememberCoroutineScope()
     val page = pagerState.currentPage
     if (page > 0) {
-        IconButton(
+        GalleryArrow(
+            painter = painterResource(Res.drawable.ic_gallery_left),
+            description = stringResource(Res.string.previous_photo),
             onClick = { scope.launch { pagerState.animateScrollToPage(page - 1) } },
-            modifier = Modifier.align(Alignment.CenterStart).padding(4.dp).background(SCRIM, CircleShape),
-        ) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(Res.string.previous_photo), tint = Color.White)
-        }
+            modifier = Modifier.align(Alignment.CenterStart),
+        )
     }
     if (page < pagerState.pageCount - 1) {
-        IconButton(
+        GalleryArrow(
+            painter = painterResource(Res.drawable.ic_gallery_right),
+            description = stringResource(Res.string.next_photo),
             onClick = { scope.launch { pagerState.animateScrollToPage(page + 1) } },
-            modifier = Modifier.align(Alignment.CenterEnd).padding(4.dp).background(SCRIM, CircleShape),
-        ) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(Res.string.next_photo), tint = Color.White)
-        }
+            modifier = Modifier.align(Alignment.CenterEnd),
+        )
     }
     if (pagerState.pageCount > 1) {
         Text(
@@ -139,8 +145,26 @@ private fun androidx.compose.foundation.layout.BoxScope.PagerControls(pagerState
     }
 }
 
-private val GALLERY_HEIGHT = 220.dp
-private val SCRIM = Color.Black.copy(alpha = 0.45f)
+/** Legacy gallery arrow: the `ic_arrow_gallery_*` PNG in a 40 dp `#60000000` circle (48 dp touch target). */
+@Composable
+private fun GalleryArrow(painter: Painter, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .clickable(role = Role.Button, onClickLabel = description, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = painter,
+            contentDescription = null,
+            modifier = Modifier.size(40.dp).background(MesColors.BlackSemitransp, CircleShape).padding(8.dp),
+        )
+    }
+}
+
+private val GALLERY_HEIGHT = 200.dp
+private val SCRIM = MesColors.BlackSemitransp
 
 @Preview
 @Composable

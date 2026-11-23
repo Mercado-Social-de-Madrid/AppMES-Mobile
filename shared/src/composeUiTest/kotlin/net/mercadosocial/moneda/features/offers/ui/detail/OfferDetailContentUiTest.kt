@@ -15,6 +15,9 @@ import net.mercadosocial.moneda.util.preview_demo_data.offer1
 import net.mercadosocial.moneda.util.preview_demo_data.offerMinimal
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.getBoundsInRoot
+import kotlin.test.assertTrue
 
 /** The offer detail's UI over hand-built offers (Spanish texts: the default resources). */
 @OptIn(ExperimentalTestApi::class)
@@ -88,5 +91,19 @@ class OfferDetailContentUiTest {
         onNodeWithContentDescription("Imagen de la oferta o noticia").performClick()
 
         assertEquals(listOf("entity:${offer1.providerId}", "banner:${offer1.bannerUrl}"), opened)
+    }
+
+    /** Design D6 / D9: the title band comes first, and the entity is a link that opens it. */
+    @Test
+    fun titleBandFirstAndTheEntityIsALink() = runComposeUiTest {
+        val opened = mutableListOf<String>()
+        show(offer1, OfferDetailActions(onEntityClick = { opened += it }))
+
+        val band = onNodeWithText("Descubre la cosmética natural de JABONES MAMI").getBoundsInRoot()
+        val entity = onNodeWithText("Jabones Mami").assertHasClickAction().getBoundsInRoot()
+        assertTrue(band.bottom <= entity.top, "the title band is above the content")
+        onNodeWithText("Jabones Mami").performClick()
+
+        assertEquals(listOf(offer1.providerId), opened)
     }
 }
