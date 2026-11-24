@@ -6,6 +6,7 @@ import net.mercadosocial.moneda.features.auth.data.AuthRepository
 import net.mercadosocial.moneda.features.auth.data.SessionCacheDS
 import net.mercadosocial.moneda.features.auth.data.StoredAccount
 import net.mercadosocial.moneda.features.membercard.data.MemberCardLocalDS
+import net.mercadosocial.moneda.features.onboarding.data.OnboardingLocalDS
 import net.mercadosocial.moneda.fixtures.LEGACY_USER_DATA_ENTITY_JSON
 import net.mercadosocial.moneda.fixtures.LEGACY_USER_DATA_PERSON_JSON
 import net.mercadosocial.moneda.testutil.TestEnvironment
@@ -28,7 +29,9 @@ class LegacyDataMigrationTest {
     private val sessionCacheDS = SessionCacheDS(env.settings, testJson)
     private val authRepository = AuthRepository(AuthRemoteDS(env.client), sessionCacheDS, env.sessionHolder, testApiEndpoint)
     private val memberCardLocalDS = MemberCardLocalDS(env.settings)
-    private val migration = LegacyDataMigration(legacyPrefs, nodeCacheDS, testJson, testApiEndpoint, authRepository, memberCardLocalDS)
+    private val onboardingLocalDS = OnboardingLocalDS(env.settings)
+    private val migration =
+        LegacyDataMigration(legacyPrefs, nodeCacheDS, testJson, testApiEndpoint, authRepository, memberCardLocalDS, onboardingLocalDS)
 
     /** Shape written by the legacy app (Gson over `model/Node.java`), trimmed. */
     private val legacyNavarra = """
@@ -70,25 +73,21 @@ class LegacyDataMigrationTest {
     @Test
     fun legacyVersionChangesRecordIsDropped() {
         legacyPrefs.putInt(LegacyDataMigration.LEGACY_LAST_VERSION_CHANGES_SEEN, 1002)
-        legacyPrefs.putBoolean("net.mercadosocial.moneda.shared_intro_seen_3", true)
 
         migration.migrate()
 
         assertFalse(legacyPrefs.hasKey(LegacyDataMigration.LEGACY_LAST_VERSION_CHANGES_SEEN))
-        assertEquals(true, legacyPrefs.getBooleanOrNull("net.mercadosocial.moneda.shared_intro_seen_3"))   // owned by U15
     }
 
     @Test
     fun legacyCategoriesAndEntitiesCachesAreDropped() {
         legacyPrefs.putString(LegacyDataMigration.LEGACY_CATEGORIES_SAVED, """[{"id":"a","name":"A"}]""")
         legacyPrefs.putString(LegacyDataMigration.LEGACY_ENTITIES_CACHE, """[{"id":"x","name":"X"}]""")
-        legacyPrefs.putBoolean("net.mercadosocial.moneda.shared_intro_seen_3", true)
 
         migration.migrate()
 
         assertFalse(legacyPrefs.hasKey(LegacyDataMigration.LEGACY_CATEGORIES_SAVED))
         assertFalse(legacyPrefs.hasKey(LegacyDataMigration.LEGACY_ENTITIES_CACHE))
-        assertEquals(true, legacyPrefs.getBooleanOrNull("net.mercadosocial.moneda.shared_intro_seen_3"))   // owned by U15
     }
 
     @Test
@@ -234,9 +233,64 @@ class LegacyDataMigrationTest {
         }
         prefs.putString(LegacyDataMigration.LEGACY_MEMBER_CARD_INTRO_SEEN, "yes")
 
-        LegacyDataMigration(prefs, nodeCacheDS, testJson, testApiEndpoint, authRepository, memberCardLocalDS).migrate()
+        LegacyDataMigration(prefs, nodeCacheDS, testJson, testApiEndpoint, authRepository, memberCardLocalDS, onboardingLocalDS).migrate()
 
         assertFalse(memberCardLocalDS.isIntroSeen())
         assertFalse(legacyPrefs.hasKey(LegacyDataMigration.LEGACY_MEMBER_CARD_INTRO_SEEN))
+    }
+
+    // --- Onboarding (U15, design D6) ---
+
+    @Test
+    fun legacyIntroCompletedSkipsTheOnboarding() {
+        legacyPrefs.putBoolean(LegacyDataMigration.LEGACY_INTRO_SEEN, true)
+
+        migration.migrate()
+
+        assertTrue(onboardingLocalDS.isCompleted())
+        assertFalse(legacyPrefs.hasKey(LegacyDataMigration.LEGACY_INTRO_SEEN))
+    }
+
+    @Test
+    fun legacyIntroNotCompletedKeepsTheOnboarding() {
+        legacyPrefs.putBoolean(LegacyDataMigration.LEGACY_INTRO_SEEN, false)
+
+        migration.migrate()
+
+        assertFalse(onboardingLocalDS.isCompleted())
+        assertFalse(legacyPrefs.hasKey(LegacyDataMigration.LEGACY_INTRO_SEEN))
+    }
+
+    @Test
+    fun noLegacyIntroFlagKeepsTheOnboarding() {
+        migration.migrate()
+
+        assertFalse(onboardingLocalDS.isCompleted())
+    }
+
+    @Test
+    fun unreadableLegacyIntroCompletedFlagIsDropped() {
+        val prefs = object : com.russhwolf.settings.Settings by legacyPrefs {
+            override fun getBoolean(key: String, defaultValue: Boolean): Boolean =
+                if (key == LegacyDataMigration.LEGACY_INTRO_SEEN) throw ClassCastException("String")
+                else legacyPrefs.getBoolean(key, defaultValue)
+        }
+        prefs.putString(LegacyDataMigration.LEGACY_INTRO_SEEN, "yes")
+
+        LegacyDataMigration(prefs, nodeCacheDS, testJson, testApiEndpoint, authRepository, memberCardLocalDS, onboardingLocalDS).migrate()
+
+        assertFalse(onboardingLocalDS.isCompleted())
+        assertFalse(legacyPrefs.hasKey(LegacyDataMigration.LEGACY_INTRO_SEEN))
+    }
+
+    @Test
+    fun legacyNodeAndCompletedIntroTogether() {
+        legacyPrefs.putString(LegacyDataMigration.LEGACY_CURRENT_NODE, legacyNavarra)
+        legacyPrefs.putBoolean(LegacyDataMigration.LEGACY_INTRO_SEEN, true)
+
+        migration.migrate()
+
+        assertEquals(3L, nodeCacheDS.getSelectedNode()?.id)
+        assertTrue(onboardingLocalDS.isCompleted())
     }
 }

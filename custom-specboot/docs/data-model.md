@@ -226,8 +226,9 @@ erDiagram
 1. **Node scoping**: every node-scoped record belongs to exactly one node. Changing the current node
    clears entities, categories, offers and news caches before showing the new node's content
    (legacy `App.clearContentCache()`), and moves FCM topics.
-2. **Node selection**: on first run, with no stored node, the user picks one (`Routes.NodeSelection`);
-   there is no default node (the legacy app defaulted to Madrid, `assets/data/node_mad.json`). Users
+2. **Node selection**: on first run the onboarding (U15, `Routes.Onboarding`) ends on the node choice; it is
+   shown until completed once (Settings `onboarding_completed`, `OnboardingLocalDS`), and with the onboarding
+   completed but no stored node the node page is shown alone (`Routes.NodeSelection`); there is no default node (the legacy app defaulted to Madrid, `assets/data/node_mad.json`). Users
    updating from the legacy app keep their `current_node` through the key migration (invariant 4).
 3. **Exactly one of** `person` / `entity` is set in a session; the session type decides which
    profile, member-card and favourites flows are available.
@@ -243,6 +244,7 @@ erDiagram
    Status: `current_node` → migrated to `NodeCacheDS` with its menu fields (a legacy node without
    `enabled_langs` counts as `["es"]`); `last_version_changes_seen`, `shared_categories_saved` and
    `shared_entities_cache` → dropped (removed; the first sync refills Room); `shared_user_data` → the session
-   (U7); `member_card_intro_seen` → `MemberCardLocalDS` when `true` (U11). All other keys: pending, owned by the
+   (U7); `member_card_intro_seen` → `MemberCardLocalDS` when `true` (U11); `shared_intro_seen_3` →
+   `OnboardingLocalDS` when `true` (U15). All other keys: pending, owned by the
    features not yet migrated.
 5. Room schema changes always bump the version with a commented `AutoMigration`; no destructive migration.

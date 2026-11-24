@@ -114,6 +114,8 @@ role:
 | `ic_info`, `ic_remove_filters_thin` | `ic_legacy_info`, `ic_remove_filter` |
 | `ic_entity_not_found`, `ic_offer_solid`, `ic_mes_v3_green`, `img_logo`, `ic_persons` | `ic_entity_not_found`, `img_offer_solid`, `img_mes_progress`, `img_logo_mes`, `ic_register_person` |
 | `bg_logo_mes_green.9.png` | `bg_node_blob` (nine-patch border removed) |
+| `ic_arrow_right` (the intro's next button) | `ic_intro_next` |
+| `ic_intro_0…5` (hdpi only) | `ic_intro_0…5` |
 
 ## Screens
 
@@ -130,9 +132,19 @@ titles under dividers; the social profiles; the bare version pinned at the botto
 **Bottom bar** (`BottomNavigationView`). A plain 56 dp row on `GreenLight`, no indicator: purple selected (14 sp
 bold), `TabUnselectedReadable` unselected (12 sp); the member-card icon always purple.
 
+**Onboarding** (`activity_intro`, `fragment_intro_item`, `IntroTransformer`, U15). On the green gradient, below the
+`StatusBarStrip`: a 7-page `HorizontalPager`. Six slides: centred, 10 dp lower, a white 200 dp card (150 dp corners, 30
+dp padding) with the purple title (`titleMedium`) and, 30 dp below, the text (`bodyLarge`), then the slide image
+(137 × 160 dp, the hdpi PNG fitted) drawn 40 dp up over the card's bottom. While swiping, only the card is transformed:
+it stays in place and cross-fades (`graphicsLayer`, the legacy formula). Over the pager: the logo (`img_logo_mes`, 60 dp
+high, 60 dp from the top) on every slide but the first, and the round next button (40 dp `Green`, `GreenDark` pressed,
+the purple `ic_intro_next`, 60 dp from the bottom), not on the last page. The last page is the node page below.
+
 **Node selection** (`fragment_intro_last_item`, `view_select_mes`, `view_dialog_change_social_market`). First
-launch: "Selecciona Mercado Social" and the `NodeButton`s centred on `GreyInfo`, no toolbar. From the drawer: a
-`MesAlertDialog` with the scrolling selector, the purple logout warning and "ATRÁS".
+launch, as the onboarding's last page or alone (`IntroStartPage`): on the green gradient, no toolbar, centred 40 dp from
+the sides, "¿Comenzamos?" (`titleMedium`, purple), "Selecciona Mercado Social" and the `NodeButton`s, then the
+"¡Comenzar!" `MesButton` 10 dp below; a tap highlights a node and "¡Comenzar!" confirms it. From the drawer: a
+`MesAlertDialog` with the scrolling selector, the purple logout warning and "ATRÁS"; a tap selects at once.
 
 **Entities** (`row_entity`, `fragment_entities_list`, `fragment_filter_entities`). Rows 230 dp, edge to edge:
 the photo, and a `TransBlackEntities` band with the name (Comfortaa Bold 20 sp) and the categories. Empty state:
@@ -232,6 +244,12 @@ Made without asking because they keep the look (contrast computed with the WCAG 
 | Google's map toolbar (directions, open in Google Maps) appeared on a marker tap | Not on the map; the detail's map button opens any maps app (U5) |
 | The map ignored the search text and categories: it reloaded the stored list | The map shows the list's entities: search results, categories and local filters (user decision, U5) |
 | Every marker was drawn, a dense blob in the city centre | Nearby markers are clustered into a count; a tap zooms in (user decision, U5) |
+| The intro ignored the back key (`onBackPressed` empty) | Back goes to the previous page; on the first slide it leaves the app, and the onboarding is shown again on the next launch (U15) |
+| The intro's last page meant to highlight the current node, but did it before the list had loaded, so nothing was highlighted | The stored node is highlighted (U15) |
+| The intro's node list showed a bare error text, with no retry and no empty state | The app's selector: `UnknownErrorView` with retry, and the empty text (U15) |
+| The intro's node list scrolled inside a 350 dp box and clipped its last node above "¡Comenzar!" | The whole page scrolls; every node is visible (U15) |
+| "Select a market" as a plain toast | The neutral legacy message (`MesSnackbarHost`, U15) |
+| The first-launch node page was drawn on `GreyInfo` (U1 / `ui-legacy-parity`) | The green gradient of `activity_intro` (U15) |
 
 ## Capturing the legacy app
 

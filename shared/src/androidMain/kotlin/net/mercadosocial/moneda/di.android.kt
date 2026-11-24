@@ -48,6 +48,7 @@ actual val platformModule: Module = module {
             apiEndpoint = get(),
             authRepository = get(),
             memberCardLocalDS = get(),
+            onboardingLocalDS = get(),
         )
     }
 }

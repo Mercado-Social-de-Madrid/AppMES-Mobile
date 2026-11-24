@@ -170,4 +170,23 @@
     <!-- Profile (U9), written for the app (the legacy system chooser had no texts): Basque review -->
     <string name="take_photo">Argazkia atera</string>
     <string name="choose_from_gallery">Galeriatik aukeratu</string>
+
+    <!-- Onboarding (U15, legacy intro.xml and strings.xml) -->
+    <string name="title_intro_0">Kaixo!</string>
+    <string name="title_intro_1">Gara</string>
+    <string name="title_intro_2">Hemen ahal izango duzu</string>
+    <string name="title_intro_3">Sarbidea izango duzu</string>
+    <string name="title_intro_4">Izango duzu</string>
+    <string name="title_intro_5">Baliatzeko</string>
+    <string name="text_intro_0">Ongi etorri Gizarte Merkatuaren aplikaziora</string>
+    <string name="text_intro_1">ekonomia soziala eta solidarioa sustatzen duen sarea</string>
+    <string name="text_intro_2">Gizarte Merkatuaren erakundeak eta haien eskaintzak aurkitzea</string>
+    <string name="text_intro_3">Gizarte Merkatuaren azken berriak eta deialdietara</string>
+    <string name="text_intro_4">zure bazkide txartel digitalera sarbidea</string>
+    <string name="text_intro_5">GEMeko erakundeen abantailak eta deskontuak</string>
+    <string name="intro_start">Hasten gara?</string>
+    <string name="go_to_entities_list">Hasi!</string>
+    <string name="select_market">Aukeratu zein merkatutara sartu nahi duzun</string>
+    <string name="logo_mes">Merkatu sozialaren logotipoa</string>
+    <string name="next_intro_screen">Hurrengo sarrerako pantaila</string>
 </resources>

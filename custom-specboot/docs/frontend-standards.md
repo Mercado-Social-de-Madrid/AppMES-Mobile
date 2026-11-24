@@ -101,6 +101,15 @@ wide windows; use window size classes when a layout needs to adapt.
   stays composed and the indicator or error view is drawn over it: a map that leaves composition loses its camera.
   Symbol-layer text uses a font read from the loaded style, never the library default (UI traps). Pattern:
   `EntitiesMapView.kt`.
+- **Pagers** (legacy `ViewPager`): Foundation's `HorizontalPager`; the current page is screen state
+  (`rememberPagerState`), not ViewModel state. A legacy `PageTransformer` becomes a `graphicsLayer` on the transformed
+  view with `offset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction` (the legacy `position`
+  with the opposite sign) and the page width from the pager's `onSizeChanged`. Overlays shown on some pages (a logo, a
+  "next" button) sit over the pager in a `Box`, decided by a pure function of the page tested on the host. Pattern:
+  `OnboardingContent`.
+- A column that must be **centred while it fits and scroll past that** cannot use `verticalScroll` +
+  `Arrangement.Center` (the scroll measures its content with no maximum height): wrap it in `BoxWithConstraints` and
+  give the scrolled column `heightIn(min = maxHeight)`. Pattern: `IntroStartPage`.
 - A `UiAction` that opens something needing localized text (a `mailto:` subject and body) carries the data
   (address, member id); the screen builds the text with `getString` and opens it with `tryOpenUri`, reporting a
   failure back (`onLinkNotOpened`). Patterns: `OpenBenefitMail`, `OpenDeletionMail`.
@@ -153,6 +162,9 @@ wide windows; use window size classes when a layout needs to adapt.
   comma-separated list ran only the first class (2026-11-23). On a device that must keep the test package installed
   (MIUI, UI traps): `adb install -r -t shared/build/outputs/apk/androidTest/shared-androidTest.apk`, then
   `adb shell am instrument -w [-e class <Class>] net.mercadosocial.moneda.shared.test/androidx.test.runner.AndroidJUnitRunner`.
+- The Android back key cannot be sent from a common UI test: put the decision (which page back goes to, or null to
+  let the system leave) in a pure function tested on the host, wire it with `AppBackHandler`, and check the key by hand
+  on a device (pattern: `onboardingBackTarget`).
 - A composable that wraps a native view needing the main thread (the MapLibre map) is UI-tested in inspection mode:
   `CompositionLocalProvider(LocalInspectionMode provides true)` makes it draw its placeholder, so the test covers
   the composables around it (pattern: `EntitiesMapUiTest`); the view itself is checked by hand on a device.
@@ -223,6 +235,16 @@ the environment it was verified against.
   (`includeFontPadding`); and SinkinSans' natural line is 1.0 em, not 1.2 → the theme's SinkinSans styles use
   `lineHeight = size + 5` with `Trim.None` (doc 09, "Line height"). A one-off text with its own `lineHeight`
   needs the same.
+- **A centred legacy card comes out a few dp short and off-centre** (2026-11-24, Android 11 phone, the intro's card)
+  → the theme's `size + 5` line height still leaves a single SinkinSans line about 4 dp (17 sp) and a 15 sp block about
+  3 dp shorter than Android's `includeFontPadding` → where a container's size or centring is compared, add the missing
+  vertical padding to its texts (2 dp for a 17 sp title, 1.5 dp for a 15 sp block) and re-measure.
+- **uiautomator says `selected="false"` on a selected Compose node** (2026-11-24) → the dump does not read Compose's
+  `selected` semantics → verify a selection from a screenshot or a UI test (`assertIsSelected`).
+- **A legacy screen that only shows on a clean install** (2026-11-24, the legacy intro) → instead of `pm clear`, back up
+  the legacy debug app's `shared_prefs/<package>_preferences.xml` through `run-as`, remove only the flag's line, push it
+  back with the app stopped, capture, and restore the backup (check it with `md5sum`). The same works for the new app's
+  `mes_settings.xml`. Ask the user first: it changes app data on the device.
 - **Material components are bigger than their AppCompat originals** (2026-11-23) → `TopAppBar` 64 dp (legacy
   56), `OutlinedTextField` 56 dp (legacy `EditText` about 42), `AlertDialog` wraps its content (legacy: the
   screen less 26 dp each side) → use the `shared/ui/legacy` components, which set the legacy sizes, and measure
