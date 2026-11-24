@@ -53,7 +53,7 @@ fun Navigation(viewModel: NavigationViewModel = koinViewModel()) {
         entryProvider = entryProvider {
             onboardingEntries(backStack, onCompleted = viewModel::onIntroDone)
             nodesEntries(backStack, onNodeSelected = viewModel::onNodeSelected)
-            homeEntries(backStack, onNodeSelected = viewModel::onNodeSelected)
+            homeEntries(backStack, onNodeSelected = viewModel::onNodeSelected, onLanguageSelected = viewModel::onLanguageSelected)
             newsEntries(backStack)
             entitiesEntries(backStack)
             offersEntries(backStack)

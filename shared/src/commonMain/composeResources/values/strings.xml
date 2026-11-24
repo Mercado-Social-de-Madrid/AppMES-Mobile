@@ -10,6 +10,10 @@
     <!-- Nodes -->
     <string name="select_mes">Selecciona Mercado Social</string>
     <string name="change_social_market">Cambiar Mercado Social</string>
+    <string name="change_language">Cambiar idioma</string>
+    <!-- The language dialog's names, the same in both languages (legacy langs.xml, U16) -->
+    <string name="language_name_es">Castellano</string>
+    <string name="language_name_eu">Euskara</string>
     <string name="nodes_empty">No hay ningún Mercado Social disponible.</string>
     <!-- News -->
     <string name="news_mes">Noticia del MES</string>

@@ -20,6 +20,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import mes_mobile_app.shared.generated.resources.Res
 import mes_mobile_app.shared.generated.resources.about_app
+import mes_mobile_app.shared.generated.resources.change_language
 import mes_mobile_app.shared.generated.resources.change_social_market
 import mes_mobile_app.shared.generated.resources.contact
 import mes_mobile_app.shared.generated.resources.email
@@ -70,6 +71,7 @@ import mes_mobile_app.shared.generated.resources.ic_drawer_email
 import mes_mobile_app.shared.generated.resources.ic_drawer_social_market
 import mes_mobile_app.shared.generated.resources.ic_drawer_web
 import mes_mobile_app.shared.generated.resources.ic_gallery_right
+import mes_mobile_app.shared.generated.resources.ic_legacy_language
 import mes_mobile_app.shared.generated.resources.ic_legacy_swap
 import mes_mobile_app.shared.generated.resources.ic_legacy_whats_new
 import mes_mobile_app.shared.generated.resources.img_drawer_avatar
@@ -85,6 +87,7 @@ data class DrawerActions(
     val onOpenLink: (String) -> Unit = {},
     val onEmailClick: (String) -> Unit = {},
     val onChangeNodeClick: () -> Unit = {},
+    val onChangeLanguageClick: () -> Unit = {},
     val onWhatsNewClick: () -> Unit = {},
 )
 
@@ -117,6 +120,7 @@ fun AppDrawer(model: DrawerModel, actions: DrawerActions, modifier: Modifier = M
                     }
                 }
                 DrawerItem(stringResource(Res.string.change_social_market), Res.drawable.ic_legacy_swap, actions.onChangeNodeClick)
+                DrawerItem(stringResource(Res.string.change_language), Res.drawable.ic_legacy_language, actions.onChangeLanguageClick)
 
                 if (model.showContact) {
                     SectionTitle(stringResource(Res.string.contact))

@@ -248,3 +248,8 @@ erDiagram
    `OnboardingLocalDS` when `true` (U15). All other keys: pending, owned by the
    features not yet migrated.
 5. Room schema changes always bump the version with a commented `AutoMigration`; no destructive migration.
+6. **App language** (U16) is platform state, not a Settings key: AppCompat's `autoStoreLocales` file below Android
+   13 (the legacy app's own, read back by `MainActivity`), the system's per-app locale on 13+ (`LocaleManager`), and
+   the app's `AppleLanguages` default on iOS. With no choice, the phone's language when it is `es` or `eu`, otherwise
+   `es` (`resolveAppLanguage`), on both platforms. The content language and the stored content
+   scope (`last_content_scope`) follow from it with the node's fallback.

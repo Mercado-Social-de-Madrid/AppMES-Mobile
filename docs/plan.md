@@ -11,7 +11,7 @@ incrementally, replicating the architecture of the Festiverso KMP project (`~/KM
 | 0b. Validate spec with a real feature in `:shared` | ✅ Android (2026-11-20) — News + Nodes built, 89 host + 7 device tests, verified on emulators (Android 8.1 and 15); ⏳ iOS needs a Mac |
 | 1. Inventory of the Java app | ✅ Inventory written (2026-11-20, `docs/migration/inventory.md`); decisions in §7, all questions settled |
 | 2. Release pipeline (internal testing track) | ⬜ Not started |
-| 3. Feature-by-feature migration to parity | 🔄 U1 app shell (2026-11-20, `migrate-app-shell`), U2 + U3 categories and entities list (2026-11-21, `migrate-entities-list`) U4 entity detail (2026-11-21, `migrate-entity-detail`), U6 offers and Highlighted (2026-11-22, `migrate-offers`) and U7 + U8 login, session and registration (2026-11-23, `migrate-session`) done on Android; U0–U8 rebuilt with the legacy look (2026-11-23, `ui-legacy-parity`) U11 member card (2026-11-23, `migrate-member-card`) and U12 member check (2026-11-24, `migrate-member-check`) and U9 profile (2026-11-24, `migrate-profile`) done on Android; U10 favourites parked (2026-11-24, not defined yet); U5 map (2026-11-24, `migrate-map`) done on Android (checked on a phone); U15 onboarding (2026-11-24, `migrate-onboarding`) done on Android (checked on a phone); next U16 language picker |
+| 3. Feature-by-feature migration to parity | 🔄 U1 app shell (2026-11-20, `migrate-app-shell`), U2 + U3 categories and entities list (2026-11-21, `migrate-entities-list`) U4 entity detail (2026-11-21, `migrate-entity-detail`), U6 offers and Highlighted (2026-11-22, `migrate-offers`) and U7 + U8 login, session and registration (2026-11-23, `migrate-session`) done on Android; U0–U8 rebuilt with the legacy look (2026-11-23, `ui-legacy-parity`) U11 member card (2026-11-23, `migrate-member-card`) and U12 member check (2026-11-24, `migrate-member-check`) and U9 profile (2026-11-24, `migrate-profile`) done on Android; U10 favourites parked (2026-11-24, not defined yet); U5 map (2026-11-24, `migrate-map`) done on Android (checked on a phone); U15 onboarding (2026-11-24, `migrate-onboarding`) done on Android (checked on a phone); U16 language picker (2026-11-24, `migrate-language-picker`) done on Android (checked on a phone and an Android 15 emulator); next U18 app update notice |
 | 4. Parity release replacing the legacy app | ⬜ Not started |
 
 ### Done so far
@@ -152,9 +152,13 @@ When every unit is done:
    bundle it), then the map: tiles, attribution, pan and zoom, the clusters and their counts, the marker bubble and
    the detail, the camera kept on return. U15: the onboarding pager on iOS (swipe, the cards' cross-fade, the logo, the next
    button, no back key), the last page's choose-then-confirm, and a member-card link opened over the onboarding.
+   U16: the drawer's "Cambiar idioma" and its dialog, the switch to Basque in place (texts and content, on the home
+   screen, which returns to "Entidades"), Basque after a relaunch (`AppleLanguages`), the app's language page in
+   iOS Settings (`CFBundleLocalizations`) and a change made there. Risk (design D5): if `NSLocale.preferredLanguages`
+   does not follow a new `AppleLanguages` value until a relaunch, the in-place switch fails; its fallback (a
+   "restart the app" notice) changes the spec, so it goes to the user.
 2. Phase 2: signing and the Play internal testing track.
-3. Continue Phase 3 with U16 (in-app language picker), then U18 (app update notice), following the order in the
-   inventory §4. U10 (favourites, the only user of
+3. Continue Phase 3 with U18 (app update notice), following the order in the inventory §4. U10 (favourites, the only user of
    `PUT consumer/`) is parked until the feature is defined (2026-11-24); its planned change `migrate-favourites`
    keeps the legacy analysis, the server's observed fields and the decisions so far.
 4. Check the entities list's scrolling on real hardware: the emulators render in software, so U3 could not

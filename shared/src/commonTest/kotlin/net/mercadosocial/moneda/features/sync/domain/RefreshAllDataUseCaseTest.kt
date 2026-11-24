@@ -151,7 +151,7 @@ class RefreshAllDataUseCaseTest {
     fun languageChangeClearsStoredContentBeforeSyncing() = runTest {
         nodesRepository.selectNode(navarra)
         useCase()
-        env.languageProvider.language = "eu"
+        env.languageProvider.current = "eu"
         env.handler = { request ->
             if (request.url.encodedPath.endsWith("/nodes/")) respondJson(NODES_JSON)
             else respondJson("{}", HttpStatusCode.NotFound)
@@ -188,7 +188,7 @@ class RefreshAllDataUseCaseTest {
     fun appLanguageNotEnabledByTheNodeKeepsTheScope() = runTest {
         nodesRepository.selectNode(madrid)
         useCase()
-        env.languageProvider.language = "eu"                       // Madrid only enables "es" → content stays "es"
+        env.languageProvider.current = "eu"                       // Madrid only enables "es" → content stays "es"
         env.handler = { respondJson("{}", HttpStatusCode.NotFound) }
 
         useCase()

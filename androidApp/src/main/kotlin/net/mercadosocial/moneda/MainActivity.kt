@@ -2,15 +2,20 @@ package net.mercadosocial.moneda
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
 import net.mercadosocial.moneda.shared.navigation.DeepLinkHolder
 import org.koin.android.ext.android.inject
 import android.graphics.Color
 import androidx.activity.SystemBarStyle
 
-class MainActivity : ComponentActivity() {
+/**
+ * An `AppCompatActivity` so AppCompat applies and stores the per-app language below Android 13 (U16, design D2):
+ * it reads back the language stored by the legacy app and by the language dialog, and recreates this activity when
+ * the language changes.
+ */
+class MainActivity : AppCompatActivity() {
 
     private val deepLinkHolder: DeepLinkHolder by inject()
 

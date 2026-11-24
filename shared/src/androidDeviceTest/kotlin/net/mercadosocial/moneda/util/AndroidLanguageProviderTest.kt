@@ -2,6 +2,7 @@ package net.mercadosocial.moneda.util
 
 import android.app.LocaleManager
 import android.content.Context
+import android.content.res.Resources
 import android.os.Build
 import android.os.LocaleList
 import androidx.appcompat.app.AppCompatDelegate
@@ -15,7 +16,7 @@ import kotlin.test.assertEquals
 
 /**
  * Runs on a device, on both paths of [AndroidLanguageProvider]: `LocaleManager` (Android 13+) and
- * `AppCompatDelegate` (below 13). Run it on an API 33+ and an API < 33 emulator.
+ * `AppCompatDelegate` (below 13). Run it on an API 33+ and an API < 33 device.
  */
 @RunWith(AndroidJUnit4::class)
 class AndroidLanguageProviderTest {
@@ -36,16 +37,26 @@ class AndroidLanguageProviderTest {
     @After
     fun reset() = setAppLanguage("")
 
+    /** Design D8: with no per-app language, the system language when supported, otherwise Spanish. */
     @Test
-    fun noPerAppLanguageMeansSpanish() {
+    fun noPerAppLanguageFollowsTheSystemLanguage() {
         setAppLanguage("")
-        assertEquals("es", provider.currentLanguage())
+        val system = Resources.getSystem().configuration.locales[0].language
+        assertEquals(if (system == "eu") "eu" else "es", provider.currentLanguage())
     }
 
     @Test
     fun basqueIsRead() {
         setAppLanguage("eu-ES")
         assertEquals("eu", provider.currentLanguage())
+    }
+
+    @Test
+    fun setLanguageIsReadBackAtOnce() {
+        instrumentation.runOnMainSync { provider.setLanguage("eu") }
+        assertEquals("eu", provider.currentLanguage())
+        instrumentation.runOnMainSync { provider.setLanguage("es") }
+        assertEquals("es", provider.currentLanguage())
     }
 
     @Test

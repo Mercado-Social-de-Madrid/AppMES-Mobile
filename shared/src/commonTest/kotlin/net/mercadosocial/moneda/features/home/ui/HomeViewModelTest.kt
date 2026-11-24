@@ -35,7 +35,7 @@ class HomeViewModelTest : ViewModelTest() {
 
     /** A version without notes by default, so the update dialog stays out of the way. */
     private fun viewModel(appInfo: FakeAppInfo = FakeAppInfo(versionName = "5.0.0", versionCode = 2000)) =
-        HomeViewModel(graph.nodesRepository, WhatsNewUseCase(WhatsNewCacheDS(whatsNewSettings), appInfo), appInfo, savedState, graph.authRepository)
+        HomeViewModel(graph.nodesRepository, WhatsNewUseCase(WhatsNewCacheDS(whatsNewSettings), appInfo), appInfo, savedState, graph.authRepository, graph.env.languageProvider)
 
     private suspend fun ReceiveTurbine<HomeViewModel.UiState>.awaitUntil(predicate: (HomeViewModel.UiState) -> Boolean): HomeViewModel.UiState {
         var state = awaitItem()
@@ -206,6 +206,40 @@ class HomeViewModelTest : ViewModelTest() {
         }
         viewModel(appInfo).state.test {
             assertNull(awaitUntil { it.drawer != null }.whatsNew)           // not again on the next start
+        }
+    }
+
+    /** Spec `app-language`, "Current language checked" and "Dismiss without choosing". */
+    @Test
+    fun languageDialogOpensWithTheCurrentLanguageAndCloses() = runTest {
+        select(fixtureNode("mad"))
+        graph.env.languageProvider.current = "eu"
+        val viewModel = viewModel()
+
+        viewModel.state.test {
+            assertNull(awaitUntil { it.drawer != null }.languageDialog)
+            viewModel.onChangeLanguageClick()
+            assertEquals(LanguageDialog(selected = "eu"), awaitUntil { it.languageDialog != null }.languageDialog)
+            viewModel.onLanguageDialogDismissed()
+            assertNull(awaitUntil { it.languageDialog == null }.languageDialog)
+        }
+    }
+
+    /** Spec `app-language`, "Language chosen in the system settings": the dialog reads the language when it opens. */
+    @Test
+    fun languageDialogShowsALanguageChangedOutsideTheApp() = runTest {
+        select(fixtureNode("mad"))
+        val viewModel = viewModel()
+
+        viewModel.state.test {
+            viewModel.onChangeLanguageClick()
+            assertEquals(LanguageDialog(selected = "es"), awaitUntil { it.languageDialog != null }.languageDialog)
+            viewModel.onLanguageDialogDismissed()
+            awaitUntil { it.languageDialog == null }
+
+            graph.env.languageProvider.current = "eu"
+            viewModel.onChangeLanguageClick()
+            assertEquals(LanguageDialog(selected = "eu"), awaitUntil { it.languageDialog != null }.languageDialog)
         }
     }
 

@@ -7,7 +7,11 @@ import net.mercadosocial.moneda.features.nodes.domain.Node
 import net.mercadosocial.moneda.shared.navigation.Routes
 
 /** The home screen hosts the tabs (the Highlighted and entities lists included); details and other screens are pushed above it. */
-fun EntryProviderScope<NavKey>.homeEntries(backStack: NavBackStack<NavKey>, onNodeSelected: (Node) -> Unit) {
+fun EntryProviderScope<NavKey>.homeEntries(
+    backStack: NavBackStack<NavKey>,
+    onNodeSelected: (Node) -> Unit,
+    onLanguageSelected: (String) -> Unit,
+) {
     entry<Routes.Home> {
         HomeScreen(
             onNewsClick = { backStack.add(Routes.NewsDetail(id = it.id)) },
@@ -19,6 +23,7 @@ fun EntryProviderScope<NavKey>.homeEntries(backStack: NavBackStack<NavKey>, onNo
             onScanMemberClick = { backStack.add(Routes.MemberScanner) },
             onMemberIdClick = { city -> backStack.add(Routes.MemberIdEntry(city)) },
             onNodeSelected = onNodeSelected,
+            onLanguageSelected = onLanguageSelected,
         )
     }
 }

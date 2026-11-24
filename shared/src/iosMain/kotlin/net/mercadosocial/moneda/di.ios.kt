@@ -20,6 +20,7 @@ import net.mercadosocial.moneda.util.SecureStorage
 import net.mercadosocial.moneda.features.profile.domain.IosImageProcessor
 import net.mercadosocial.moneda.features.profile.domain.ImageProcessor
 import org.koin.core.module.Module
+import org.koin.dsl.bind
 import org.koin.dsl.module
 import platform.Foundation.NSUserDefaults
 
@@ -28,7 +29,7 @@ actual val platformModule: Module = module {
     single<HttpClientEngine> { Darwin.create() }
     single<ObservableSettings> { NSUserDefaultsSettings(NSUserDefaults.standardUserDefaults) }
     single<SecureStorage> { IosSecureStorage() }
-    single<LanguageProvider> { IosLanguageProvider() }
+    single { IosLanguageProvider() } bind LanguageProvider::class     // MainViewController observes its language
     single<AppInfo> { IosAppInfo() }
     single<MapLauncher> { IosMapLauncher() }
     single<MailAppLauncher> { IosMailAppLauncher() }
