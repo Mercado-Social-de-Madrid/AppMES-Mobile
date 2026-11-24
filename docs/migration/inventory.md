@@ -5,8 +5,8 @@ taken on 2026-11-20 at commit `3438e39` (versionName 4.8.0, versionCode 1002). I
 per-feature migration loop of `docs/plan.md` (Phase 3). Product and library decisions taken on
 2026-11-20 are in section 7, and the settled questions are listed in section 8.
 
-`<host>` below is the Mercado Social server host, the same value as `InstanceConfig.BASE_URL`; its value
-is not written in docs.
+`<host>` below is the Mercado Social site's host: in production the host of both `baseUrl` and `publicUrl` in the
+git-ignored `instance.properties` (doc 05); its value is not written in docs.
 
 ## 0. Overview
 
@@ -45,7 +45,7 @@ U13 (invitations) and U14 (fediverse) were removed from the product and are list
 | U9 | Profile | `ProfileActivity`, `ProfilePresenter`, `UserInteractor` | `consumer/` (GET, PUT), `provider/` (GET), `profile_image/` (PUT) | Person: edit name, surname and NIF. Entity: read-only. Profile photo from camera or gallery, resized to 400 px wide, EXIF rotation applied, JPEG, sent as base64. Logout from the profile screen. `PUT consumer/` carries the authorization TODO (7.8). **Remove the temporary "Cerrar sesión" link from the drawer header** (added by `ui-legacy-parity` until this unit brings the profile's logout) | ⬜ |
 | U10 | Favourites | `EntitiesPresenter` (fav part), `EntitiesAdapter` | `PUT consumer/` (`fav_entities`) | Toggle a favourite in the list; saved locally at once and sent to the server when the screen pauses; **persons only** (entities keep local favourites). Same `PUT consumer/` TODO as U9 | ⬜ |
 | U11 | Member card | `MemberCardFragment`, `MemberCardPresenter` | none (session data) | Requires login; shows name, member type (entity / intercoop / consumer), member id, date and profile photo; QR of `https://<host>/socia/?city=<node shortname>&member_id=<id>`; "inactive member" banner; one-time intro dialog | ✅ `migrate-member-card` (2026-11-23, Android; iOS pending a Mac). Built from the stored account and the selected node, no request; QR code with QRose, on the public site from the instance config (`PUBLIC_URL`, as the legacy hard-coded production URL). **Deliberate differences:** a login returns to the tab it started from, so from the card to the card (user decision; the legacy app always opened Entities); the inactive banner follows the server's latest `is_active` (user decision; the legacy app read `inactive`, which the start refresh dropped, so it always showed active after a restart); no member number → the legacy "no member data" text instead of "Número de socia: null" and its QR code; no sign-up date (the legacy line was always hidden); contrast fixes (type label, number, banner) and a white quiet zone around the QR code (doc 09); the profile photo opens the "coming soon" profile until U9. The entities' scan menu and member id check are U12 |
-| U12 | Member check | `MemberCheckHelper`, `MemberCardFragment` (scan menu, manual id), `MainPresenter.checkIntentUriReceived` | `member_status/?city=&member_id=` | **Entities only**: scan a member's QR (camera, 7.5), or type a member id; also opened from the `/socia/` App Link. Other App Links (`/qr…`, moved from U1) → dialog offering to open the URL in the browser. Both need the manifest intent filters, the App Link host from git-ignored config, and iOS associated domains. Result dialog active/inactive; 404 → "member id not found". Not logged in as an entity → explanatory dialog | ⬜ |
+| U12 | Member check | `MemberCheckHelper`, `MemberCardFragment` (scan menu, manual id), `MainPresenter.checkIntentUriReceived` | `member_status/?city=&member_id=` | **Entities only**: scan a member's QR (camera, 7.5), or type a member id; also opened from the `/socia/` App Link. Other App Links (`/qr…`, moved from U1) → dialog offering to open the URL in the browser. Both need the manifest intent filters, the App Link host from git-ignored config, and iOS associated domains. Result dialog active/inactive; 404 → "member id not found". Not logged in as an entity → explanatory dialog | ✅ `migrate-member-check` (2026-11-24, Android; iOS without links, pending a Mac). Scanner (EasyQRScan behind `QrScanner`), typed id, `member_status/` and the `/socia` App Link, the check as a dialog entry over any screen. Instance config moved to `instance.properties` (user decision): Gradle generates `InstanceConfig` and the manifest's link host. **Deliberate differences:** `/qr` links no longer caught (user decision: the 2023-removed payment codes, 404 on the site); iOS universal links deferred (user decision: no `apple-app-site-association` yet); a blank id is not sent (500 on the server); the scanner keeps scanning after a non-member code; failures shown in the check dialog instead of toasts; toolbar buttons described "Comprobar socia" / "Introduce número de socia"; the camera permission flow is the library's (no rationale dialog) |
 | U15 | Onboarding | `IntroActivity`, `IntroItemFragment`, `IntroLastItemFragment`, `IntroTransformer` | none | Six slides (`intro.xml`, es + eu) shown until completed once | ⬜ |
 | U16 | In-app language picker | `MainActivity.showChangeLanguagePicker` | — | es / eu; on change: clear content caches, move push topics, apply the locale | ⬜ (content side done in Phase 0b) |
 | U17 | Push notifications | `MyFirebaseMessagingService`, `BaseActivity.processNotification`, `Notification`, `App.updateFirebaseTopics*` | FCM topics | Topics `<shortname>_news_<lang>` and `<shortname>_offers_<lang>`, lang = content language; moved on node or language change. Data payload: `type` (`news`/`offers`), `id`, `title`, `message`, `proveedora` (offers), `event=notification`. Foreground → dialog with "see more"; background → system notification on channel `channel_payments_notifs` that opens the detail. The FCM token is **never sent to the server** (topics only) | ⬜ |
@@ -127,14 +127,14 @@ approved KMP library.
 
 | Capability | Legacy | Unit | Plan |
 |---|---|---|---|
-| Camera QR scanning | zxing `IntentIntegrator`, `CaptureActivity` (portrait) | U12 | `QrScanner` composable over EasyQRScan (7.5) |
+| Camera QR scanning | zxing `IntentIntegrator`, `CaptureActivity` (portrait) | U12 | `QrScanner` composable over EasyQRScan (7.5) ✅ U12 |
 | QR generation | QRGen bitmap | U11 | QRose (common) |
 | Map with markers | Google Maps SDK + API key (`google_geo_apikey`, git-ignored `secret.xml`) | U5 | MapLibre Compose (common); no API key (7.3) |
 | Open a location in a maps app | `maps.google.com` URL | U4 | `MapLauncher` (7.2) |
 | Camera / gallery image | EasyImage, EXIF rotation, resize to 400 px | U9 | FileKit + common resize (or platform `ImageResizer`) |
 | Runtime permissions | Dexter: `CAMERA`, `POST_NOTIFICATIONS` | U9, U12, U17 (U6's notification prompt moved to U17) | moko-permissions |
 | Push notifications | FCM service, notification channel, foreground broadcast | U17 | KMPNotifier; keep channel id `channel_payments_notifs` |
-| App Links | `https://<host>/socia/…` (autoVerify) and `https://<host>/qr…` | U12 | Manifest intent filters + iOS associated domains; parsed by `parseDeepLink` (doc 04) |
+| App Links | `https://<host>/socia/…` (autoVerify) and `https://<host>/qr…` | U12 | Manifest intent filters + iOS associated domains; parsed by `parseDeepLink` (doc 04) ✅ U12: `/socia` only, host from `instance.properties`; `/qr` dropped; iOS deferred |
 | Open mail / web | `Intent.ACTION_SENDTO` / `ACTION_VIEW` | U1, U4, U7 | `LocalUriHandler` with `mailto:` / `https:`; the mail app's inbox through `MailAppLauncher` (U7) |
 | Web content | WebView with JavaScript | U1 | In-app browser as Compose's `UriHandler` (`rememberAppUriHandler`, 7.4) ✅ |
 | Per-app language | `AppCompatDelegate.setApplicationLocales` + `autoStoreLocales` | U16 | `LanguageProvider` (done) + a setter per platform; see 5.3 |
@@ -157,7 +157,7 @@ flowchart LR
     U7 --> U10[U10 Favourites]
     U3 --> U10
     U7 --> U11[U11 Member card ✅]
-    U11 --> U12[U12 Member check]
+    U11 --> U12[U12 Member check ✅]
     U1 --> U15[U15 Onboarding]
     U1 --> U16[U16 Language picker]
     U1 --> U18[U18 App update notice]
@@ -178,11 +178,13 @@ Proposed order (each step usable on its own):
 5. ✅ **U7 Login/session + U8 Registration**: the session (token in `SecureStorage`, account in Settings), its
    refresh, logout, expiry and the legacy session migration (5.2); the first platform service for the mail app.
 6. ✅ **U11 Member card** (2026-11-23): the card from the stored account, its QR code (QRose) and the account's
-   active state. Next: **U12 Member check**, then **U9 Profile**, **U10 Favourites**.
-7. **U5 Map**, **U15 Onboarding**, **U16 Language picker**, **U18 App update notice**.
-8. **U17 Push** last among features: it needs the news and offer detail routes and deep links, opens an
+   active state.
+7. ✅ **U12 Member check** (2026-11-24): the scanner, the typed id, `member_status/`, the `/socia` App Link and the
+   instance config in `instance.properties`. Next: **U9 Profile**, then **U10 Favourites**.
+8. **U5 Map**, **U15 Onboarding**, **U16 Language picker**, **U18 App update notice**.
+9. **U17 Push** last among features: it needs the news and offer detail routes and deep links, opens an
    offer by id (`offers/{id}`) and asks for the notification permission (moved from U6).
-9. Crash reporting before the first release (7.7).
+10. Crash reporting before the first release (7.7).
 
 ## 5. Data compatibility
 
@@ -232,8 +234,9 @@ token" as logged out and clear it.
 - **FCM topic subscriptions** live with the Firebase installation and survive the update; U17 must
   re-subscribe idempotently to the current topics.
 - **Notification channel** `channel_payments_notifs`: reuse the id so users keep their channel settings.
-- **App Links** for `/socia/` and `/qr` must stay in the new manifest; the server's `assetlinks.json`
-  must keep matching the package and signing key (not checked here).
+- **App Links**: `/socia/` is in the new manifest (U12; its host from `instance.properties`); `/qr` was dropped (user
+  decision, 2026-11-24). The server's `assetlinks.json` names `net.mercadosocial.moneda` (checked 2026-11-23) and must
+  keep matching the release signing key.
 - **Signing key and versionCode**: same key, versionCode above 1002 (`devops.md`).
 - **WorkManager**: the legacy update-check work (section 1, "Removed").
 
@@ -250,7 +253,7 @@ recorded from the live API, as in Phase 0b) for the rules below.
 | U7 | ✅ Pinned (`AuthMappersTest`, `AuthRepositoryTest`, `LoginViewModelTest`, `ChangeNodeUseCaseTest`, `NavigationViewModelTest`, `LegacyDataMigrationTest`, `HomeViewModelTest`, `EntityDetailViewModelTest`): wrong credentials (HTTP 400) → the localized legacy text, other server messages as sent; a failed login keeps no session; account data without a token counts as logged out and is cleared; a node change logs out (the same node keeps it); the profile refresh keeps the guest fields; the legacy session (Gson `Data`) migrates; the member number in the benefit subject |
 | U10 | Favourites sent only for persons; local save at once, server update on pause |
 | U11 | ✅ Pinned (`MemberCardRulesTest`, `ApiEndpointTest`, `AuthMappersTest`, `MemberCardViewModelTest`, `LegacyDataMigrationTest`, `HomeViewModelTest`): QR URL `<public URL>socia/?city=<shortname>&member_id=<id>`, whatever server the app talks to; member type (entity → provider whatever its intercoop flag, then intercoop, then consumer); no or a blank member id → no number and no QR code; active state from `is_active`, else `!inactive`, else kept; the intro flag and its legacy migration (an unreadable value dropped); a login keeps the selected tab |
-| U12 | URL parsing (missing `city` or `member_id` → "invalid link"; other hosts rejected); 404 → "member id not found" |
+| U12 | ✅ Pinned (`MemberLinkTest`, `DeepLinksTest`, `MemberCheckRepositoryTest`, `MemberCheckViewModelTest`, `MemberCheckKoinTest`, `NavigationViewModelTest`, `HomeViewModelTest`): member links (https, the public site's host, `/socia` or `/socia/…`; missing or blank `city` / `member_id` → "invalid link"; other hosts and paths, `/qr` included, not member links; the card's own code is valid); deep link → the check over home or node selection; `member_status/` request and 404 → "member id not found"; only entities check; the two ViewModel parameters by position |
 | U17 | Topic names per node and content language; move on node/language change; payload parsing (`type`, `id`, `title`, `message`, `proveedora`) |
 | U18 | Version comparison per numeric component; dismissal remembered per store version (7.6) |
 | U9 | Image resize to 400 px width with EXIF rotation |
@@ -335,8 +338,9 @@ text with htmlconverter from `composeResources` strings (es + eu), not in a WebV
 **Decision: EasyQRScan**, wrapped in our own `QrScanner` composable (`onCode: (String) -> Unit`) so
 it can be swapped. Its Android side uses Google's ML Kit, which is free but not open source; if the app
 must be fully open source (for example for F-Droid), use the own implementation with zxing-cpp instead,
-behind the same `QrScanner`. Check that its Android dependency is the bundled ML Kit model (works without
-Play Services) and that 0.7.x works with CMP 1.12 when U12 starts.
+behind the same `QrScanner`. Checked in U12 (2026-11-24): 0.7.2 depends on the bundled ML Kit model
+(`com.google.mlkit:barcode-scanning`, no Play Services) and runs with CMP 1.12.1; its native code makes the universal
+APK 23 MB larger (about 5–6 MB per device from a Play app bundle).
 
 ### 7.6 App update notice: Festiverso's logic, improved
 

@@ -15,6 +15,7 @@ import mes_mobile_app.shared.generated.resources.no_app_to_open_link
 import mes_mobile_app.shared.generated.resources.welcome
 import net.mercadosocial.moneda.features.auth.data.AuthRepository
 import net.mercadosocial.moneda.features.auth.domain.Account
+import net.mercadosocial.moneda.features.auth.domain.AccountType
 import net.mercadosocial.moneda.features.home.domain.WhatsNewUseCase
 import net.mercadosocial.moneda.features.nodes.data.NodesRepository
 import net.mercadosocial.moneda.features.nodes.domain.Node
@@ -78,6 +79,10 @@ class HomeViewModel(
         val drawer: DrawerModel? = null,
         val whatsNew: WhatsNewDialog? = null,
         val messages: List<UserMessage> = emptyList(),
+        /** An entity is logged in: the card tab shows the member check buttons (spec `member-check`). */
+        val canCheckMembers: Boolean = false,
+        /** The selected node's shortname: the node a typed member id is checked in. */
+        val nodeShortname: String? = null,
     )
 
     val state: StateFlow<UiState> =
@@ -90,6 +95,8 @@ class HomeViewModel(
                 drawer = node?.let { drawerFor(it, appInfo.versionName).copy(account = account) },
                 whatsNew = dialog,
                 messages = messages,
+                canCheckMembers = account?.type == AccountType.Entity,
+                nodeShortname = node?.shortname,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState())
 

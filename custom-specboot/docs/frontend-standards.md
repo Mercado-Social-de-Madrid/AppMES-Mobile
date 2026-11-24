@@ -46,7 +46,7 @@ There is no web frontend.
   icons). Read `docs/architecture/09-legacy-ui.md` first: it maps each legacy style to a token or component and
   records the UX fixes. Use the legacy components in `shared/ui/legacy/` (`MesButton`, `CircleIconButton`,
   `MesTitleBand`, `SectionBanner`, `greenGradientBackground`, `WhiteCard`, `FramedCard`, `UnderlinedTextField`,
-  `BoxedTextField`, `LegacySwitch`, `MesProgress`, `MesAlertDialog`, `MesDialogButton`, `MesTopBar`, `NodeButton`,
+  `BoxedTextField`, `LegacySwitch`, `MesProgress`, `MesAlertDialog`, `MesDialogPanel`, `MesDialogButton`, `MesTopBar`, `NodeButton`,
   `MesSnackbarHost`); a raw Material component is only used where none exists, styled with the tokens. Minor
   legacy UX/accessibility problems are fixed keeping the look and recorded in doc 09; important ones go to the
   user. No dark theme until it is decided.
@@ -76,6 +76,13 @@ wide windows; use window size classes when a layout needs to adapt.
   stored**; stored data is always shown. A list that merges several synced contents applies this to what it lists
   (after its own filters, such as "current offers only"), and shows the failure of any of its contents
   (pattern: `HighlightedViewModel`; the merge rule is a pure domain function, `mergeHighlighted`).
+- A dialog that can open over any screen (a deep link's result) is a **dialog entry** of the back stack
+  (`DialogSceneStrategy`, doc 04 "Dialog entries") drawn with `MesDialogPanel`, never a `MesAlertDialog` (its scene
+  already is a window). Steps that lead to it (a scanner, a form dialog) replace themselves with it, so closing it
+  returns to where the user started. Pattern: `memberCheckEntries`.
+- The camera QR scanner is `shared/ui/QrScanner(onCode)` (EasyQRScan, permission handling included): `onCode`
+  returns true to stop. A screen using it parses each code in its ViewModel and reports a rejected code once per
+  distinct value (the camera reads the same code many times a second). Pattern: `MemberScannerViewModel`.
 - Work that must outlive a screen (changing node and its sync) runs in `NavigationViewModel`: an entry's
   ViewModel is cleared when the entry leaves the back stack. The entry receives it as a callback.
 - A message that must outlive the screen that caused it (the login's "Welcome!", shown after the login entry has
@@ -116,7 +123,9 @@ wide windows; use window size classes when a layout needs to adapt.
 - Compose UI tests (`runComposeUiTest`, `org.jetbrains.compose.ui:ui-test`) live in `shared/src/composeUiTest/kotlin`,
   compiled into the device and iOS test source sets only (doc 06). They drive a stateless `XContent(state, actions)`
   with a hand-built state, find nodes by visible text or content description (a `testTag` constant only for nodes
-  with neither), and run with `./gradlew :shared:connectedAndroidDeviceTest`. What a node shows but no text or
+  with neither), and run with `./gradlew :shared:connectedAndroidDeviceTest`. A text field without a label or
+  placeholder is found with `onNode(hasSetTextAction())`: a tag on `BoxedTextField` sits on its outer box, which
+  cannot take text input. What a node shows but no text or
   description exposes (what a QR code encodes) goes in a custom `SemanticsPropertyKey` asserted with
   `SemanticsMatcher.expectValue` (pattern: `MemberCardQrTextKey`); screen readers do not read custom keys.
 - Run one device-test class with `-Pandroid.testInstrumentationRunnerArguments.class=<fully.qualified.Class>`: a
@@ -192,6 +201,16 @@ the environment it was verified against.
   56), `OutlinedTextField` 56 dp (legacy `EditText` about 42), `AlertDialog` wraps its content (legacy: the
   screen less 26 dp each side) → use the `shared/ui/legacy` components, which set the legacy sizes, and measure
   any new one against the legacy capture.
+- **The emulator camera cannot be aimed at a QR code** (2026-11-24, Android 15 and 8.1, `virtualscene` back camera)
+  → `adb emu virtualscene-image wall|table <png>` sets the scene's posters, but they are not in the camera's view
+  and neither `adb emu rotate` nor the sensor commands move it → check the scanner's permission flow and preview on
+  the emulator; an actual decode needs a real device. Test the parsing of codes with host tests.
+- **App crashes opening an entry whose ViewModel gets a `null` parameter** (2026-11-24) → Koin cannot inject a null
+  parameter (`NoDefinitionFoundException … java.lang.String`) → pass non-null values (blank for "missing"), and take
+  several same-typed parameters by position: `viewModel { (a: String, b: String) -> X(a, b, get()) }`, pinned by a
+  test that resolves the real module with `parametersOf`.
+- **A test that reads a ViewModel's first state fails on a device only** (2026-11-24) → the device answered the
+  fake request before the assertion → assert the final state with Turbine, not `state.value` right after creation.
 - **Planting legacy preferences** to test `LegacyDataMigration` on a debug build:
   `adb push file.xml /data/local/tmp/` then
   `adb shell run-as net.mercadosocial.moneda cp /data/local/tmp/file.xml shared_prefs/net.mercadosocial.moneda_preferences.xml`.

@@ -45,6 +45,10 @@ class AuthRepository(
 
     fun isLoggedIn(): Boolean = sessionHolder.authToken.value != null && sessionCacheDS.getAccount() != null
 
+    /** The logged-in account now (null without a token), for one-shot decisions such as who may check a member. */
+    fun currentAccount(): Account? =
+        if (sessionHolder.authToken.value == null) null else sessionCacheDS.getAccount()?.toDomainAccount(apiEndpoint.mediaUrl)
+
     /** Stores the session on success: the account first, then the token, so no token is ever seen without its account. */
     suspend fun login(username: String, password: String): ApiResult<Account> =
         when (val result = authRemoteDS.login(username, password)) {

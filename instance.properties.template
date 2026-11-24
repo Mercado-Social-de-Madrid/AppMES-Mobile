@@ -1,0 +1,18 @@
+# Instance configuration. Copy this file to instance.properties (git-ignored) at the repository root and fill in
+# both values. Gradle generates InstanceConfig (Kotlin) from it and puts the public site's host in the Android
+# manifest. Never commit instance.properties and never copy its values into docs, issues or logs.
+
+# The server the app talks to, ending with "/": http(s). The API lives under "api/v2/" and media under "media/".
+# It may point at a test server while developing.
+baseUrl=
+
+# Public website of this Social Market instance: an https site root ending with "/", with no path (member card
+# links are <publicUrl>socia/…, the path the App Links and the scanner expect). Unlike baseUrl, which may point at a test
+# server, this is always the production site, because other people's phones read it:
+# - member card QR codes encode <publicUrl>socia/?city=<node>&member_id=<id>, and the member check (in this app and
+#   in the legacy one) only accepts codes of this site;
+# - the site must serve a socia/ page (shown when the code is scanned without the app) and, for the app to open the
+#   code itself, .well-known/assetlinks.json (Android) and .well-known/apple-app-site-association (iOS) naming this
+#   app (App Links).
+# It may equal baseUrl when the API and the website share a host. A fork sets its own site here.
+publicUrl=

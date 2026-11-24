@@ -13,9 +13,13 @@ import net.mercadosocial.moneda.testutil.AppGraph
 import net.mercadosocial.moneda.testutil.FakeAppInfo
 import net.mercadosocial.moneda.testutil.TEST_BASE_URL
 import net.mercadosocial.moneda.testutil.ViewModelTest
+import net.mercadosocial.moneda.testutil.testJson
 import mes_mobile_app.shared.generated.resources.Res
 import mes_mobile_app.shared.generated.resources.welcome
 import net.mercadosocial.moneda.shared.ui.UiError
+import net.mercadosocial.moneda.features.auth.data.LoginResponse
+import net.mercadosocial.moneda.features.auth.data.toStoredAccount
+import net.mercadosocial.moneda.fixtures.LOGIN_ENTITY_JSON
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -272,6 +276,26 @@ class HomeViewModelTest : ViewModelTest() {
             graph.authRepository.login("persona@example.org", "secret")
             val loggedIn = awaitUntil { it.drawer?.account != null && it.messages.isNotEmpty() }
             assertEquals(HomeTab.MemberCard, loggedIn.selectedTab)
+        }
+    }
+
+    /** Spec `member-check`, "Member check entry points" (U12). */
+    @Test
+    fun onlyAnEntityCanCheckMembers() = runTest {
+        select(fixtureNode("mad"))
+        val viewModel = viewModel()
+        val entity = testJson.decodeFromString<LoginResponse>(LOGIN_ENTITY_JSON).data!!.toStoredAccount("entidad@example.org")!!
+
+        viewModel.state.test {
+            assertFalse(awaitUntil { it.drawer != null }.canCheckMembers)              // logged out
+            graph.authRepository.login("persona@example.org", "secret")
+            assertFalse(awaitUntil { it.drawer?.account != null }.canCheckMembers)    // a person
+            viewModel.onLogout()
+            awaitUntil { it.drawer?.account == null }
+            graph.authRepository.storeSession("TEST_API_KEY", entity)
+            assertTrue(awaitUntil { it.canCheckMembers }.canCheckMembers)            // an entity
+            viewModel.onLogout()
+            assertFalse(awaitUntil { !it.canCheckMembers }.canCheckMembers)          // follows a logout
         }
     }
 }

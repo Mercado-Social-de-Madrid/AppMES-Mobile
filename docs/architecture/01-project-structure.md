@@ -32,7 +32,7 @@ Root package: `net.mercadosocial.moneda` (mirrors Festiverso's `coop.simbiotica.
 net/mercadosocial/moneda/
 ├── App.kt                      # @Composable App() { AppTheme { Navigation() } }
 ├── AppConfig.kt                # AppConfig(isDebug) passed in by each entry point
-├── InstanceConfig.kt           # git-ignored BASE_URL and PUBLIC_URL (template: InstanceConfigTemplate.kt.txt)
+├── (InstanceConfig)            # generated into build/generated/instanceConfig from the root instance.properties (doc 05)
 ├── di.kt                       # Koin modules + initKoin()
 ├── Platform.kt
 ├── api/
@@ -132,7 +132,7 @@ satisfy; `lifecycle-viewmodel-navigation3` 2.11.0 matches the project's lifecycl
 | Image cropping | Krop |
 | Share sheet | Calf (`calf-share`) |
 | QR generation | QRose (`io.github.alexzhirkevich:qrose`, in use since U11); it draws no quiet zone, so give the code a white margin (doc 09) |
-| QR scanning | EasyQRScan (`io.github.kalinjul.easyqrscan:scanner`) behind a `QrScanner` composable |
+| QR scanning | EasyQRScan (`io.github.kalinjul.easyqrscan:scanner`) behind a `QrScanner` composable (in use since U12; the bundled ML Kit model, no Play Services) |
 | Maps | MapLibre Compose (`org.maplibre.compose:maplibre-compose`) with OpenFreeMap tiles (pre-1.0: pin the version, read release notes on each bump) |
 | HTML → AnnotatedString | `be.digitalia.compose.htmlconverter` |
 | In-app browser (Android) | `androidx.browser` |

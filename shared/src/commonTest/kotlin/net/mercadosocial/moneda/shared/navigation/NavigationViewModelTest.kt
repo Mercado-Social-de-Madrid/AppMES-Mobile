@@ -16,6 +16,9 @@ import kotlinx.coroutines.withTimeout
 import net.mercadosocial.moneda.fixtures.PERSON_PROFILE_JSON
 import net.mercadosocial.moneda.testutil.respondJson
 import kotlin.test.assertFalse
+import net.mercadosocial.moneda.testutil.TEST_PUBLIC_URL
+import net.mercadosocial.moneda.testutil.testApiEndpoint
+import net.mercadosocial.moneda.fixtures.fixtureNode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -26,7 +29,7 @@ class NavigationViewModelTest : ViewModelTest() {
     private val graph = AppGraph()
     private val deepLinkHolder = DeepLinkHolder()
 
-    private fun viewModel() = NavigationViewModel(graph.nodesRepository, graph.refreshAllData, graph.changeNode, graph.env.sessionHolder, graph.authRepository, deepLinkHolder, graph.env.languageProvider)
+    private fun viewModel() = NavigationViewModel(graph.nodesRepository, graph.refreshAllData, graph.changeNode, graph.env.sessionHolder, graph.authRepository, deepLinkHolder, graph.env.languageProvider, testApiEndpoint)
 
     @Test
     fun firstLaunchStartsOnNodeSelectionWithoutSyncing() = runTest {
@@ -175,6 +178,22 @@ class NavigationViewModelTest : ViewModelTest() {
 
         assertEquals(NavigationViewModel.UiAction.None, viewModel.action.value)
         assertNull(deepLinkHolder.pending.value)
-        assertNull(parseDeepLink("https://example.org/unknown"))
+        assertNull(parseDeepLink("https://example.org/unknown", TEST_PUBLIC_URL, hasNode = false))
+    }
+
+    /** Spec `member-check`, "Member card links open the app": a link while the app runs (U12). */
+    @Test
+    fun memberLinkOpensTheCheckOverTheHome() = runTest {
+        graph.nodesRepository.selectNode(fixtureNode("mad"))
+        val viewModel = viewModel()
+
+        val url = testApiEndpoint.memberCardUrl(city = "ara", memberId = "1234")
+        deepLinkHolder.onDeepLink(url)
+
+        assertEquals(
+            NavigationViewModel.UiAction.OpenDeepLink(listOf(Routes.Home, Routes.MemberCheck(city = "ara", memberId = "1234"))),
+            viewModel.action.value,
+        )
+        assertNull(deepLinkHolder.pending.value)
     }
 }

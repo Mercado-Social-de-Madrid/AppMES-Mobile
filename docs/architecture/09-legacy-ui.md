@@ -85,6 +85,7 @@ Fonts are in `composeResources/font/`; their licences (Apache 2.0, SIL OFL 1.1) 
 | `SwitchCompat` | `LegacySwitch` (display only; the row is the toggle) |
 | `ProgressMES` (turning `ic_mes_v3_green`) | `MesProgress` (`LoadingIndicator` uses it) |
 | AppCompat `AlertDialog` (upper-case purple buttons; the screen width less 26 dp each side) | `MesAlertDialog` (same width; not capped in landscape, which was not checked), `MesDialogButton` |
+| The same dialog, as a back-stack entry (Navigation 3 `DialogSceneStrategy`, whose scene already is a dialog window) | `MesDialogPanel` (same look, no window of its own; an optional icon before the title, as `setIcon`) |
 | `toolbar.xml` | `MesTopBar` (`TopBarNavigation`); `AppScaffold` uses the same colours and title style. Both 56 dp high (`LegacyToolbarHeight`, not Material's 64), the title 16 dp further in after a navigation icon (72 dp, `contentInsetStartWithNavigation`) |
 | `colorPrimaryDark` status bar | `StatusBarStrip` (drawn above every toolbar and on toolbar-less screens; `MainActivity` sets white status-bar icons and a black navigation bar) |
 | `row_mes_item` (`bg_logo_mes_green` blob: the text plus 10 dp, at least the nine-patch's 145 × 48 dp) | `NodeButton` |
@@ -160,6 +161,13 @@ type label on orange and the number; 20 dp below, the inactive banner, the QR co
 fit, otherwise the QR code and the logo shrink 4 : 1 (the QR code not below 200 dp, the card scrolling past that).
 The intro is a `MesAlertDialog`.
 
+**Member check** (`menu/member_card.xml`, zxing's capture screen, `EditTextDialog`, `MemberCheckHelper`'s dialogs).
+For an entity, the card tab's toolbar shows the scan icon (32 dp, the action menu's maximum) and the check icon
+(24 dp), white. The scanner: the standard scaffold with "Comprobar socia" and a back arrow, the camera full-screen and
+"Enfoca al código QR de la socia" in white on a 60 % black band at the bottom. The typed id, the progress, the result
+(the 25 dp green check or red cross before "Socia ACTIVA" / "Socia INACTIVA") and the messages are `MesDialogPanel`s
+over the screen below; message texts in `bodyMedium`, as the other dialogs.
+
 **Other states.** Loading is `MesProgress`; errors are grey `TextBase` text and a retry pill; dialogs are
 `MesAlertDialog`.
 
@@ -184,6 +192,10 @@ Made without asking because they keep the look (contrast computed with the WCAG 
 | Member card number: `grey` `#807F7F` on white (3.99:1) | `GreyReadable` (5.08:1) |
 | "Socia INACTIVA" banner: white on `red` `#FF0000` (4.00:1) | `RedDark` `#D10000` background (5.66:1) |
 | QR code without a quiet zone (QRose draws none; the legacy ZXing bitmap had a 4-module border), so the inactive banner touched it | A 10 % white margin a side (about 4 modules) |
+| Member check toolbar buttons described "Buscar" (the scan) and "Comprobar" (the typed id), which did not say what they do | "Comprobar socia" and "Introduce número de socia" (legacy strings) |
+| Member check failures as toasts after the progress dialog | Shown in the check dialog itself, with "ATRÁS" (a dialog entry cannot show the home's snackbar) |
+| The typed-id dialog's "Aceptar"/"Cancelar" hard-coded in Spanish | Localized "COMPROBAR"/"CANCELAR"; a blank id is marked "Campo obligatorio" and keeps the focus (the server failed with 500 on it) |
+| The zxing scanner closed on any code, valid or not | It keeps scanning after a code that is not a member card, saying "El enlace no es válido" once per code |
 
 ## Capturing the legacy app
 

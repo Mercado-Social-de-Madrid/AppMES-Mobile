@@ -81,6 +81,9 @@ Shared infrastructure: `api/` (`ApiEndpoint`, `HttpClientFactory`, `ApiWrapper`)
   hide failures with `runCatching`.
 - Mappers are pure top-level extensions in `data_mappers.kt` (`toDbX`, `toDomainX`, `toCacheX`,
   `toRequest`) using named arguments.
+- A one-shot server question (a member check, a text search) is a repository method returning `ApiResult<Domain>`
+  with no storage: it is never cached and never synced. A request that the server answers with 500 on an empty value
+  is guarded before it is sent.
 - Use cases only for multi-repository flows (`RefreshAllDataUseCase`, `ChangeNodeUseCase`…).
 
 ## Auth Pattern
@@ -135,7 +138,9 @@ topics (FCM), QR scanning, maps, image picking. `expect/actual` only for Room's 
   are labelled as such. Responses that need an account are captured once from the **test server** with test
   credentials kept outside the repository (`~/TestKeys/.mes-test.env`, read in the shell, never printed), then
   sanitized: personal values replaced, the token a placeholder, both hosts and every credential grepped for
-  before writing.
+  before writing. An endpoint whose success answer is personal data (a member's status) is only probed with made-up ids
+  (its error shapes); its success fixtures are synthetic, built from the legacy model, and say so. A body that was not
+  kept from a probe is labelled "representative".
 - Work a ViewModel starts in `init` (a refresh, a sync) runs on the client's thread: don't read
   `TestEnvironment.requests` or storage right after creating it. Wait for a signal from the fake server (a
   `CompletableDeferred` completed in `handler`, awaited with a real-time timeout), or make that request fail when

@@ -136,4 +136,20 @@
     <string name="accept">Onartu</string>
     <string name="profile_image">Profil irudia</string>
     <string name="member_card_qr">Bazkide txartelaren QR kodea</string>
+    <!-- Member check (U12), from the legacy app unless noted -->
+    <string name="need_access_camera_scan_qr">Zure mugikorraren kamerara sartzeko baimena behar da kodea eskaneatzeko</string>
+    <string name="checking_member">Bazkidea egiaztatzen: %1$s</string>
+    <string name="member_status_x">Bazkidea %1$s</string>
+    <string name="active">AKTIBOA</string>
+    <string name="inactive">INAKTIBOA</string>
+    <string name="member_id_x">Bazkide zenbakia: %1$s</string>
+    <string name="member_id_not_found">Ez da bazkide zenbakia aurkitu</string>
+    <string name="not_logged_member_check_message">Erregistratutako erakundeek bakarrik egiaztatu dezakete bazkide baten egoera</string>
+    <string name="understood">Ulertuta</string>
+    <string name="enter_member_id">Sartu bazkide zenbakia</string>
+    <string name="check">Egiaztatu</string>
+    <string name="focus_qr_code_member">Bazkidearen QR kodea fokatu</string>
+    <string name="mes_check_member">Bazkidea egiaztatu</string>
+    <!-- Written for the app (no legacy text): Basque review -->
+    <string name="open_settings">Ezarpenak ireki</string>
 </resources>

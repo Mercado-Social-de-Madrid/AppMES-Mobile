@@ -487,15 +487,27 @@ screen needs it.
 
 Navigation 3 has no built-in deep-link handling: the app turns a URL into a back stack.
 
-- `shared/navigation/DeepLinks.kt`: `fun parseDeepLink(url: String): List<Routes>?` maps each supported
-  URL (member-check `/socia/` links, news and offers) to the back stack to show, e.g. `[Home, ProductDetail(id)]`.
-  Unknown URLs return `null` and are ignored.
+- `shared/navigation/DeepLinks.kt`: `fun parseDeepLink(url: String, publicUrl: String, hasNode: Boolean): List<Routes>?`
+  maps each supported URL to the back stack to show, e.g. `[Home, MemberCheck(city, memberId)]` for a member card
+  link of the instance's public site (U12; `[NodeSelection, …]` when no node is chosen yet). News and offer links
+  come with their units. Unknown URLs return `null` and are ignored.
 - `DeepLinkHolder` (`single`, no dependencies) holds the pending URL. Entry points feed it: Android from
   `MainActivity` (`onCreate` and `onNewIntent`, App Links with `autoVerify`), iOS from `onOpenURL` via a
   Kotlin `handleDeepLink(url)` function (Universal Links). Doc 05 shows the entry points.
 - `NavigationViewModel` consumes it and emits `OpenDeepLink`.
-- `parseDeepLink` is covered by tests. The concrete URLs are defined when the features that own them are
-  migrated.
+- `parseDeepLink` is covered by tests (`DeepLinksTest`). The other URLs are defined when the features that own them
+  are migrated.
+
+### Dialog entries
+
+A dialog that can open over any screen (a deep link's result, for instance) is a back-stack entry drawn as a dialog:
+`NavDisplay(sceneStrategies = listOf(DialogSceneStrategy()))` and the entry's
+`metadata = DialogSceneStrategy.dialog(DialogProperties(usePlatformDefaultWidth = false))`. The scene already is a
+dialog window, so its content is a `MesDialogPanel` (doc 09), not a `MesAlertDialog`, which would open a second
+window. Back and an outside tap pop the entry. Pattern: `memberCheckEntries` (the scanner and the typed-id dialog
+replace themselves with the check, so closing the result shows the screen they were opened from). An entry's
+ViewModel parameters are passed non-null and, when several share a type, taken by position in an explicit
+`viewModel { (a: String, b: String) -> … }` definition: Koin cannot inject a null parameter.
 
 ---
 

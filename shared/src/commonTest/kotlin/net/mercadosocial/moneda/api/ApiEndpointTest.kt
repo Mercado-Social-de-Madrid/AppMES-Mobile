@@ -49,7 +49,8 @@ class ApiEndpointTest {
 
     @Test
     fun emptyOrMalformedPublicUrlIsRejected() {
-        listOf("", "/", "https://", "https://example.org", "http://example.org/").forEach { bad ->
+        // A path would make the instance's own card codes unreadable by its scanner and App Links (U12 review).
+        listOf("", "/", "https://", "https://example.org", "http://example.org/", "https://example.org/app/").forEach { bad ->
             val error = assertFailsWith<IllegalArgumentException>(bad) { ApiEndpoint(baseUrl = TEST_BASE_URL, publicUrl = bad) }
             assertTrue("PUBLIC_URL" in error.message.orEmpty())
             assertFalse(bad.isNotEmpty() && bad != "/" && bad in error.message.orEmpty())      // the value is not printed

@@ -23,6 +23,12 @@ sealed interface Routes : NavKey {
     @Serializable data class EntityGallery(val photoUrls: List<String>, val page: Int) : Routes
     /** The detail reads the stored offer by [id] (spec `offers`). */
     @Serializable data class OfferDetail(val id: String) : Routes
+    /** Member check (U12): the full-screen camera scanner. */
+    @Serializable data object MemberScanner : Routes
+    /** Member check: the "type a member id" dialog; [city] is the selected node's shortname. */
+    @Serializable data class MemberIdEntry(val city: String) : Routes
+    /** Member check dialog over the screen below; null or blank values come from an invalid link ("not valid"). */
+    @Serializable data class MemberCheck(val city: String?, val memberId: String?) : Routes
 }
 
 /** On iOS route objects cannot be saved by reflection, so every route is registered here. */
@@ -38,6 +44,9 @@ val navSavedStateConfiguration = SavedStateConfiguration {
             subclass(Routes.EntityDetail::class, Routes.EntityDetail.serializer())
             subclass(Routes.EntityGallery::class, Routes.EntityGallery.serializer())
             subclass(Routes.OfferDetail::class, Routes.OfferDetail.serializer())
+            subclass(Routes.MemberScanner::class, Routes.MemberScanner.serializer())
+            subclass(Routes.MemberIdEntry::class, Routes.MemberIdEntry.serializer())
+            subclass(Routes.MemberCheck::class, Routes.MemberCheck.serializer())
         }
     }
 }

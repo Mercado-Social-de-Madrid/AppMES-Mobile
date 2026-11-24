@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import net.mercadosocial.moneda.api.ApiEndpoint
 import net.mercadosocial.moneda.features.auth.data.AuthRepository
 import net.mercadosocial.moneda.api.SessionHolder
 import net.mercadosocial.moneda.features.nodes.data.NodesRepository
@@ -24,6 +25,7 @@ class NavigationViewModel(
     private val authRepository: AuthRepository,
     deepLinkHolder: DeepLinkHolder,
     private val languageProvider: LanguageProvider,
+    private val apiEndpoint: ApiEndpoint,
 ) : ViewModel() {
 
     /** Node selection on first launch (no node selected yet), the home screen otherwise. Settings reads are synchronous. */
@@ -59,7 +61,8 @@ class NavigationViewModel(
         }
         viewModelScope.launch {
             deepLinkHolder.pending.filterNotNull().collect { url ->
-                parseDeepLink(url)?.let { _action.value = UiAction.OpenDeepLink(it) }
+                parseDeepLink(url, publicUrl = apiEndpoint.publicUrl, hasNode = nodesRepository.getSelectedNodeId() != null)
+                    ?.let { _action.value = UiAction.OpenDeepLink(it) }
                 deepLinkHolder.consume(url)
             }
         }

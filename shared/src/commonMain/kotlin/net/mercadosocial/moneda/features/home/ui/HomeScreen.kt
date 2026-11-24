@@ -48,6 +48,7 @@ import net.mercadosocial.moneda.features.news.domain.News
 import net.mercadosocial.moneda.features.offers.domain.Offer
 import net.mercadosocial.moneda.features.highlighted.ui.HighlightedScreen
 import net.mercadosocial.moneda.features.membercard.ui.MemberCardScreen
+import net.mercadosocial.moneda.features.membercheck.ui.MemberCheckTopBarActions
 import net.mercadosocial.moneda.shared.ui.AppBackHandler
 import net.mercadosocial.moneda.shared.ui.asString
 import net.mercadosocial.moneda.theme.AppTheme
@@ -120,6 +121,9 @@ fun HomeScreen(
     onLoginClick: () -> Unit,
     onRegisterClick: () -> Unit,
     onProfileClick: () -> Unit,
+    /** Member check (an entity on the card tab): the scanner, and the typed member id for the selected node. */
+    onScanMemberClick: () -> Unit,
+    onMemberIdClick: (city: String) -> Unit,
     /** A node chosen in the drawer's dialog; the caller changes it in an app-wide scope. */
     onNodeSelected: (Node) -> Unit,
 ) {
@@ -171,7 +175,15 @@ fun HomeScreen(
             overlay = { EntitiesFilterOverlay(open = entitiesPanelOpen, onOpenChange = { entitiesPanelOpen = it }) },
         )
         HomeTab.Highlighted -> HomeTabSpec(Res.string.highlighted)
-        HomeTab.MemberCard -> HomeTabSpec(Res.string.member_card)
+        HomeTab.MemberCard -> HomeTabSpec(
+            title = Res.string.member_card,
+            actions = {
+                val city = state.nodeShortname
+                if (state.canCheckMembers && city != null) {
+                    MemberCheckTopBarActions(onScanClick = onScanMemberClick, onMemberIdClick = { onMemberIdClick(city) })
+                }
+            },
+        )
     }
     HomeLayout(
         drawerState = drawerState,

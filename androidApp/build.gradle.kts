@@ -1,3 +1,6 @@
+import java.io.StringReader
+import java.net.URI
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -22,6 +25,15 @@ dependencies {
     debugImplementation(libs.compose.uiTooling)
 }
 
+// The App Link host (`/socia` member links) is the public site's host from instance.properties (doc 05); an empty
+// value here only happens when the file is missing, and then :shared:generateInstanceConfig fails with the reason.
+val publicHost: String = providers.fileContents(rootProject.layout.projectDirectory.file("instance.properties")).asText
+    .map { text ->
+        val publicUrl = Properties().apply { load(StringReader(text)) }.getProperty("publicUrl")?.trim().orEmpty()
+        runCatching { URI(publicUrl).host }.getOrNull().orEmpty()
+    }
+    .getOrElse("")
+
 android {
     namespace = "net.mercadosocial.moneda"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -32,6 +44,7 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "1.0"
+        manifestPlaceholders["publicHost"] = publicHost
     }
     packaging {
         resources {

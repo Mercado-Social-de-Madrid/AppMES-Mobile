@@ -90,6 +90,22 @@ module { includes(appModule(AppConfig(isDebug = true)), dataModule, viewModelsMo
   never with a global `extraTypes` entry, which would also hide a missing binding of that type elsewhere.
   `verify` always accepts `String` (e.g. `ApiEndpoint(baseUrl)`).
 
+### Instance configuration
+
+The instance's URLs live in the git-ignored `instance.properties` at the repository root (committed template
+`instance.properties.template`): `baseUrl` (the server the app talks to, http(s)) and `publicUrl` (the instance's
+public site: an https site root with no path, since member links are `<publicUrl>socia/…`, the path the App Link
+filter and the scanner expect). Nothing versioned holds a URL, so a fork configures its own.
+
+- `:shared:generateInstanceConfig` reads the file (`providers.fileContents`, configuration-cache safe), checks both
+  values and writes `object InstanceConfig { BASE_URL; PUBLIC_URL }` into `build/generated/instanceConfig`, a
+  `commonMain` source directory, so Android and iOS compile the same values. A missing file or key, or a malformed
+  value, fails the build with a message naming the key, never the value.
+- `androidApp/build.gradle.kts` reads the same file and sets `manifestPlaceholders["publicHost"]`, the host of
+  `MainActivity`'s `/socia` App Link filter.
+- `ApiEndpoint` checks both values again at startup (doc 02).
+- In a build script, `java.util…` resolves to the `java` extension: import `java.util.Properties` and friends.
+
 ### `SessionHolder`
 
 Holds the session values the `HttpClient` needs. It depends only on `SecureStorage`, which avoids the

@@ -13,8 +13,10 @@ class ApiEndpoint(val baseUrl: String, val publicUrl: String) {
         require((baseUrl.startsWith("https://") || baseUrl.startsWith("http://")) && baseUrl.endsWith("/") && baseUrl.length > "http://".length + 1) {
             "InstanceConfig.BASE_URL must be an http(s) URL ending with \"/\""
         }
-        require(publicUrl.startsWith("https://") && publicUrl.endsWith("/") && publicUrl.length > "https://".length + 1) {
-            "InstanceConfig.PUBLIC_URL must be an https URL ending with \"/\" (App Links need https)"
+        // A site root: member card codes are `<site>/socia/…`, which the App Link filter and the parser expect.
+        require(publicUrl.startsWith("https://") && publicUrl.endsWith("/") && publicUrl.length > "https://".length + 1 &&
+            publicUrl.removePrefix("https://").removeSuffix("/").none { it == '/' }) {
+            "InstanceConfig.PUBLIC_URL must be an https site root ending with \"/\", with no path (App Links need https)"
         }
     }
 

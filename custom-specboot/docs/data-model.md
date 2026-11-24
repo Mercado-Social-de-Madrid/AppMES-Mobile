@@ -28,7 +28,7 @@ Settings) → domain model (`<X>`), per `docs/architecture/02-data-layer.md`.
 | News | `nodes/{n}/news/?limit=100`, `.../{id}/` | Room (`NewsEntity`) | News item published by the node ("novelty") |
 | Person (consumer) | `consumer/` (refreshes the stored account on start) | Settings (`StoredAccount`, U7) | Member consumer account |
 | Session | `login/` → `data` | `SecureStorage` (`auth_token` = `api_key`, through `SessionHolder`) + Settings (`session_account`: `StoredAccount`) | The token is the source of truth for "logged in": an account stored without it counts as logged out and is cleared (backups never hold `SecureStorage`) |
-| MemberStatus | `member_status/?city=&member_id=` | none (on demand) | Member-card validation result |
+| MemberStatus | `member_status/?city=&member_id=` (public: no token needed) | none (on demand, never stored) | Member check result: only `is_active` is used (U12) |
 | Device | — | — | Unused in the legacy app: the FCM token is never sent; push uses topics `<shortname>_news_<lang>` / `<shortname>_offers_<lang>` |
 
 ## Node
@@ -183,6 +183,11 @@ sends it (`consumer/` and `provider/` send `is_active` only); it keeps the guest
 `<PUBLIC_URL>socia/?city=<node shortname>&member_id=<member id>` (`ApiEndpoint.memberCardUrl`; `PUBLIC_URL` comes
 from the instance config, the production site whatever the server, as the legacy `URL_QR_MEMBER_CARD`); no QR
 code without a member id. The intro dialog's flag is Settings `member_card_intro_seen` (`MemberCardLocalDS`).
+
+**Member links** (U12): a member link is `https` on the public site's host with the path `/socia` or `/socia/…` and
+non-blank `city` (a node's shortname) and `member_id` (`parseMemberLink`); the card's code is one. `member_status/`
+(probed 2026-11-24): an unknown member or node answers `404` (HTML), a missing `member_id` answers `500`, so a blank
+id is never sent.
 
 ## Relationships
 

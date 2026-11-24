@@ -9,7 +9,9 @@ import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDe
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.navigation3.ui.NavDisplay
+import net.mercadosocial.moneda.features.membercheck.ui.memberCheckEntries
 import net.mercadosocial.moneda.features.auth.ui.authEntries
 import net.mercadosocial.moneda.features.entities.ui.entitiesEntries
 import net.mercadosocial.moneda.features.home.ui.homeEntries
@@ -41,6 +43,7 @@ fun Navigation(viewModel: NavigationViewModel = koinViewModel()) {
     NavDisplay(
         backStack = backStack,
         onBack = { backStack.removeLastOrNull() },
+        sceneStrategies = listOf(DialogSceneStrategy()),     // entries marked as dialogs draw over the one below
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),      // ViewModels are scoped to their entry
@@ -52,6 +55,7 @@ fun Navigation(viewModel: NavigationViewModel = koinViewModel()) {
             entitiesEntries(backStack)
             offersEntries(backStack)
             authEntries(backStack)
+            memberCheckEntries(backStack)
         },
     )
 }

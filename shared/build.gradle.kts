@@ -1,3 +1,5 @@
+import java.io.StringReader
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -8,6 +10,61 @@ plugins {
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room3)
+}
+
+/*
+ * Instance configuration (doc 05): the git-ignored `instance.properties` at the repository root (template
+ * `instance.properties.template`) holds this instance's URLs. They are generated into `InstanceConfig` for Kotlin,
+ * and `androidApp` reads the same file for the App Link host, so a fork configures its servers in one place.
+ * Messages name the key, never the value.
+ */
+val instancePropertiesFile = rootProject.layout.projectDirectory.file("instance.properties")
+val instancePropertiesText = providers.fileContents(instancePropertiesFile).asText.orElse("")
+val instanceConfigDir = layout.buildDirectory.dir("generated/instanceConfig/kotlin")
+val generateInstanceConfig = tasks.register("generateInstanceConfig") {
+    val text = instancePropertiesText
+    val outputDir = instanceConfigDir
+    inputs.property("instanceProperties", text)
+    outputs.dir(outputDir)
+    doLast {
+        val raw = text.get()
+        if (raw.isBlank()) {
+            throw GradleException(
+                "instance.properties is missing or empty at the repository root: copy instance.properties.template " +
+                    "and fill in baseUrl and publicUrl"
+            )
+        }
+        val props = Properties().apply { load(StringReader(raw)) }
+        fun value(key: String, httpsOnly: Boolean, rootOnly: Boolean = false): String {
+            val v = props.getProperty(key)?.trim().orEmpty()
+            val schemeOk = v.startsWith("https://") || (!httpsOnly && v.startsWith("http://"))
+            val rootOk = !rootOnly || v.substringAfter("://").removeSuffix("/").none { it == '/' }
+            if (!schemeOk || !v.endsWith("/") || v.substringAfter("://").length < 2 || !rootOk) {
+                val what = if (httpsOnly) "an https" else "an http(s)"
+                val root = if (rootOnly) " site root (no path)" else " URL"
+                throw GradleException("instance.properties: $key must be $what$root ending with \"/\" (see instance.properties.template)")
+            }
+            return v
+        }
+        fun literal(v: String) = "\"" + v.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$") + "\""
+        val baseUrl = value("baseUrl", httpsOnly = false)
+        val publicUrl = value("publicUrl", httpsOnly = true, rootOnly = true)    // member links are <site>/socia/…
+        val file = outputDir.get().file("net/mercadosocial/moneda/InstanceConfig.kt").asFile
+        file.parentFile.mkdirs()
+        file.writeText(
+            """
+            |// Generated from instance.properties by :shared:generateInstanceConfig. Do not edit; never commit.
+            |package net.mercadosocial.moneda
+            |
+            |object InstanceConfig {
+            |    /** The server the app talks to, ending with "/". The API lives under "api/v2/" and media under "media/". */
+            |    const val BASE_URL = ${literal(baseUrl)}
+            |    /** The instance's public website, ending with "/" (member card QR codes, App Links). */
+            |    const val PUBLIC_URL = ${literal(publicUrl)}
+            |}
+            |""".trimMargin()
+        )
+    }
 }
 
 kotlin {
@@ -49,6 +106,9 @@ kotlin {
     sourceSets {
         all {
             languageSettings.optIn("kotlin.time.ExperimentalTime")
+        }
+        commonMain {
+            kotlin.srcDir(generateInstanceConfig)              // InstanceConfig, generated from instance.properties
         }
         androidMain.dependencies {
             implementation(libs.compose.uiToolingPreview)
@@ -100,6 +160,7 @@ kotlin {
             implementation(libs.coil.network.ktor3)
             implementation(libs.htmlconverter)
             implementation(libs.qrose)
+            implementation(libs.easyqrscan)                    // camera QR scanner, only in shared/ui/QrScanner (inventory 7.5)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
