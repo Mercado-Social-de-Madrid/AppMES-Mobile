@@ -33,6 +33,10 @@ Shared infrastructure: `api/` (`ApiEndpoint`, `HttpClientFactory`, `ApiWrapper`)
 - Remote API: Mercado Social REST, base URL + `api/v2/`, built only by `ApiEndpoint`. Base URLs
   (production/debug) and the user-guide URL come from a git-ignored instance config
   (doc 08 #14) — the legacy equivalent is `ApiConfig.java`. Never hardcode or commit them.
+- Each instance setting (`instance.properties`, doc 05) has a documented empty key in `instance.properties.template`,
+  a check in the `generateInstanceConfig` Gradle task (the build fails with a message naming the key) and a const in
+  the generated `InstanceConfig`. A setting the app needs as a typed value gets a small domain class that validates it
+  in `init`, bound in `appModule` and injected, so tests pass their own value (pattern: `MapStyle`).
 - Almost every content endpoint is **node-scoped**: `nodes/{idNode}/providers/`, `.../categories/`,
   `.../news/`, `.../offers/`. RemoteDS methods take `nodeId` and build the path with `nodePath()`;
   repositories read it from `NodesRepository` (selected by the user on first launch and from the menu;

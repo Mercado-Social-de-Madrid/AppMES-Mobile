@@ -40,6 +40,7 @@
 
     <!-- entities (legacy texts) -->
     <string name="search">Bilatu</string>
+    <string name="map_list">Mapa - Zerrenda</string>
     <string name="with_benefits">Bazkideentzako abantailekin</string>
     <string name="with_badge">Ikurrarekin</string>
     <string name="categories">Kategoriak</string>

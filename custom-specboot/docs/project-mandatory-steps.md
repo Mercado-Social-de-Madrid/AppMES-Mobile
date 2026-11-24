@@ -51,8 +51,10 @@ Multiplatform, Android + iOS), beyond the generic ones in
   `entry<Routes.<X>>` in the feature's `ui/navigation.kt` (`<feature>Entries(backStack)`), called from `Navigation.kt`.
 - **Device data**: if the change replaces a legacy SharedPreferences key, state whether it is
   migrated or dropped (see `data-model.md` invariant 4) and test the migration.
-- **Secrets**: base URLs, API keys (Maps), `google-services.json` and iOS equivalents stay in
-  git-ignored files; add a template file when introducing a new one.
+- **Secrets**: base URLs, the map style URL, API keys, `google-services.json` and iOS equivalents stay in
+  git-ignored files; add a template file when introducing a new one. A new instance setting gets a documented
+  empty key in `instance.properties.template`, a check in `generateInstanceConfig` and an `InstanceConfig` const
+  (`backend-standards.md`, API Layer).
 
 ## Verification
 
@@ -66,7 +68,8 @@ Multiplatform, Android + iOS), beyond the generic ones in
 - **Visual comparison (screens)**: capture every new or changed screen in the new app and in the legacy
   app with comparable data, on the Android 8.1 emulator, and compare them side by side (doc 09, "Capturing the
   legacy app"). Every visible difference is a recorded fix or a user decision; anything else is fixed. Also
-  check Android 15 (insets), Basque (long labels) and the system dark mode (the app stays light).
+  check Android 15 (insets), Basque (long labels) and the system dark mode (the app stays light). A screen with the
+  map needs an arm device or an x86_64 emulator (no x86 MapLibre build, `frontend-standards.md` UI traps).
 - **Architecture check**: no `android.*` / `java.*` / `platform.*` imports in `commonMain`
   (`grep -rnE "^import (android|java|platform)\." shared/src/commonMain` prints nothing).
 

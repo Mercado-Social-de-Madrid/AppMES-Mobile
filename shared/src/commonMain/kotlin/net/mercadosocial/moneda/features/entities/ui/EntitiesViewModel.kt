@@ -23,6 +23,7 @@ import net.mercadosocial.moneda.features.categories.data.CategoriesRepository
 import net.mercadosocial.moneda.features.categories.domain.Category
 import net.mercadosocial.moneda.features.entities.data.ProvidersRepository
 import net.mercadosocial.moneda.features.entities.domain.EntitiesFilter
+import net.mercadosocial.moneda.features.entities.domain.MapStyle
 import net.mercadosocial.moneda.features.entities.domain.Provider
 import net.mercadosocial.moneda.features.entities.domain.applyLocalFilters
 import net.mercadosocial.moneda.features.entities.domain.inSessionOrder
@@ -39,7 +40,8 @@ import kotlin.random.Random
  * server's order. The applied filter and the order's seed are kept in [SavedStateHandle].
  *
  * The home entry, and with it this ViewModel, outlives a node change, so the filter and the seed are reset
- * here when the node id changes (doc 04, "Home screen").
+ * here when the node id changes (doc 04, "Home screen"). The list/map view (spec `entities-map`) is kept: it is also
+ * in [SavedStateHandle], so it survives tab switches and opening an entity, and a new session starts on the list.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class EntitiesViewModel(
@@ -47,13 +49,18 @@ class EntitiesViewModel(
     private val categoriesRepository: CategoriesRepository,
     nodesRepository: NodesRepository,
     private val refreshAllData: RefreshAllDataUseCase,
+    private val mapStyle: MapStyle,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
     companion object {
         private const val SEED = "seed"
         private const val FILTER = "filter"
+        private const val VIEW = "view"
     }
+
+    /** What the tab shows: the list or the map of the same entities (legacy `SCREEN_ENTITIES_TYPE_LIST` / `_MAP`). */
+    enum class EntitiesView { List, Map }
 
     data class UiState(
         val loading: Boolean = false,
@@ -63,6 +70,9 @@ class EntitiesViewModel(
         val filter: EntitiesFilter = EntitiesFilter(),
         /** The node's categories, for the panel. */
         val categories: List<Category> = emptyList(),
+        val view: EntitiesView = EntitiesView.List,
+        /** The instance's map style (`InstanceConfig.MAP_STYLE_URL`, design D2). */
+        val mapStyleUrl: String = "",
     ) {
         val isEmpty: Boolean get() = !loading && error == null && entities.isEmpty()
     }
@@ -82,6 +92,7 @@ class EntitiesViewModel(
     private val seed = savedState.getStateFlow(SEED, Random.nextLong())
     private val filter: Flow<EntitiesFilter> = savedState.getStateFlow(FILTER, "").map(::decode)
     private val searchAttempt = MutableStateFlow(0)
+    private val view: Flow<EntitiesView> = savedState.getStateFlow(VIEW, EntitiesView.List.name).map(::decodeView)
 
     /**
      * The last search result, so collecting the state again (back from a detail) does not repeat the request.
@@ -94,19 +105,26 @@ class EntitiesViewModel(
             .flatMapLatest { key -> if (key.filter.isServerSide) searchResults(key) else storedResults(key.filter) }
 
     val state: StateFlow<UiState> =
-        combine(results, categoriesRepository.categories) { result, categories ->
+        combine(results, categoriesRepository.categories, view) { result, categories, view ->
             UiState(
                 loading = result.loading,
                 entities = result.entities,
                 error = result.error,
                 filter = result.filter,
                 categories = categories,
+                view = view,
+                mapStyleUrl = mapStyle.url,
             )
         }.stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5000),
-            // The restored filter from the start, so the screen never sees a filter change that did not happen.
-            UiState(loading = true, filter = decode(savedState[FILTER] ?: "")),
+            // The restored filter and view from the start, so the screen never sees a change that did not happen.
+            UiState(
+                loading = true,
+                filter = decode(savedState[FILTER] ?: ""),
+                view = decodeView(savedState[VIEW] ?: ""),
+                mapStyleUrl = mapStyle.url,
+            ),
         )
 
     init {
@@ -163,6 +181,12 @@ class EntitiesViewModel(
         savedState[FILTER] = ""
     }
 
+    /** The toolbar's map/list action (legacy `onMapListButtonClick`). */
+    fun onToggleView() {
+        val current = decodeView(savedState[VIEW] ?: "")
+        savedState[VIEW] = (if (current == EntitiesView.List) EntitiesView.Map else EntitiesView.List).name
+    }
+
     /** Repeats the failed search, or the sync when the stored list failed to load. */
     fun onRetry() {
         if (decode(savedState[FILTER] ?: "").isServerSide) {
@@ -171,6 +195,8 @@ class EntitiesViewModel(
             viewModelScope.launch { refreshAllData() }
         }
     }
+
+    private fun decodeView(raw: String): EntitiesView = EntitiesView.entries.firstOrNull { it.name == raw } ?: EntitiesView.List
 
     /** A value written by an older app version that no longer decodes is treated as no filter. */
     private fun decode(raw: String): EntitiesFilter =

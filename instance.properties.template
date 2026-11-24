@@ -1,5 +1,5 @@
 # Instance configuration. Copy this file to instance.properties (git-ignored) at the repository root and fill in
-# both values. Gradle generates InstanceConfig (Kotlin) from it and puts the public site's host in the Android
+# every value. Gradle generates InstanceConfig (Kotlin) from it and puts the public site's host in the Android
 # manifest. Never commit instance.properties and never copy its values into docs, issues or logs.
 
 # The server the app talks to, ending with "/": http(s). The API lives under "api/v2/" and media under "media/".
@@ -16,3 +16,8 @@ baseUrl=
 #   app (App Links).
 # It may equal baseUrl when the API and the website share a host. A fork sets its own site here.
 publicUrl=
+
+# The entities map's style: an https URL of a MapLibre style JSON (vector tiles, fonts, sprites and the attribution
+# the tiles require). It needs no API key. Use a public tile service whose terms allow this app's use, or the
+# instance's own tile server. The map shows the attribution the style declares.
+mapStyleUrl=
