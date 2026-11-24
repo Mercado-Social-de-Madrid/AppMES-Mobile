@@ -76,7 +76,8 @@ or fail on its own: a failure of one SHALL NOT discard another that was download
 The device SHALL hold content for a single (node, content language) pair. When either differs from the
 pair of the last sync — the user changed node, or the content language changed, including while the app
 was closed — the stored content SHALL be deleted before new content is synced. A change of the app language
-while the app is running SHALL trigger a sync when the app returns to the foreground.
+from the in-app language dialog SHALL trigger a sync at once. A change made outside the app while it is running
+(the system's per-app language setting) SHALL trigger a sync when the app returns to the foreground.
 
 #### Scenario: Language changed while the app was closed
 
@@ -86,8 +87,14 @@ while the app is running SHALL trigger a sync when the app returns to the foregr
 #### Scenario: Language changed while the app is running
 
 - **WHEN** a node that enables `eu` is selected, its news is stored in `es`, and the user switches the app
-  language to Basque while the app is running
+  language to Basque in the system settings while the app is running
 - **THEN** when the app is resumed the news is synced again in `eu`
+
+#### Scenario: Language changed from the in-app dialog
+
+- **WHEN** a node that enables `eu` is selected, its news is stored in `es`, and the user chooses "Euskara" in
+  the language dialog
+- **THEN** the Spanish news is deleted and the news is synced again in `eu` once, without waiting for a resume
 
 #### Scenario: Response for a previous node arrives late
 
