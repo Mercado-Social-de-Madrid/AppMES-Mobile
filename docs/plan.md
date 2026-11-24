@@ -11,7 +11,7 @@ incrementally, replicating the architecture of the Festiverso KMP project (`~/KM
 | 0b. Validate spec with a real feature in `:shared` | ✅ Android (2026-11-20) — News + Nodes built, 89 host + 7 device tests, verified on emulators (Android 8.1 and 15); ⏳ iOS needs a Mac |
 | 1. Inventory of the Java app | ✅ Inventory written (2026-11-20, `docs/migration/inventory.md`); decisions in §7, all questions settled |
 | 2. Release pipeline (internal testing track) | ⬜ Not started |
-| 3. Feature-by-feature migration to parity | 🔄 U1 app shell (2026-11-20, `migrate-app-shell`), U2 + U3 categories and entities list (2026-11-21, `migrate-entities-list`) U4 entity detail (2026-11-21, `migrate-entity-detail`), U6 offers and Highlighted (2026-11-22, `migrate-offers`) and U7 + U8 login, session and registration (2026-11-23, `migrate-session`) done on Android; U0–U8 rebuilt with the legacy look (2026-11-23, `ui-legacy-parity`) U11 member card (2026-11-23, `migrate-member-card`) and U12 member check (2026-11-24, `migrate-member-check`) and U9 profile (2026-11-24, `migrate-profile`) done on Android; next U10 favourites |
+| 3. Feature-by-feature migration to parity | 🔄 U1 app shell (2026-11-20, `migrate-app-shell`), U2 + U3 categories and entities list (2026-11-21, `migrate-entities-list`) U4 entity detail (2026-11-21, `migrate-entity-detail`), U6 offers and Highlighted (2026-11-22, `migrate-offers`) and U7 + U8 login, session and registration (2026-11-23, `migrate-session`) done on Android; U0–U8 rebuilt with the legacy look (2026-11-23, `ui-legacy-parity`) U11 member card (2026-11-23, `migrate-member-card`) and U12 member check (2026-11-24, `migrate-member-check`) and U9 profile (2026-11-24, `migrate-profile`) done on Android; U10 favourites parked (2026-11-24, not defined yet); next U5 map |
 | 4. Parity release replacing the legacy app | ⬜ Not started |
 
 ### Done so far
@@ -150,7 +150,9 @@ When every unit is done:
    and `IosImageProcessor` (a portrait camera photo comes out upright and 800 px wide), the deletion e-mail in
    Apple Mail, and the logout.
 2. Phase 2: signing and the Play internal testing track.
-3. Continue Phase 3 with U10 (favourites, the only user of `PUT consumer/` now), following the order in the inventory §4.
+3. Continue Phase 3 with U5 (map), following the order in the inventory §4. U10 (favourites, the only user of
+   `PUT consumer/`) is parked until the feature is defined (2026-11-24); its planned change `migrate-favourites`
+   keeps the legacy analysis, the server's observed fields and the decisions so far.
 4. Check the entities list's scrolling on real hardware: the emulators render in software, so U3 could not
    measure it.
 5. Native review of the Basque strings written for the app rather than taken from the legacy app: the new
@@ -182,3 +184,7 @@ When every unit is done:
     Coil, fonts and images); enable R8 minification and resource shrinking for release; decide whether to keep
     EasyQRScan's bundled ML Kit (about 5–6 MB per device since U12) or move the scanner to zxing-cpp behind
     `QrScanner` (inventory 7.5); compare with the legacy app's size.
+11. Fix `AuthRepository.refreshAccount` (found while planning U10, 2026-11-24): it applies the profile to the account
+    read *before* its request, so a write made while the request is in flight (U9's new profile image) is
+    overwritten by that stale copy. Apply `withProfile` to the account as stored when the answer arrives, with an
+    `AuthRepositoryTest` case that sets the image inside the `MockEngine` answer (`migrate-favourites` design D2).
