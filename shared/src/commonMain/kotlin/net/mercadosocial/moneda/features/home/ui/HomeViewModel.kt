@@ -23,6 +23,7 @@ import net.mercadosocial.moneda.features.nodes.domain.SocialProfile
 import net.mercadosocial.moneda.shared.ui.UiError
 import net.mercadosocial.moneda.shared.ui.UserMessage
 import net.mercadosocial.moneda.util.AppInfo
+import net.mercadosocial.moneda.util.LanguageProvider
 import net.mercadosocial.moneda.shared.ui.MessageKind
 
 /** Bottom-bar tabs, in the legacy order. */
@@ -50,6 +51,9 @@ sealed interface WhatsNewDialog {
     data class AllVersions(val notes: List<VersionNotes>) : WhatsNewDialog
 }
 
+/** The drawer's language dialog (spec `app-language`), with the app language checked. */
+data class LanguageDialog(val selected: String)
+
 /**
  * The home screen's tabs and drawer, driven by the selected node. The selected tab is kept in
  * [SavedStateHandle], so it survives process death.
@@ -60,6 +64,7 @@ class HomeViewModel(
     appInfo: AppInfo,
     private val savedState: SavedStateHandle,
     private val authRepository: AuthRepository,
+    private val languageProvider: LanguageProvider,
 ) : ViewModel() {
 
     companion object {
@@ -69,6 +74,7 @@ class HomeViewModel(
     private val selectedTab = savedState.getStateFlow(SELECTED_TAB, HomeTab.Entities.name)
     private val whatsNewDialog = MutableStateFlow<WhatsNewDialog?>(null)
     private val messages = MutableStateFlow<List<UserMessage>>(emptyList())
+    private val languageDialog = MutableStateFlow<LanguageDialog?>(null)
 
     data class UiState(
         val tabs: List<HomeTab> = listOf(HomeTab.Entities, HomeTab.Highlighted),
@@ -78,6 +84,7 @@ class HomeViewModel(
         /** Null until a node is stored. */
         val drawer: DrawerModel? = null,
         val whatsNew: WhatsNewDialog? = null,
+        val languageDialog: LanguageDialog? = null,
         val messages: List<UserMessage> = emptyList(),
         /** An entity is logged in: the card tab shows the member check buttons (spec `member-check`). */
         val canCheckMembers: Boolean = false,
@@ -98,7 +105,8 @@ class HomeViewModel(
                 canCheckMembers = account?.type == AccountType.Entity,
                 nodeShortname = node?.shortname,
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState())
+        }.combine(languageDialog) { state, dialog -> state.copy(languageDialog = dialog) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState())
 
     init {
         // The login screen has left the back stack: greet here (design D3).
@@ -139,6 +147,16 @@ class HomeViewModel(
 
     fun onWhatsNewDismissed() {
         whatsNewDialog.value = null
+    }
+
+    /** "Cambiar idioma" in the drawer: the language is read now, so a change made in the system settings shows. */
+    fun onChangeLanguageClick() {
+        languageDialog.value = LanguageDialog(selected = languageProvider.currentLanguage())
+    }
+
+    /** The dialog was dismissed, or a language was tapped (the screen forwards it to `NavigationViewModel`). */
+    fun onLanguageDialogDismissed() {
+        languageDialog.value = null
     }
 
     /** The screen could not open a drawer link (no app handles it). */

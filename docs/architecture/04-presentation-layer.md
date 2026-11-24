@@ -422,7 +422,7 @@ fun Navigation(viewModel: NavigationViewModel = koinViewModel()) {
         entryProvider = entryProvider {
             onboardingEntries(backStack, onCompleted = viewModel::onIntroDone)
             nodesEntries(backStack, onNodeSelected = viewModel::onNodeSelected)
-            homeEntries(backStack)
+            homeEntries(backStack, onNodeSelected = viewModel::onNodeSelected, onLanguageSelected = viewModel::onLanguageSelected)
             newsEntries(backStack)
             authEntries(backStack)
         },
@@ -432,7 +432,7 @@ fun Navigation(viewModel: NavigationViewModel = koinViewModel()) {
 
 Work that must outlive a screen (the node change and its sync) runs in `NavigationViewModel`, whose
 `viewModelScope` lives as long as the navigation: an entry's ViewModel is cleared as soon as the entry
-leaves the back stack. The entries receive it as a callback (`onNodeSelected`).
+leaves the back stack. The entries receive it as a callback (`onNodeSelected`, `onLanguageSelected`).
 
 `NavigationViewModel`:
 
@@ -442,10 +442,14 @@ leaves the back stack. The entries receive it as a callback (`onNodeSelected`).
   `onNodeSelected` does.
   It is computed synchronously from `NodesRepository` (Settings reads are synchronous), so there is no
   loading state. The node can be changed later from the menu (`ChangeNodeUseCase`, doc 03).
-- `onResumed()`: called on every resume. Changing the app language recreates the activity but keeps this
-  ViewModel, so the start sync does not run again; when the app language differs from the last one seen and
-  a node is selected, it runs `RefreshAllDataUseCase`, which clears and resyncs the content (doc 02,
-  "Content scope").
+- `onResumed()`: called on every resume. Changing the app language outside the app (Android 13+'s per-app
+  language setting) recreates the activity but keeps this ViewModel, so the start sync does not run again; when
+  the app language differs from the last one seen and a node is selected, it runs `RefreshAllDataUseCase`, which
+  clears and resyncs the content (doc 02, "Content scope").
+- `onLanguageSelected(language)` (U16, the drawer's language dialog): the current language changes nothing;
+  another one goes to `LanguageProvider.setLanguage`, becomes the last one seen (so the resume after Android's
+  recreation does not sync twice) and, with a node selected, runs `RefreshAllDataUseCase` at once. Android then
+  recreates the activity; iOS rebuilds the UI (`MainViewController`, doc 05).
 - Observes `SessionHolder.sessionExpired` (doc 05): clears the stored account (`AuthRepository.clearAccount()`;
   the client already removed the token) and emits `UiAction.SessionExpired`, which replaces the back stack with
   `Routes.Login`. Back from that login leaves the app; a login from there replaces the stack with `Routes.Home`

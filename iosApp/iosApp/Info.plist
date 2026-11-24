@@ -15,5 +15,12 @@
 		<string>comgooglemaps</string>
 		<string>message</string>
 	</array>
+	<!-- The app's languages (SUPPORTED_LANGUAGES in LanguageProvider.kt): iOS Settings offers them as the app's
+	     per-app language, and the in-app language dialog writes the same AppleLanguages default. -->
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>es</string>
+		<string>eu</string>
+	</array>
 </dict>
 </plist>

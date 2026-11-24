@@ -194,6 +194,8 @@ interface ConnectivityChecker {
 interface LanguageProvider {
     /** The app's current language code: "es" or "eu". `ContentLanguageProvider` (doc 02) applies the node's fallback. */
     fun currentLanguage(): String
+    /** Makes it the app language and stores it (U16); read back at once. Main thread. */
+    fun setLanguage(language: String)
 }
 ```
 
@@ -203,7 +205,7 @@ Implementations:
 |---|---|---|
 | `SecureStorage` | `AndroidSecureStorage(context)`: AES-GCM key in the Android Keystore, ciphertext in a dedicated SharedPreferences file. If a value cannot be decrypted (e.g. after a restore to another device), it is deleted and `null` is returned, which simply means "log in again". | `IosSecureStorage`: wraps `KeychainSettings` from multiplatform-settings. |
 | `ConnectivityChecker` | `AndroidConnectivityChecker(context)`: `callbackFlow` over `ConnectivityManager.registerDefaultNetworkCallback` | `IosConnectivityChecker`: `callbackFlow` over `NWPathMonitor` |
-| `LanguageProvider` | `AndroidLanguageProvider(context)`: per-app locale, else `es` (legacy `LangUtils`). Android 13+: `LocaleManager.applicationLocales` (`AppCompatDelegate.getApplicationLocales()` is empty there without an `AppCompatActivity`); below 13: AppCompat's value | `IosLanguageProvider`: first `NSLocale.preferredLanguages` entry |
+| `LanguageProvider` | `AndroidLanguageProvider(context)`: per-app locale, else the system's (`Resources.getSystem()`), through the common `resolveAppLanguage` (unsupported → `es`; the legacy `LangUtils` gave `es` with no per-app locale). Android 13+: read and set through `LocaleManager` (AppCompat's getter is empty and its setter does nothing without a live `AppCompatActivity`); below 13: AppCompat, whose `autoStoreLocales` file (the legacy app's too) `MainActivity`, an `AppCompatActivity`, reads back | `IosLanguageProvider`: first entry of the `AppleLanguages` user default (read back at once after a write; `NSLocale.preferredLanguages` as the fallback); `setLanguage` writes the app's `AppleLanguages` (as iOS Settings' per-app language) and updates its iOS-only `language` flow, which `MainViewController` observes |
 | `AppInfo` | `AndroidAppInfo(context)`: `versionName` and `PackageInfoCompat.getLongVersionCode` from the package manager | `IosAppInfo`: `CFBundleShortVersionString` / `CFBundleVersion` |
 | `MapLauncher` | `AndroidMapLauncher(context)`: `ACTION_VIEW` on a `geo:` link (every maps app is offered, the default respected); `false` on `ActivityNotFoundException`, and the caller opens `openStreetMapUrl` in the in-app browser. No `<queries>` entry: it does not resolve a handler first | `IosMapLauncher`: an action sheet with Apple Maps plus Organic Maps / OsmAnd / Google Maps when `canOpenURL` finds them (schemes in `LSApplicationQueriesSchemes`); anchored to the top view controller's view for iPad |
 | `MailAppLauncher` | `AndroidMailAppLauncher(context)`: `ACTION_MAIN` + `CATEGORY_APP_EMAIL` (the mail app's inbox, after a password reset); `false` on `ActivityNotFoundException`, and the caller shows "no app can open the link". No `<queries>` entry | `IosMailAppLauncher`: `message://` (Apple Mail) after `canOpenURL` (`message` in `LSApplicationQueriesSchemes`) |
@@ -236,7 +238,7 @@ actual val platformModule = module {
     single<ObservableSettings> { NSUserDefaultsSettings(NSUserDefaults.standardUserDefaults) }
     single<SecureStorage> { IosSecureStorage() }
     single<ConnectivityChecker> { IosConnectivityChecker() }
-    single<LanguageProvider> { IosLanguageProvider() }
+    single { IosLanguageProvider() } bind LanguageProvider::class     // MainViewController observes its language
     single<AppInfo> { IosAppInfo() }
     single<MapLauncher> { IosMapLauncher() }
     single<MailAppLauncher> { IosMailAppLauncher() }
@@ -293,7 +295,7 @@ class MesApp : Application() {
     }
 }
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {               // AppCompat applies the per-app language below 13 (U16)
 
     private val deepLinkHolder: DeepLinkHolder by inject()
 
@@ -323,7 +325,13 @@ once from `MesApp`, before the UI starts, and removes each migrated key. It curr
 ### iOS (`iosMain/MainViewController.kt`)
 
 ```kotlin
-fun MainViewController() = ComposeUIViewController { App() }
+fun MainViewController() = ComposeUIViewController {
+    // An in-app language change rebuilds the composition, so the resources are read in the new language (U16).
+    // ViewModels live in the view controller's store, outside `key`, so NavigationViewModel's sync survives.
+    val languageProvider = remember { KoinPlatform.getKoin().get<IosLanguageProvider>() }
+    val language by languageProvider.language.collectAsState()
+    key(language) { App() }
+}
 
 @OptIn(ExperimentalNativeApi::class)
 fun initKoinIos() {                                   // called once from iOSApp.swift init()

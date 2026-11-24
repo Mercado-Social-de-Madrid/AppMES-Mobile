@@ -10,6 +10,10 @@
     <!-- Nodes -->
     <string name="select_mes">Merkatu Soziala Hautatu</string>
     <string name="change_social_market">Merkatu Soziala Aldatu</string>
+    <string name="change_language">Hizkuntza aldatu</string>
+    <!-- The language dialog's names, the same in both languages (legacy langs.xml, U16) -->
+    <string name="language_name_es">Castellano</string>
+    <string name="language_name_eu">Euskara</string>
     <string name="nodes_empty">Ez dago Merkatu Sozialik eskuragarri.</string>
     <!-- News -->
     <string name="news_mes">MESen albistea</string>

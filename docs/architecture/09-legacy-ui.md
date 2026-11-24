@@ -106,7 +106,7 @@ role:
 | `ic_entities`, `ic_novelties`, `ic_member_card` | `ic_tab_entities`, `ic_tab_highlighted`, `ic_tab_member_card` |
 | `ic_search` | `ic_toolbar_search` |
 | `ic_map`, `ic_list`, `ic_marker_mes` | `ic_toolbar_map`, `ic_toolbar_list`, `ic_map_marker` |
-| `ic_drawer_user`, `ic_swap`, `ic_nav_email`, `ic_nav_web`, `ic_whats_new` | `ic_drawer_social_market`, `ic_legacy_swap`, `ic_drawer_email`, `ic_drawer_web`, `ic_legacy_whats_new` |
+| `ic_drawer_user`, `ic_swap`, `ic_language`, `ic_nav_email`, `ic_nav_web`, `ic_whats_new` | `ic_drawer_social_market`, `ic_legacy_swap`, `ic_legacy_language`, `ic_drawer_email`, `ic_drawer_web`, `ic_legacy_whats_new` |
 | `ic_avatar_2` | `img_drawer_avatar` |
 | `ic_web`, `ic_phone`, `ic_map_marker2` | `ic_contact_web`, `ic_legacy_phone`, `ic_contact_map` |
 | `ic_green_check`, `ic_red_cross` | `ic_benefit_yes`, `ic_benefit_no` |
@@ -128,6 +128,14 @@ filter is its `overlay`.
 white avatar; logged out, "Ya tengo cuenta" / Entrar and "No tengo cuenta" / Registrarse pills; logged in, the
 name, "Mercado: X", the guest notice and an arrow, and the whole header opens the profile (logout is there since U9). The menu on `#FAFAFA` with 54 % black icons and system-font labels, grey section
 titles under dividers; the social profiles; the bare version pinned at the bottom, outside the scrolling part.
+
+**Language dialog** (`MainActivity.showChangeLanguagePicker`, AppCompat `select_dialog_singlechoice_material`, U16).
+`LanguageDialog` (`features/home/ui`): a `Dialog` with a white 2 dp-corner surface, the screen width less 26 dp each side, no
+title and no buttons, 8 dp above and below the list. Each row is 48 dp: a Material 3 radio (`Purple` checked or not) 24 dp
+in, then 24 dp, then the name in the system font 18 sp `#212121`. "Castellano" and "Euskara" are the same in both
+languages. Measured on the Android 11 phone, the edges match to the pixel. The drawer item "Cambiar idioma" follows
+"Cambiar Mercado Social". After a change, Android recreates the activity: the screen, the tab and the session are kept.
+iOS rebuilds the UI on the home screen and returns to "Entidades" (`migrate-language-picker` design D5).
 
 **Bottom bar** (`BottomNavigationView`). A plain 56 dp row on `GreenLight`, no indicator: purple selected (14 sp
 bold), `TabUnselectedReadable` unselected (12 sp); the member-card icon always purple.
@@ -250,6 +258,7 @@ Made without asking because they keep the look (contrast computed with the WCAG 
 | The intro's node list scrolled inside a 350 dp box and clipped its last node above "¡Comenzar!" | The whole page scrolls; every node is visible (U15) |
 | "Select a market" as a plain toast | The neutral legacy message (`MesSnackbarHost`, U15) |
 | The first-launch node page was drawn on `GreyInfo` (U1 / `ui-legacy-parity`) | The green gradient of `activity_intro` (U15) |
+| The language dialog had no title, so a screen reader announced only its rows | The same untitled look, announced as "Cambiar idioma" (`paneTitle`); each row is a radio button in a selectable group (U16) |
 
 ## Capturing the legacy app
 

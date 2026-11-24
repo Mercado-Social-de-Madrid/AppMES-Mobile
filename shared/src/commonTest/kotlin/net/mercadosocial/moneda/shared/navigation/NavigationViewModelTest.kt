@@ -154,17 +154,100 @@ class NavigationViewModelTest : ViewModelTest() {
             }
             startHandler(this, request)
         }
-        graph.env.languageProvider.language = "eu"
+        graph.env.languageProvider.current = "eu"
         viewModel.onResumed()
 
         euNewsRequested.await()                                // resynced, asking for Basque content
+    }
+
+    /** Spec `app-language`, "Choose the current language". */
+    @Test
+    fun choosingTheCurrentLanguageChangesNothing() = runTest {
+        graph.nodesRepository.selectNode(Node(id = 3, name = "Navarra", shortname = "nav", enabledLangs = listOf("es", "eu")))
+        val viewModel = viewModel()
+        graph.newsDao.rows.first { it.isNotEmpty() }
+        graph.refreshAllData.syncStateFlow.first { !it.syncing }
+        val requestsAfterStart = graph.env.requests.size
+
+        viewModel.onLanguageSelected("es")
+
+        assertTrue(graph.env.languageProvider.setCalls.isEmpty())
+        assertFalse(graph.refreshAllData.syncStateFlow.value.syncing)
+        assertEquals(requestsAfterStart, graph.env.requests.size)
+    }
+
+    /** Specs `app-language`, "Content follows the chosen language", and `content-sync`, "Language changed from the in-app dialog". */
+    @Test
+    fun choosingAnotherLanguageSetsItAndResyncsOnceInIt() = runTest {
+        graph.nodesRepository.selectNode(Node(id = 3, name = "Navarra", shortname = "nav", enabledLangs = listOf("es", "eu")))
+        val viewModel = viewModel()
+        graph.newsDao.rows.first { it.isNotEmpty() }
+        graph.refreshAllData.syncStateFlow.first { !it.syncing }
+
+        var euNewsRequests = 0
+        val euNewsRequested = CompletableDeferred<Unit>()
+        val startHandler = graph.env.handler
+        graph.env.handler = { request ->
+            if (request.url.encodedPath.contains("/news/") && request.headers[HttpHeaders.AcceptLanguage] == "eu") {
+                euNewsRequests++
+                euNewsRequested.complete(Unit)
+            }
+            startHandler(this, request)
+        }
+
+        viewModel.onLanguageSelected("eu")
+
+        assertEquals(listOf("eu"), graph.env.languageProvider.setCalls)
+        euNewsRequested.await()                                // resynced at once, asking for Basque content
+        graph.refreshAllData.syncStateFlow.first { !it.syncing }
+        val requestsAfterSync = graph.env.requests.size
+
+        viewModel.onResumed()                                  // Android recreates the activity: no second sync
+
+        assertFalse(graph.refreshAllData.syncStateFlow.value.syncing)
+        assertEquals(requestsAfterSync, graph.env.requests.size)
+        assertEquals(1, euNewsRequests)
+    }
+
+    /** Spec `app-language`, "Switch to Basque": the same node and the same logged-in account. */
+    @Test
+    fun choosingALanguageKeepsTheNodeAndTheSession() = runTest {
+        graph.nodesRepository.selectNode(Node(id = 3, name = "Navarra", shortname = "nav", enabledLangs = listOf("es", "eu")))
+        graph.authRepository.login("persona@example.org", "secret")
+        val viewModel = viewModel()
+        graph.newsDao.rows.first { it.isNotEmpty() }
+        graph.refreshAllData.syncStateFlow.first { !it.syncing }
+
+        val offersRequested = CompletableDeferred<Unit>()               // the sync's last request
+        val startHandler = graph.env.handler
+        graph.env.handler = { request ->
+            if (request.url.encodedPath.contains("/offers/")) offersRequested.complete(Unit)
+            startHandler(this, request)
+        }
+
+        viewModel.onLanguageSelected("eu")
+        offersRequested.await()
+        graph.refreshAllData.syncStateFlow.first { !it.syncing }
+
+        assertEquals(3, graph.nodesRepository.getSelectedNodeId())
+        assertTrue(graph.authRepository.isLoggedIn())
+    }
+
+    @Test
+    fun choosingALanguageBeforeANodeIsSelectedSetsItWithoutSyncing() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.onLanguageSelected("eu")
+
+        assertEquals(listOf("eu"), graph.env.languageProvider.setCalls)
+        assertTrue(graph.env.requests.isEmpty())
     }
 
     @Test
     fun appLanguageChangeBeforeANodeIsSelectedDoesNotSync() = runTest {
         val viewModel = viewModel()
 
-        graph.env.languageProvider.language = "eu"
+        graph.env.languageProvider.current = "eu"
         viewModel.onResumed()
 
         assertTrue(graph.env.requests.isEmpty())

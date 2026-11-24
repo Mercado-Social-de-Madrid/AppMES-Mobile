@@ -114,9 +114,12 @@ feature (`features/<f>/domain/`, e.g. `ImageProcessor`), with `Android<X>` / `Io
 `X.android.kt` / `X.ios.kt`, bound in both `platformModule`s. Keep the rule a platform service applies (a size, a
 format) in a pure common function both implementations call, so it is tested once on the JVM
 (`profileImageSize`), and test the platform part with a device test.
-Before relying on an AndroidX helper inside a platform service, check it works without an
-`AppCompatActivity` (`MainActivity` is a `ComponentActivity`): e.g. `AppCompatDelegate.getApplicationLocales()`
-is empty on Android 13+ in that case, so `AndroidLanguageProvider` reads `LocaleManager` directly.
+Before relying on an AndroidX helper inside a platform service, check it works without a live activity: a service
+runs from any scope, and tests run with no activity. For example, on Android 13+ `AppCompatDelegate`'s locale getter
+is empty and its setter does nothing until an `AppCompatActivity` exists (AppCompat 1.8). So `AndroidLanguageProvider`
+reads and sets `LocaleManager` directly there, and keeps AppCompat only below 13, where `MainActivity` (an
+`AppCompatActivity` since U16) applies and stores its value. Give the platform service's setter a device test that
+sets the value and reads it back on both API ranges (pattern: `AndroidLanguageProviderTest`).
 Expected for MES: `SecureStorage`, `ConnectivityChecker` (`isOnline: Flow`, UI only), `LanguageProvider`,
 `AppInfo` (done), the in-app browser (done: `rememberAppUriHandler`, provided as `LocalUriHandler`, doc 05), push
 topics (FCM), QR scanning, maps, image picking. `expect/actual` only for Room's constructor,
@@ -159,6 +162,10 @@ topics (FCM), QR scanning, maps, image picking. `expect/actual` only for Room's 
   with exponential back-off, which makes tests slow.
 - Platform code that host tests cannot run (Keystore, Keychain, `LocaleManager`) is verified on the
   emulator/simulator and recorded in the change's verification task.
+- A fake's `var` property must not be named after an interface setter: `var language` and
+  `fun setLanguage(String)` clash on the JVM (`CONFLICTING_JVM_DECLARATIONS`). Name the state differently
+  (`FakeLanguageProvider.current`, which stands for a change made outside the app) and record the calls
+  (`setCalls`).
 - Room migrations: `SchemaHistoryTest` (host) pins the committed schemas; `AppDatabaseMigrationTest` (device,
   `MigrationTestHelper`) migrates every old version to the latest and reads the result through a DAO. Data
   tests there insert rows with raw SQL in the old version's columns (doc 02).

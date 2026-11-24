@@ -57,7 +57,15 @@ There is no web frontend.
   legacy app. Every user-visible string goes in **both** files.
 - Reuse the legacy string texts (`MES_Android/app/src/main/res/values*/strings.xml`) when porting a
   screen, so translations aren't lost. Keep the legacy key name where it's still meaningful.
-- Locales are declared via `androidResources.localeFilters` in `:androidApp`.
+- Locales are declared via `androidResources.localeFilters` in `:androidApp`, and listed for Android 13+'s per-app
+  language setting in `androidApp/src/main/res/xml/locales_config.xml` (and `CFBundleLocalizations` on iOS). Keep
+  both in sync with `SUPPORTED_LANGUAGES`.
+- The app language can change while the app runs: from the drawer's dialog (`NavigationViewModel.onLanguageSelected`,
+  which syncs at once) or from the system (synced on resume). Android recreates the activity; iOS rebuilds the
+  composition under `key(language)` in `MainViewController`, which resets the back stack to its start route. So
+  resolve strings in the UI (`UiError.Resource`, `stringResource`/`getString`), never store resolved text in a
+  ViewModel or repository, and never put that `key` in common `App()`: on Android it would reset the saved back
+  stack just before the recreation saves it.
 
 ## Large screens
 
@@ -76,6 +84,12 @@ wide windows; use window size classes when a layout needs to adapt.
   stored**; stored data is always shown. A list that merges several synced contents applies this to what it lists
   (after its own filters, such as "current offers only"), and shows the failure of any of its contents
   (pattern: `HighlightedViewModel`; the merge rule is a pure domain function, `mergeHighlighted`).
+- A legacy AppCompat **single-choice list dialog** (`setSingleChoiceItems`, no title or buttons) is a `Dialog`
+  (`usePlatformDefaultWidth = false`) with a white 2 dp-corner surface 26 dp from each side and 8 dp list padding.
+  Each 48 dp row is `selectable(role = Role.RadioButton)` around a `RadioButton(onClick = null)` (24 dp in, the label
+  24 dp after it, the system font 18 sp `#212121`), inside a `selectableGroup()`. The surface gets a `paneTitle`,
+  since the legacy dialog had no title to announce. Keep the stateless panel `internal` for UI tests. Pattern:
+  `LanguageDialog`.
 - A dialog that can open over any screen (a deep link's result) is a **dialog entry** of the back stack
   (`DialogSceneStrategy`, doc 04 "Dialog entries") drawn with `MesDialogPanel`, never a `MesAlertDialog` (its scene
   already is a window). Steps that lead to it (a scanner, a form dialog) replace themselves with it, so closing it
@@ -195,7 +209,14 @@ the environment it was verified against.
 
 - **Basque UI but Spanish content** (2026-11-20, Android 15 emulator) → per-app locale read through
   `AppCompatDelegate` is empty without an `AppCompatActivity` → fixed in `AndroidLanguageProvider`
-  (`LocaleManager` on 13+). To test Basque without touching the device language:
+  (`LocaleManager` on 13+).
+- **The language "does not change" on Android 13+ in a device test** (2026-11-24, Android 15 emulator; fine on
+  Android 11) → `AppCompatDelegate.setApplicationLocales` reaches `LocaleManager` only through a live
+  `AppCompatActivity`'s delegate, and does nothing without one → `AndroidLanguageProvider.setLanguage` calls
+  `LocaleManager` directly on 13+. To check the language a debug build stored: `cmd locale get-app-locales <package>`
+  (13+), or `run-as <package> cat files/androidx.appcompat.app.AppCompatDelegate.application_locales_record_file`
+  (below 13). The debug `Http` log shows each request URL but not the `Accept-Language` header, so read the
+  content language from `last_content_scope` in `mes_settings.xml`. To test Basque without touching the device language:
   `adb shell cmd locale set-app-locales net.mercadosocial.moneda --locales eu-ES` (empty `--locales ""` resets;
   restart the app before stopping the emulator, or the reset may not persist: seen 2026-11-23 on Android 15).
 - **Tapping by text hits the wrong node** (2026-11-20) → `uiautomator dump` text of an HTML description can

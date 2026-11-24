@@ -36,7 +36,7 @@ class NavigationViewModel(
      */
     val startRoute: Routes = baseRoute()
 
-    /** App language of the last sync trigger; a change is only noticed on resume (see [onResumed]). */
+    /** App language of the last sync trigger: set by [onLanguageSelected], or noticed on resume (see [onResumed]). */
     private var appLanguage = languageProvider.currentLanguage()
 
     private val _action = MutableStateFlow<UiAction>(UiAction.None)
@@ -95,14 +95,28 @@ class NavigationViewModel(
     }
 
     /**
-     * Called on every resume. Changing the app language (Android per-app language settings or an in-app
-     * picker) recreates the activity but keeps this ViewModel, so the start sync does not run again: resync
-     * here, and the sync replaces the content stored in the previous language (spec `content-sync`).
+     * Called on every resume. Changing the app language outside the app (Android 13+'s per-app language setting)
+     * recreates the activity but keeps this ViewModel, so the start sync does not run again: resync here, and the
+     * sync replaces the content stored in the previous language (spec `content-sync`). The in-app dialog syncs in
+     * [onLanguageSelected] instead.
      */
     fun onResumed() {
         val language = languageProvider.currentLanguage()
         if (language == appLanguage) return
         appLanguage = language
+        if (nodesRepository.getSelectedNodeId() != null) viewModelScope.launch { refreshAllData() }
+    }
+
+    /**
+     * A language chosen in the home screen's language dialog (spec `app-language`). The current one changes nothing.
+     * Another one is stored by the platform and the content is resynced at once, in this app-wide scope: Android
+     * then recreates the activity and iOS rebuilds the UI, and both keep this ViewModel. [appLanguage] is updated
+     * first, so the [onResumed] that follows Android's recreation does not sync a second time.
+     */
+    fun onLanguageSelected(language: String) {
+        if (language == languageProvider.currentLanguage()) return
+        languageProvider.setLanguage(language)
+        appLanguage = languageProvider.currentLanguage()
         if (nodesRepository.getSelectedNodeId() != null) viewModelScope.launch { refreshAllData() }
     }
 

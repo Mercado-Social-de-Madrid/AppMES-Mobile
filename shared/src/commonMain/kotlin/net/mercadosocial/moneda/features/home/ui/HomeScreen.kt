@@ -126,6 +126,8 @@ fun HomeScreen(
     onMemberIdClick: (city: String) -> Unit,
     /** A node chosen in the drawer's dialog; the caller changes it in an app-wide scope. */
     onNodeSelected: (Node) -> Unit,
+    /** A language chosen in the drawer's language dialog; the caller changes it in an app-wide scope (design D4). */
+    onLanguageSelected: (String) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
@@ -163,6 +165,7 @@ fun HomeScreen(
             closingDrawer { scope.launch { open(mailtoUri(email, getString(Res.string.contact_email_subject))) } }()
         },
         onChangeNodeClick = closingDrawer { nodeDialogOpen = true },
+        onChangeLanguageClick = closingDrawer(viewModel::onChangeLanguageClick),
         onWhatsNewClick = closingDrawer(viewModel::onWhatsNewClick),
     )
 
@@ -228,6 +231,17 @@ fun HomeScreen(
     }
 
     state.whatsNew?.let { WhatsNewAlert(dialog = it, onDismiss = viewModel::onWhatsNewDismissed) }
+
+    state.languageDialog?.let { dialog ->
+        LanguageDialog(
+            selected = dialog.selected,
+            onSelected = { language ->
+                viewModel.onLanguageDialogDismissed()
+                onLanguageSelected(language)
+            },
+            onDismiss = viewModel::onLanguageDialogDismissed,
+        )
+    }
 }
 
 /**
