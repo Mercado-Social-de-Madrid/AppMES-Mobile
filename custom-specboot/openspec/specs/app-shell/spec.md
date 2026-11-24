@@ -78,8 +78,8 @@ The drawer SHALL show an account header only when the selected node allows self-
 it SHALL offer "Login", which opens the login screen, and "Register", which opens the registration screen.
 Logged in, it SHALL show the account (capability `session`) as the legacy header does: the profile image
 (or the default avatar), the name, "Market: <node name>", for a guest account its notice with its expiry date,
-and an arrow; tapping the header SHALL open the profile. Until the profile is migrated it SHALL also offer
-"Logout".
+and an arrow; tapping the header SHALL open the profile (capability `profile`). The header SHALL NOT offer
+"Logout": logout is in the profile, as in the legacy app.
 
 #### Scenario: Node allows self-registration
 
@@ -94,8 +94,8 @@ and an arrow; tapping the header SHALL open the profile. Until the profile is mi
 #### Scenario: Logged in
 
 - **WHEN** a logged-in person opens the drawer on Madrid
-- **THEN** the header shows their profile image or the default avatar, name and surname, "Market: Madrid",
-  the arrow and "Logout"
+- **THEN** the header shows their profile image or the default avatar, name and surname, "Market: Madrid"
+  and the arrow, and no "Logout"
 
 #### Scenario: Guest account
 
@@ -105,7 +105,7 @@ and an arrow; tapping the header SHALL open the profile. Until the profile is mi
 #### Scenario: My profile
 
 - **WHEN** the user taps the logged-in header
-- **THEN** a "coming soon" placeholder opens (the profile arrives with its own unit)
+- **THEN** the drawer closes and the profile ("Cuenta") opens
 
 ### Requirement: Social Market information page
 

@@ -139,12 +139,12 @@ profile sends it, active state. A failed refresh SHALL keep the stored account.
 
 ### Requirement: Logout
 
-"Logout" in the drawer SHALL end the session: the token and the account SHALL be removed from the device,
-and the drawer SHALL show the logged-out buttons.
+"Cerrar sesión" in the profile (capability `profile`) SHALL end the session: the token and the account SHALL
+be removed from the device, and the drawer SHALL show the logged-out buttons.
 
 #### Scenario: Logout
 
-- **WHEN** a logged-in user taps "Logout" in the drawer
+- **WHEN** a logged-in user taps "Cerrar sesión" in the profile
 - **THEN** the session is removed and the drawer shows "Login" and "Register"
 
 ### Requirement: Session expiry

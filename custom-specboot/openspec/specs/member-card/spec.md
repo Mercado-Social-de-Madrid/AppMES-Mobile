@@ -55,10 +55,15 @@ socia: <member id>", the QR code and the MES logo. The card SHALL update when th
 - **WHEN** the card is shown and the start refresh brings a new name
 - **THEN** the card shows the new name without leaving the tab
 
+#### Scenario: New profile image
+
+- **WHEN** the member opens the profile from the card, uploads a new profile image and goes back
+- **THEN** the card shows the new image
+
 #### Scenario: Logout while on the card
 
-- **WHEN** the user logs out from the drawer while the "Member card" tab is selected
-- **THEN** the tab shows the logged-out view
+- **WHEN** the user opens the profile from the card and taps "Cerrar sesión"
+- **THEN** the card tab is shown again, with the logged-out view
 
 ### Requirement: Member type
 
