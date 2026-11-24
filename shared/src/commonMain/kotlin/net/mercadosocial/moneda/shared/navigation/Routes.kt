@@ -9,6 +9,9 @@ import kotlinx.serialization.modules.polymorphic
 
 @Serializable
 sealed interface Routes : NavKey {
+    /** First-launch onboarding (U15): six slides, then the node choice. */
+    @Serializable data object Onboarding : Routes
+    /** The onboarding's last page alone: the onboarding was completed but no node is stored. */
     @Serializable data object NodeSelection : Routes
     @Serializable data object Login : Routes
     /** The node's web registration links (U8). */
@@ -35,6 +38,7 @@ sealed interface Routes : NavKey {
 val navSavedStateConfiguration = SavedStateConfiguration {
     serializersModule = SerializersModule {
         polymorphic(NavKey::class) {
+            subclass(Routes.Onboarding::class, Routes.Onboarding.serializer())
             subclass(Routes.NodeSelection::class, Routes.NodeSelection.serializer())
             subclass(Routes.Login::class, Routes.Login.serializer())
             subclass(Routes.Register::class, Routes.Register.serializer())

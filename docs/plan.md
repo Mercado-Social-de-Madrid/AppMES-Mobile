@@ -11,7 +11,7 @@ incrementally, replicating the architecture of the Festiverso KMP project (`~/KM
 | 0b. Validate spec with a real feature in `:shared` | ✅ Android (2026-11-20) — News + Nodes built, 89 host + 7 device tests, verified on emulators (Android 8.1 and 15); ⏳ iOS needs a Mac |
 | 1. Inventory of the Java app | ✅ Inventory written (2026-11-20, `docs/migration/inventory.md`); decisions in §7, all questions settled |
 | 2. Release pipeline (internal testing track) | ⬜ Not started |
-| 3. Feature-by-feature migration to parity | 🔄 U1 app shell (2026-11-20, `migrate-app-shell`), U2 + U3 categories and entities list (2026-11-21, `migrate-entities-list`) U4 entity detail (2026-11-21, `migrate-entity-detail`), U6 offers and Highlighted (2026-11-22, `migrate-offers`) and U7 + U8 login, session and registration (2026-11-23, `migrate-session`) done on Android; U0–U8 rebuilt with the legacy look (2026-11-23, `ui-legacy-parity`) U11 member card (2026-11-23, `migrate-member-card`) and U12 member check (2026-11-24, `migrate-member-check`) and U9 profile (2026-11-24, `migrate-profile`) done on Android; U10 favourites parked (2026-11-24, not defined yet); U5 map (2026-11-24, `migrate-map`) done on Android (checked on a phone); next U15 onboarding |
+| 3. Feature-by-feature migration to parity | 🔄 U1 app shell (2026-11-20, `migrate-app-shell`), U2 + U3 categories and entities list (2026-11-21, `migrate-entities-list`) U4 entity detail (2026-11-21, `migrate-entity-detail`), U6 offers and Highlighted (2026-11-22, `migrate-offers`) and U7 + U8 login, session and registration (2026-11-23, `migrate-session`) done on Android; U0–U8 rebuilt with the legacy look (2026-11-23, `ui-legacy-parity`) U11 member card (2026-11-23, `migrate-member-card`) and U12 member check (2026-11-24, `migrate-member-check`) and U9 profile (2026-11-24, `migrate-profile`) done on Android; U10 favourites parked (2026-11-24, not defined yet); U5 map (2026-11-24, `migrate-map`) done on Android (checked on a phone); U15 onboarding (2026-11-24, `migrate-onboarding`) done on Android (checked on a phone); next U16 language picker |
 | 4. Parity release replacing the legacy app | ⬜ Not started |
 
 ### Done so far
@@ -150,9 +150,11 @@ When every unit is done:
    and `IosImageProcessor` (a portrait camera photo comes out upright and 800 px wide), the deletion e-mail in
    Apple Mail, and the logout. U5: that `iosApp` links MapLibre's static library with no Xcode change (the klibs
    bundle it), then the map: tiles, attribution, pan and zoom, the clusters and their counts, the marker bubble and
-   the detail, the camera kept on return.
+   the detail, the camera kept on return. U15: the onboarding pager on iOS (swipe, the cards' cross-fade, the logo, the next
+   button, no back key), the last page's choose-then-confirm, and a member-card link opened over the onboarding.
 2. Phase 2: signing and the Play internal testing track.
-3. Continue Phase 3 with U15 (onboarding), following the order in the inventory §4. U10 (favourites, the only user of
+3. Continue Phase 3 with U16 (in-app language picker), then U18 (app update notice), following the order in the
+   inventory §4. U10 (favourites, the only user of
    `PUT consumer/`) is parked until the feature is defined (2026-11-24); its planned change `migrate-favourites`
    keeps the legacy analysis, the server's observed fields and the decisions so far.
 4. Check the entities list's scrolling on real hardware: the emulators render in software, so U3 could not
@@ -163,7 +165,9 @@ When every unit is done:
    U7's `field_required` and `user_avatar`, and `ui-legacy-parity`'s `show_password`, `hide_password` and
    `close_filter` (`dialog_back`, `published` and `change_social_market_warning` come from the legacy app); U12's `open_settings` ("Ezarpenak ireki"); U9's `take_photo` ("Argazkia atera") and `choose_from_gallery`
    ("Galeriatik aukeratu"), the profile's image-source dialog (the legacy system chooser had no texts). Also `cancel` ("Utzi", U4): the legacy app has "Ezeztatu".
-6. With new test credentials (the current ones are invalid since 2026-11-23): a real login from the member card
+6. With the test credentials (invalid from 2026-11-23, renewed by the user on 2026-11-24: both test logins answer;
+   the test server's `nodes/` answered 500 and its nodes had no content, so point `baseUrl` at it only for these
+   checks): a real login from the member card
    landing back on the card, a real account's card and avatar, the QR code scanned by a phone camera (and by the
    legacy app's member check while it ships), and the inactive banner if a test account can be deactivated. U12:
    a real check of an active and an inactive member (test entity), a camera scan of a real card on a device (the
@@ -200,3 +204,8 @@ When every unit is done:
     downloaded, so the map may show no markers and no error (spec `entities-map` "Map offline"). If so, fetch the
     style while online (or show the error) in a follow-up change. The x86 Android 8.1 emulators cannot run the map (no MapLibre x86 build): the device tests that compose
     the map need an arm or x86_64 device.
+13. U15 device checks still to do, by hand: the onboarding in Basque (Android 11 phone: no per-app language), with
+    TalkBack (the descriptions are UI-tested), and on Android 15 (insets) with the system dark mode (the app stays
+    light). Also seen once at the U15 review (2026-11-24, the phone with 183 MB free): an ANR
+    ("Input dispatching timed out") during a cold start, not reproduced; cold starts take about 4 s on that phone
+    with or without U15 (home 4.2 s, node page 3.8 s, 33–76 skipped frames): profile the start with item 10.

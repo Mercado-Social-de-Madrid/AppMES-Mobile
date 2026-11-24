@@ -22,6 +22,7 @@ import net.mercadosocial.moneda.features.entities.ui.EntitiesViewModel
 import net.mercadosocial.moneda.features.entities.ui.detail.EntityDetailViewModel
 import net.mercadosocial.moneda.features.home.data.WhatsNewCacheDS
 import net.mercadosocial.moneda.features.membercard.data.MemberCardLocalDS
+import net.mercadosocial.moneda.features.onboarding.data.OnboardingLocalDS
 import net.mercadosocial.moneda.features.membercheck.data.MemberCheckRemoteDS
 import net.mercadosocial.moneda.features.membercheck.data.MemberCheckRepository
 import net.mercadosocial.moneda.features.membercheck.ui.MemberCheckViewModel
@@ -113,6 +114,9 @@ val dataModule = module {
 
     // --- membercard ---
     singleOf(::MemberCardLocalDS)
+
+    // --- onboarding ---
+    singleOf(::OnboardingLocalDS)
 
     // --- membercheck ---
     singleOf(::MemberCheckRemoteDS)

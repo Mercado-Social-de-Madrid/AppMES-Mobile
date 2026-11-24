@@ -18,6 +18,7 @@ import net.mercadosocial.moneda.features.home.ui.homeEntries
 import net.mercadosocial.moneda.features.news.ui.newsEntries
 import net.mercadosocial.moneda.features.offers.ui.offersEntries
 import net.mercadosocial.moneda.features.nodes.ui.nodesEntries
+import net.mercadosocial.moneda.features.onboarding.ui.onboardingEntries
 import net.mercadosocial.moneda.features.profile.ui.profileEntries
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -50,6 +51,7 @@ fun Navigation(viewModel: NavigationViewModel = koinViewModel()) {
             rememberViewModelStoreNavEntryDecorator(),      // ViewModels are scoped to their entry
         ),
         entryProvider = entryProvider {
+            onboardingEntries(backStack, onCompleted = viewModel::onIntroDone)
             nodesEntries(backStack, onNodeSelected = viewModel::onNodeSelected)
             homeEntries(backStack, onNodeSelected = viewModel::onNodeSelected)
             newsEntries(backStack)

@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import net.mercadosocial.moneda.features.auth.data.StoredAccount
 import net.mercadosocial.moneda.features.nodes.domain.Node
+import net.mercadosocial.moneda.features.onboarding.data.OnboardingLocalDS
 import net.mercadosocial.moneda.testutil.AppGraph
 import net.mercadosocial.moneda.testutil.ViewModelTest
 import net.mercadosocial.moneda.testutil.respondFixture
@@ -29,14 +30,89 @@ class NavigationViewModelTest : ViewModelTest() {
     private val graph = AppGraph()
     private val deepLinkHolder = DeepLinkHolder()
 
-    private fun viewModel() = NavigationViewModel(graph.nodesRepository, graph.refreshAllData, graph.changeNode, graph.env.sessionHolder, graph.authRepository, deepLinkHolder, graph.env.languageProvider, testApiEndpoint)
+    private val onboardingLocalDS = OnboardingLocalDS(graph.env.settings)
+
+    /** [onboardingCompleted]: most tests start after the onboarding (U15); its own tests start before it. */
+    private fun viewModel(onboardingCompleted: Boolean = true): NavigationViewModel {
+        if (onboardingCompleted) onboardingLocalDS.setCompleted()
+        return NavigationViewModel(graph.nodesRepository, graph.refreshAllData, graph.changeNode, graph.env.sessionHolder, graph.authRepository, deepLinkHolder, graph.env.languageProvider, testApiEndpoint, onboardingLocalDS)
+    }
 
     @Test
-    fun firstLaunchStartsOnNodeSelectionWithoutSyncing() = runTest {
+    fun firstLaunchStartsOnTheOnboardingWithoutSyncing() = runTest {
+        val viewModel = viewModel(onboardingCompleted = false)
+
+        assertEquals(Routes.Onboarding, viewModel.startRoute)
+        assertTrue(graph.env.requests.isEmpty())
+    }
+
+    /** Spec `node-selection`, "Update from the legacy app before its intro was completed". */
+    @Test
+    fun unfinishedOnboardingStartsOnItEvenWithAStoredNode() = runTest {
+        graph.nodesRepository.selectNode(Node(id = 2, name = "Madrid", shortname = "mad"))
+
+        val viewModel = viewModel(onboardingCompleted = false)
+
+        assertEquals(Routes.Onboarding, viewModel.startRoute)
+        assertTrue(graph.env.requests.isEmpty())
+    }
+
+    @Test
+    fun completedOnboardingWithoutANodeStartsOnNodeSelectionWithoutSyncing() = runTest {
         val viewModel = viewModel()
 
         assertEquals(Routes.NodeSelection, viewModel.startRoute)
         assertTrue(graph.env.requests.isEmpty())
+    }
+
+    @Test
+    fun completingTheOnboardingMarksItAndSelectsTheNode() = runTest {
+        val viewModel = viewModel(onboardingCompleted = false)
+
+        viewModel.onIntroDone(Node(id = 3, name = "Navarra", shortname = "nav", enabledLangs = listOf("es", "eu")))
+
+        assertTrue(onboardingLocalDS.isCompleted())             // synchronous, before the sync
+        assertEquals(3, graph.nodesRepository.getSelectedNodeId())
+        assertEquals(7, graph.newsDao.rows.first { it.isNotEmpty() }.size)
+    }
+
+    /** Spec `onboarding`, "Stored node highlighted": "¡Comenzar!" keeps the node, the session and resyncs. */
+    @Test
+    fun completingTheOnboardingWithTheStoredNodeKeepsTheSession() = runTest {
+        val madrid = Node(id = 2, name = "Madrid", shortname = "mad")
+        graph.nodesRepository.selectNode(madrid)
+        graph.authRepository.login("persona@example.org", "secret")
+        val viewModel = viewModel(onboardingCompleted = false)
+
+        viewModel.onIntroDone(madrid)
+
+        assertEquals(7, graph.newsDao.rows.first { it.isNotEmpty() }.size)
+        assertTrue(graph.authRepository.isLoggedIn())
+        assertTrue(onboardingLocalDS.isCompleted())
+    }
+
+    @Test
+    fun completingTheOnboardingWithAnotherNodeLogsOut() = runTest {
+        graph.nodesRepository.selectNode(Node(id = 2, name = "Madrid", shortname = "mad"))
+        graph.authRepository.login("persona@example.org", "secret")
+        val viewModel = viewModel(onboardingCompleted = false)
+
+        viewModel.onIntroDone(Node(id = 3, name = "Navarra", shortname = "nav"))
+
+        assertEquals(7, graph.newsDao.rows.first { it.isNotEmpty() }.size)
+        assertFalse(graph.authRepository.isLoggedIn())
+    }
+
+    @Test
+    fun memberLinkOnAFreshInstallOpensTheCheckOverTheOnboarding() = runTest {
+        val viewModel = viewModel(onboardingCompleted = false)
+
+        deepLinkHolder.onDeepLink(testApiEndpoint.memberCardUrl(city = "ara", memberId = "1234"))
+
+        assertEquals(
+            NavigationViewModel.UiAction.OpenDeepLink(listOf(Routes.Onboarding, Routes.MemberCheck(city = "ara", memberId = "1234"))),
+            viewModel.action.value,
+        )
     }
 
     @Test
@@ -178,7 +254,7 @@ class NavigationViewModelTest : ViewModelTest() {
 
         assertEquals(NavigationViewModel.UiAction.None, viewModel.action.value)
         assertNull(deepLinkHolder.pending.value)
-        assertNull(parseDeepLink("https://example.org/unknown", TEST_PUBLIC_URL, hasNode = false))
+        assertNull(parseDeepLink("https://example.org/unknown", TEST_PUBLIC_URL, base = Routes.NodeSelection))
     }
 
     /** Spec `member-check`, "Member card links open the app": a link while the app runs (U12). */

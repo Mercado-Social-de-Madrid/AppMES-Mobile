@@ -12,6 +12,7 @@ import net.mercadosocial.moneda.features.membercard.data.MemberCardLocalDS
 import net.mercadosocial.moneda.features.nodes.data.NodeCacheDS
 import net.mercadosocial.moneda.features.nodes.data.NodeResponse
 import net.mercadosocial.moneda.features.nodes.data.toDomainNode
+import net.mercadosocial.moneda.features.onboarding.data.OnboardingLocalDS
 
 /**
  * Migrates data the legacy Java app left in its default SharedPreferences (same applicationId), once.
@@ -24,6 +25,8 @@ import net.mercadosocial.moneda.features.nodes.data.toDomainNode
  *   deletes the legacy plain-text token.
  * - `member_card_intro_seen` → `true` marks the member card intro as seen in [MemberCardLocalDS] (U11); the key is
  *   then removed, whatever its value.
+ * - `shared_intro_seen_3` → `true` marks the onboarding as completed in [OnboardingLocalDS] (U15); the key is then
+ *   removed, whatever its value.
  * - Other legacy keys are left untouched until the feature that owns them is migrated.
  */
 class LegacyDataMigration(
@@ -33,6 +36,7 @@ class LegacyDataMigration(
     private val apiEndpoint: ApiEndpoint,
     private val authRepository: AuthRepository,
     private val memberCardLocalDS: MemberCardLocalDS,
+    private val onboardingLocalDS: OnboardingLocalDS,
 ) {
     companion object {
         /** Name of the legacy app's default SharedPreferences file is `<package>_preferences`. */
@@ -47,12 +51,15 @@ class LegacyDataMigration(
         const val LEGACY_USER_DATA = "net.mercadosocial.moneda.shared_user_data"
         /** Legacy member card intro flag (boolean, `App.SHARED_MEMBER_CARD_INTRO_SEEN`). */
         const val LEGACY_MEMBER_CARD_INTRO_SEEN = "net.mercadosocial.moneda.member_card_intro_seen"
+        /** Legacy first-launch intro flag (boolean, `App.SHARED_INTRO_SEEN`). */
+        const val LEGACY_INTRO_SEEN = "net.mercadosocial.moneda.shared_intro_seen_3"
     }
 
     fun migrate() {
         migrateCurrentNode()
         migrateSession()
         migrateMemberCardIntro()
+        migrateIntroSeen()
         legacyPrefs.remove(LEGACY_LAST_VERSION_CHANGES_SEEN)
         legacyPrefs.remove(LEGACY_CATEGORIES_SAVED)
         legacyPrefs.remove(LEGACY_ENTITIES_CACHE)
@@ -101,5 +108,16 @@ class LegacyDataMigration(
             Logger.w(e) { "Dropping unreadable legacy member_card_intro_seen" }
         }
         legacyPrefs.remove(LEGACY_MEMBER_CARD_INTRO_SEEN)
+    }
+
+    /** U15 design D6: legacy users who completed the intro do not see the onboarding. */
+    private fun migrateIntroSeen() {
+        if (!legacyPrefs.hasKey(LEGACY_INTRO_SEEN)) return
+        try {
+            if (legacyPrefs.getBoolean(LEGACY_INTRO_SEEN, false)) onboardingLocalDS.setCompleted()
+        } catch (e: ClassCastException) {
+            Logger.w(e) { "Dropping unreadable legacy shared_intro_seen_3" }
+        }
+        legacyPrefs.remove(LEGACY_INTRO_SEEN)
     }
 }

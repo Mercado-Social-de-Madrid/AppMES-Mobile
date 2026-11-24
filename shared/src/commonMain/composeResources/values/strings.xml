@@ -170,4 +170,23 @@
     <!-- Profile (U9), written for the app (the legacy system chooser had no texts): Basque review -->
     <string name="take_photo">Hacer una foto</string>
     <string name="choose_from_gallery">Elegir de la galería</string>
+
+    <!-- Onboarding (U15, legacy intro.xml and strings.xml) -->
+    <string name="title_intro_0">¡Hola!</string>
+    <string name="title_intro_1">Somos</string>
+    <string name="title_intro_2">Aquí podrás</string>
+    <string name="title_intro_3">Accederás</string>
+    <string name="title_intro_4">Tendrás</string>
+    <string name="title_intro_5">Para beneficiarte</string>
+    <string name="text_intro_0">Bienvenida a la app del Mercado Social</string>
+    <string name="text_intro_1">una red que promueve la economía social y solidaria</string>
+    <string name="text_intro_2">encontrar las entidades del Mercado Social y sus ofertas</string>
+    <string name="text_intro_3">a las últimas novedades y convocatorias del Mercado Social</string>
+    <string name="text_intro_4">acceso a tu carné de socia digital</string>
+    <string name="text_intro_5">de las ventajas y descuentos de entidades del MES</string>
+    <string name="intro_start">¿Comenzamos?</string>
+    <string name="go_to_entities_list">¡Comenzar!</string>
+    <string name="select_market">Selecciona el mercado al que quieres acceder</string>
+    <string name="logo_mes">Logo del mercado social</string>
+    <string name="next_intro_screen">Siguiente pantalla de introducción</string>
 </resources>

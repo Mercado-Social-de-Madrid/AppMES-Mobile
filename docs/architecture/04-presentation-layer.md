@@ -420,6 +420,7 @@ fun Navigation(viewModel: NavigationViewModel = koinViewModel()) {
             rememberViewModelStoreNavEntryDecorator(),      // ViewModels are scoped to their entry
         ),
         entryProvider = entryProvider {
+            onboardingEntries(backStack, onCompleted = viewModel::onIntroDone)
             nodesEntries(backStack, onNodeSelected = viewModel::onNodeSelected)
             homeEntries(backStack)
             newsEntries(backStack)
@@ -435,8 +436,10 @@ leaves the back stack. The entries receive it as a callback (`onNodeSelected`).
 
 `NavigationViewModel`:
 
-- `startRoute`: `Routes.NodeSelection` while no node is selected (first launch), otherwise `Routes.Home`.
-  When it starts with a node, it also runs `RefreshAllDataUseCase`.
+- `startRoute`: `Routes.Onboarding` until the onboarding is completed once (`OnboardingLocalDS`, U15), then
+  `Routes.NodeSelection` while no node is selected, otherwise `Routes.Home`. When it starts on `Home`, it also runs
+  `RefreshAllDataUseCase`. `onIntroDone(node)` marks the onboarding completed, then changes the node as
+  `onNodeSelected` does.
   It is computed synchronously from `NodesRepository` (Settings reads are synchronous), so there is no
   loading state. The node can be changed later from the menu (`ChangeNodeUseCase`, doc 03).
 - `onResumed()`: called on every resume. Changing the app language recreates the activity but keeps this
@@ -487,9 +490,10 @@ screen needs it.
 
 Navigation 3 has no built-in deep-link handling: the app turns a URL into a back stack.
 
-- `shared/navigation/DeepLinks.kt`: `fun parseDeepLink(url: String, publicUrl: String, hasNode: Boolean): List<Routes>?`
+- `shared/navigation/DeepLinks.kt`: `fun parseDeepLink(url: String, publicUrl: String, base: Routes): List<Routes>?`
   maps each supported URL to the back stack to show, e.g. `[Home, MemberCheck(city, memberId)]` for a member card
-  link of the instance's public site (U12; `[NodeSelection, …]` when no node is chosen yet). News and offer links
+  link of the instance's public site (U12). `base` is the route the start would choose now (`Onboarding`,
+  `NodeSelection` or `Home`), so a link on a fresh install opens over the onboarding. News and offer links
   come with their units. Unknown URLs return `null` and are ignored.
 - `DeepLinkHolder` (`single`, no dependencies) holds the pending URL. Entry points feed it: Android from
   `MainActivity` (`onCreate` and `onNewIntent`, App Links with `autoVerify`), iOS from `onOpenURL` via a
