@@ -237,7 +237,7 @@ class HomeViewModelTest : ViewModelTest() {
     }
 
     @Test
-    fun loggedInAccountIsInTheDrawerAndLogoutRemovesIt() = runTest {
+    fun loggedInAccountIsInTheDrawerAndALogoutRemovesIt() = runTest {
         select(fixtureNode("mad"))
         val viewModel = viewModel()
 
@@ -246,7 +246,7 @@ class HomeViewModelTest : ViewModelTest() {
             graph.authRepository.login("persona@example.org", "secret")
             assertEquals("Persona De Prueba", awaitUntil { it.drawer?.account != null }.drawer!!.account!!.displayName)
 
-            viewModel.onLogout()
+            graph.authRepository.logout()                                    // from the profile (U9)
             assertNull(awaitUntil { it.drawer?.account == null }.drawer!!.account)
         }
         assertNull(graph.env.sessionHolder.authToken.value)
@@ -290,11 +290,11 @@ class HomeViewModelTest : ViewModelTest() {
             assertFalse(awaitUntil { it.drawer != null }.canCheckMembers)              // logged out
             graph.authRepository.login("persona@example.org", "secret")
             assertFalse(awaitUntil { it.drawer?.account != null }.canCheckMembers)    // a person
-            viewModel.onLogout()
+            graph.authRepository.logout()
             awaitUntil { it.drawer?.account == null }
             graph.authRepository.storeSession("TEST_API_KEY", entity)
             assertTrue(awaitUntil { it.canCheckMembers }.canCheckMembers)            // an entity
-            viewModel.onLogout()
+            graph.authRepository.logout()
             assertFalse(awaitUntil { !it.canCheckMembers }.canCheckMembers)          // follows a logout
         }
     }

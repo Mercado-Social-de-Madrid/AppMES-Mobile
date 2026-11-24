@@ -44,6 +44,10 @@ import net.mercadosocial.moneda.features.offers.ui.detail.OfferDetailViewModel
 import net.mercadosocial.moneda.features.nodes.domain.ChangeNodeUseCase
 import net.mercadosocial.moneda.features.nodes.ui.NodeSelectionViewModel
 import net.mercadosocial.moneda.features.sync.data.SyncCacheDS
+import net.mercadosocial.moneda.features.profile.data.ProfileRemoteDS
+import net.mercadosocial.moneda.features.profile.data.ProfileRepository
+import net.mercadosocial.moneda.features.profile.domain.ChangeProfileImageUseCase
+import net.mercadosocial.moneda.features.profile.ui.ProfileViewModel
 import net.mercadosocial.moneda.features.sync.domain.RefreshAllDataUseCase
 import net.mercadosocial.moneda.shared.navigation.DeepLinkHolder
 import net.mercadosocial.moneda.shared.navigation.NavigationViewModel
@@ -128,6 +132,11 @@ val dataModule = module {
     singleOf(::NodesRemoteDS)
     singleOf(::NodesRepository)
 
+    // --- profile ---
+    singleOf(::ProfileRemoteDS)
+    singleOf(::ProfileRepository)
+    factoryOf(::ChangeProfileImageUseCase)
+
     // --- sync ---
     singleOf(::SyncCacheDS)
     singleOf(::RefreshAllDataUseCase)
@@ -149,6 +158,7 @@ val viewModelsModule = module {
     viewModelOf(::NewsDetailViewModel)
     viewModelOf(::HighlightedViewModel)
     viewModelOf(::OfferDetailViewModel)
+    viewModelOf(::ProfileViewModel)
 }
 
 expect val platformModule: Module

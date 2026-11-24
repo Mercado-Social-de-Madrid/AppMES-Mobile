@@ -43,7 +43,6 @@ import mes_mobile_app.shared.generated.resources.already_have_account
 import mes_mobile_app.shared.generated.resources.dont_have_account
 import mes_mobile_app.shared.generated.resources.go_to_profile
 import mes_mobile_app.shared.generated.resources.guest_account_info_format
-import mes_mobile_app.shared.generated.resources.logout
 import mes_mobile_app.shared.generated.resources.mes_format
 import mes_mobile_app.shared.generated.resources.register
 import mes_mobile_app.shared.generated.resources.user_avatar
@@ -66,7 +65,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.sp
 import mes_mobile_app.shared.generated.resources.ic_drawer_email
 import mes_mobile_app.shared.generated.resources.ic_drawer_social_market
@@ -84,7 +82,6 @@ data class DrawerActions(
     val onLoginClick: () -> Unit = {},
     val onRegisterClick: () -> Unit = {},
     val onProfileClick: () -> Unit = {},
-    val onLogoutClick: () -> Unit = {},
     val onOpenLink: (String) -> Unit = {},
     val onEmailClick: (String) -> Unit = {},
     val onChangeNodeClick: () -> Unit = {},
@@ -207,10 +204,7 @@ private fun LoggedOutHeader(actions: DrawerActions, modifier: Modifier) {
     }
 }
 
-/**
- * Legacy `view_user_info` (the username and the profile button are hidden there too). "Cerrar sesión" is a
- * temporary link, styled as the legacy `btn_logout`, until U9 brings the profile and its logout button.
- */
+/** Legacy `view_user_info` (the username and the profile button are hidden there too; logout is in the profile). */
 @Composable
 private fun LoggedInHeader(account: Account, nodeName: String, actions: DrawerActions, modifier: Modifier) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
@@ -227,16 +221,6 @@ private fun LoggedInHeader(account: Account, nodeName: String, actions: DrawerAc
                     color = MesColors.OnOrangeReadable,
                 )
             }
-            Text(
-                text = stringResource(Res.string.logout),
-                style = MaterialTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.Underline),
-                color = MesColors.OnOrangeReadable,
-                modifier = Modifier
-                    .align(Alignment.End)
-                    .padding(top = 10.dp)
-                    .clickable(role = Role.Button, onClick = actions.onLogoutClick)
-                    .padding(5.dp),
-            )
         }
         Image(
             painter = painterResource(Res.drawable.ic_gallery_right),

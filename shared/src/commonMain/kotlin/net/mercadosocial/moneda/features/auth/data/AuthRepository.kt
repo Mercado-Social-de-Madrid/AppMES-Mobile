@@ -90,6 +90,24 @@ class AuthRepository(
             .map { }
     }
 
+    /**
+     * The current session's token, only to recognise the same session later ([setProfileImage]); never sent or stored
+     * by callers. Null when logged out.
+     */
+    fun sessionToken(): String? = sessionHolder.authToken.value
+
+    /**
+     * Stores [path] (as the server sent it) as the account's profile image, only while the session is still the one
+     * whose token is [whileToken]: an upload that ends after a logout, a node change, an expiry or another login is not
+     * stored (U9 design D1). Returns whether it was stored.
+     */
+    fun setProfileImage(path: String, whileToken: String): Boolean {
+        if (sessionHolder.authToken.value != whileToken) return false
+        val stored = sessionCacheDS.getAccount() ?: return false
+        sessionCacheDS.setAccount(stored.copy(profileImage = path))
+        return true
+    }
+
     /** Also used by the legacy session migration (design D8). */
     fun storeSession(token: String, account: StoredAccount) {
         sessionCacheDS.setAccount(account)

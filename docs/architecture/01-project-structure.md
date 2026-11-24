@@ -123,12 +123,12 @@ satisfy; `lifecycle-viewmodel-navigation3` 2.11.0 matches the project's lifecycl
 
 | Need | Library (as used in Festiverso, unless noted in `docs/migration/inventory.md` §7) |
 |---|---|
-| Runtime permissions | moko-permissions (+ `-compose`, `-location`) |
+| Runtime permissions | moko-permissions (+ `-compose`, `-location`; in use since U9 with `-camera`, 0.20.1) |
 | Geolocation | moko-geo (+ `-compose`) |
 | Push notifications | KMPNotifier (`io.github.mirzemehdi:kmpnotifier`, exported to iOS framework) |
 | Analytics | Umami (`dev.appoutlet:umami`) behind an `AnalyticsManager` |
 | Crash/perf monitoring | Measure (`sh.measure:measure-kmp`), self-hosted backend; iOS only once measure-sh/measure#5009 is fixed |
-| File picking | FileKit (`core`, `dialogs`, `dialogs-compose`) |
+| File picking | FileKit (`core`, `dialogs`, `dialogs-compose`; in use since U9, 0.16.0: 0.17 needs a newer Compose and Kotlin than the project's) for the camera and the photo picker. It sets itself up (an `androidx.startup` initializer and its own `FileProvider`); read the camera's photo from a `destinationFile` you pass and delete that file, because its `delete()` cannot remove the FileProvider URI it returns |
 | Image cropping | Krop |
 | Share sheet | Calf (`calf-share`) |
 | QR generation | QRose (`io.github.alexzhirkevich:qrose`, in use since U11); it draws no quiet zone, so give the code a white margin (doc 09) |

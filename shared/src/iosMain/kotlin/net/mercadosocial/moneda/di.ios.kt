@@ -17,6 +17,8 @@ import net.mercadosocial.moneda.util.MailAppLauncher
 import net.mercadosocial.moneda.util.MapLauncher
 import net.mercadosocial.moneda.util.IosMailAppLauncher
 import net.mercadosocial.moneda.util.SecureStorage
+import net.mercadosocial.moneda.features.profile.domain.IosImageProcessor
+import net.mercadosocial.moneda.features.profile.domain.ImageProcessor
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import platform.Foundation.NSUserDefaults
@@ -30,4 +32,5 @@ actual val platformModule: Module = module {
     single<AppInfo> { IosAppInfo() }
     single<MapLauncher> { IosMapLauncher() }
     single<MailAppLauncher> { IosMailAppLauncher() }
+    single<ImageProcessor> { IosImageProcessor() }
 }

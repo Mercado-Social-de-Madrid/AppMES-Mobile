@@ -48,9 +48,9 @@ class AppDrawerUiTest {
     }
 
     @Test
-    fun loggedInHeaderOpensTheProfileAndTheLinkLogsOut() = runComposeUiTest {
+    fun loggedInHeaderOpensTheProfile() = runComposeUiTest {
         val calls = mutableListOf<String>()
-        show(model(person), DrawerActions(onProfileClick = { calls += "profile" }, onLogoutClick = { calls += "logout" }))
+        show(model(person), DrawerActions(onProfileClick = { calls += "profile" }))
 
         onNodeWithText("Persona De Prueba").assertExists()
         onNodeWithText("Mercado: Madrid").assertExists()
@@ -59,11 +59,10 @@ class AppDrawerUiTest {
         onAllNodesWithText("Entrar").assertCountEquals(0)
         onAllNodesWithText("Cuenta invitada", substring = true).assertCountEquals(0)
 
+        onAllNodesWithText("Cerrar sesión").assertCountEquals(0)               // logout is in the profile (U9)
+
         onNodeWithTag(ACCOUNT_HEADER_TAG).performClick()
         assertEquals(listOf("profile"), calls)
-
-        onNodeWithText("Cerrar sesión").performClick()                         // temporary, until U9
-        assertEquals(listOf("profile", "logout"), calls)
     }
 
     @Test

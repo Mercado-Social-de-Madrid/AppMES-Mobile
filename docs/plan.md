@@ -11,7 +11,7 @@ incrementally, replicating the architecture of the Festiverso KMP project (`~/KM
 | 0b. Validate spec with a real feature in `:shared` | ✅ Android (2026-11-20) — News + Nodes built, 89 host + 7 device tests, verified on emulators (Android 8.1 and 15); ⏳ iOS needs a Mac |
 | 1. Inventory of the Java app | ✅ Inventory written (2026-11-20, `docs/migration/inventory.md`); decisions in §7, all questions settled |
 | 2. Release pipeline (internal testing track) | ⬜ Not started |
-| 3. Feature-by-feature migration to parity | 🔄 U1 app shell (2026-11-20, `migrate-app-shell`), U2 + U3 categories and entities list (2026-11-21, `migrate-entities-list`) U4 entity detail (2026-11-21, `migrate-entity-detail`), U6 offers and Highlighted (2026-11-22, `migrate-offers`) and U7 + U8 login, session and registration (2026-11-23, `migrate-session`) done on Android; U0–U8 rebuilt with the legacy look (2026-11-23, `ui-legacy-parity`) U11 member card (2026-11-23, `migrate-member-card`) and U12 member check (2026-11-24, `migrate-member-check`) done on Android; next U9 profile |
+| 3. Feature-by-feature migration to parity | 🔄 U1 app shell (2026-11-20, `migrate-app-shell`), U2 + U3 categories and entities list (2026-11-21, `migrate-entities-list`) U4 entity detail (2026-11-21, `migrate-entity-detail`), U6 offers and Highlighted (2026-11-22, `migrate-offers`) and U7 + U8 login, session and registration (2026-11-23, `migrate-session`) done on Android; U0–U8 rebuilt with the legacy look (2026-11-23, `ui-legacy-parity`) U11 member card (2026-11-23, `migrate-member-card`) and U12 member check (2026-11-24, `migrate-member-check`) and U9 profile (2026-11-24, `migrate-profile`) done on Android; next U10 favourites |
 | 4. Parity release replacing the legacy app | ⬜ Not started |
 
 ### Done so far
@@ -145,23 +145,32 @@ When every unit is done:
    login from the card returning to the card. U12: the scanner (EasyQRScan on AVFoundation, the camera permission
    text in `Info.plist`) and a real scan, the typed member id, the check dialogs. Later, iOS universal links for
    `/socia`: the public site's `apple-app-site-association` and the Associated Domains entitlement (deferred by
-   the user).
+   the user). U9: the profile screen and its dialogs, the camera permission prompt (moko-permissions, the
+   `NSCameraUsageDescription` text), the camera and photo pickers (FileKit: `UIImagePickerController`, `PHPicker`)
+   and `IosImageProcessor` (a portrait camera photo comes out upright and 800 px wide), the deletion e-mail in
+   Apple Mail, and the logout.
 2. Phase 2: signing and the Play internal testing track.
-3. Continue Phase 3 with U9 (profile), following the order in the inventory §4.
+3. Continue Phase 3 with U10 (favourites, the only user of `PUT consumer/` now), following the order in the inventory §4.
 4. Check the entities list's scrolling on real hardware: the emulators render in software, so U3 could not
    measure it.
 5. Native review of the Basque strings written for the app rather than taken from the legacy app: the new
    U1 texts, `entity_image` (U3), U4's `entities_benefits`, `entity_not_available`, `previous_photo`,
    `next_photo` and `cancel`, U6's `offer_discount_x`, `offer_discounted_price_x` and `offer_not_available`, and
    U7's `field_required` and `user_avatar`, and `ui-legacy-parity`'s `show_password`, `hide_password` and
-   `close_filter` (`dialog_back`, `published` and `change_social_market_warning` come from the legacy app); U12's `open_settings` ("Ezarpenak ireki"). Also `cancel` ("Utzi", U4): the legacy app has "Ezeztatu".
+   `close_filter` (`dialog_back`, `published` and `change_social_market_warning` come from the legacy app); U12's `open_settings` ("Ezarpenak ireki"); U9's `take_photo` ("Argazkia atera") and `choose_from_gallery`
+   ("Galeriatik aukeratu"), the profile's image-source dialog (the legacy system chooser had no texts). Also `cancel` ("Utzi", U4): the legacy app has "Ezeztatu".
 6. With new test credentials (the current ones are invalid since 2026-11-23): a real login from the member card
    landing back on the card, a real account's card and avatar, the QR code scanned by a phone camera (and by the
    legacy app's member check while it ships), and the inactive banner if a test account can be deactivated. U12:
    a real check of an active and an inactive member (test entity), a camera scan of a real card on a device (the
    emulators' virtual camera cannot be aimed at a code), and App Link verification with a release-signed build.
+   U9: a real profile image upload (with a person and an entity), that the new image appears in the profile, the
+   drawer and the card, whether the returned path changes on every upload (if it repeats, Coil shows the cached old
+   image: add a cache key, design risk), whether the server accepts the 800 px JPEG at quality 100 (otherwise lower
+   the quality first) and plain Base64 instead of the legacy 76-character lines.
 7. Flaky U7 tests: `LoginContentUiTest.resetDialogAsksForTheEmail` on the Android 8.1 emulator (crashes inside the
-   Compose test framework: "performMeasureAndLayout called during measure layout"; seen in U11 and U12), and
+   Compose test framework: "performMeasureAndLayout called during measure layout"; seen in U11 and U12, and in
+   U9 it failed in each of three runs, twice alone, and its crash once stopped the whole suite at 71 tests), and
    `LoginViewModelTest.wrongPasswordShowsTheLegacyText` on the JVM (once in U12; `assertFalse(state.loading)` races
    with the state update; 5/5 alone).
 8. The legacy AppCompat dialogs use the system font (Roboto); `MesAlertDialog` uses SinkinSans in every migrated

@@ -158,7 +158,6 @@ fun HomeScreen(
         onLoginClick = closingDrawer(onLoginClick),
         onRegisterClick = closingDrawer(onRegisterClick),
         onProfileClick = closingDrawer(onProfileClick),
-        onLogoutClick = closingDrawer(viewModel::onLogout),
         onOpenLink = { url -> closingDrawer { open(url) }() },
         onEmailClick = { email ->
             closingDrawer { scope.launch { open(mailtoUri(email, getString(Res.string.contact_email_subject))) } }()

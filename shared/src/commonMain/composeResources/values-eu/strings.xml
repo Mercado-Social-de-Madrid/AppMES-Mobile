@@ -152,4 +152,21 @@
     <string name="mes_check_member">Bazkidea egiaztatu</string>
     <!-- Written for the app (no legacy text): Basque review -->
     <string name="open_settings">Ezarpenak ireki</string>
+    <!-- Profile (U9), from the legacy app -->
+    <string name="account">Kontua</string>
+    <string name="change_image">Irudia aldatu</string>
+    <string name="type">Mota</string>
+    <string name="market">Merkatua</string>
+    <string name="consumer">Kontsumitzailea</string>
+    <string name="delete_account">Kontua ezabatu</string>
+    <string name="delete_account_info">Zure kontua gure datu-baseetatik ezabatu nahi baduzu, idatzi iezaguzu mezu bat beheko botoia sakatuz eta ahalik eta lasterren erantzungo dizugu prozesua osatzeko.</string>
+    <string name="open_email">Emaila ireki</string>
+    <string name="leave_request">Baja eskatu eta kontua ezabatu</string>
+    <string name="need_access_camera_profile_photo">Zure mugikorraren kamerara sartzeko baimena behar da profilaren argazkia ateratzeko. Ez da beharrezkoa telefonoaren memoriatik irudia aukeratzen baduzu</string>
+    <string name="go_ahead">Aurrera</string>
+    <string name="uploading_image">Irudia igotzen...</string>
+    <string name="error_image">Errorea gertatu da irudia igotzerakoan</string>
+    <!-- Profile (U9), written for the app (the legacy system chooser had no texts): Basque review -->
+    <string name="take_photo">Argazkia atera</string>
+    <string name="choose_from_gallery">Galeriatik aukeratu</string>
 </resources>

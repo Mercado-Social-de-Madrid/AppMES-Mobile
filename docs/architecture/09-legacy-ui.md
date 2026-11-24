@@ -73,7 +73,8 @@ Fonts are in `composeResources/font/`; their licences (Apache 2.0, SIL OFL 1.1) 
 
 | Legacy | Component |
 |---|---|
-| `ButtonMes` (purple pill, radius 25, min width 200, padding 25 × 10) / `ButtonMes.Green` | `MesButton(green = …)` |
+| `ButtonMes` (purple pill, radius 25, min width 200, padding 25 × 10, AppCompat's 2 dp elevation, 6 dp pressed) / `ButtonMes.Green` / `app:backgroundTint` | `MesButton(green = …, containerColor = …)` (the profile's `RedDark` "Eliminar cuenta") |
+| `ButtonMes.Green` over `bg_button_purple_outline` (no fill, 2 dp purple outline, black text, no shadow) | `MesOutlinedButton` (the profile's "Cerrar sesión") |
 | `BtnEntityInfo` (50 dp orange circle, black icon) / `BtnRRSS` (purple, white icon) | `CircleIconButton` |
 | `tv_entity_name` / `tv_novelty_title` (Comfortaa Bold 22 sp on a band) | `MesTitleBand` (opaque purple, first in the column) |
 | Purple section header (17 sp white, padding 12, start margin 20) | `SectionBanner` |
@@ -121,8 +122,7 @@ filter is its `overlay`.
 
 **Drawer** (`view_header_menu`, `navigation_drawer`). A 280 dp square white sheet (`NavigationView`'s maximum width). The orange header: the 100 dp
 white avatar; logged out, "Ya tengo cuenta" / Entrar and "No tengo cuenta" / Registrarse pills; logged in, the
-name, "Mercado: X", the guest notice and an arrow, and the whole header opens the profile (a temporary "Cerrar
-sesión" link stays until U9). The menu on `#FAFAFA` with 54 % black icons and system-font labels, grey section
+name, "Mercado: X", the guest notice and an arrow, and the whole header opens the profile (logout is there since U9). The menu on `#FAFAFA` with 54 % black icons and system-font labels, grey section
 titles under dividers; the social profiles; the bare version pinned at the bottom, outside the scrolling part.
 
 **Bottom bar** (`BottomNavigationView`). A plain 56 dp row on `GreenLight`, no indicator: purple selected (14 sp
@@ -168,6 +168,18 @@ For an entity, the card tab's toolbar shows the scan icon (32 dp, the action men
 (the 25 dp green check or red cross before "Socia ACTIVA" / "Socia INACTIVA") and the messages are `MesDialogPanel`s
 over the screen below; message texts in `bodyMedium`, as the other dialogs.
 
+**Profile** (`activity_profile`, U9). "Cuenta" in the standard scaffold with a back arrow, on the green gradient: a
+`GreyInfo` band (15 dp padding) with two centred columns, the 110 dp round avatar (untinted `img_drawer_avatar`, black)
+over "Cambiar imagen" (`MesButton`, no minimum width, 8 dp above, 20 dp below), and 15 dp to the right the name
+(`headlineSmall`, 20 dp below), "Tipo" / value and "Mercado" / value (`bodyMedium`, values purple bold 3 dp below,
+"Mercado" 10 dp below the type); each text centred in its column, its lines start-aligned (a wrap_content view). Below
+the band, the legacy empty 20 dp row, then "Cerrar sesión" (`MesOutlinedButton`) and "Eliminar cuenta"
+(`MesButton` on `RedDark`), each 20 dp above and 15 dp below, at least 70 dp wide. Dialogs are `MesAlertDialog`s:
+the deletion and camera explanations (no title, the two legacy buttons), "Cambiar imagen" with the rows "Hacer una
+foto" / "Elegir de la galería" and "CANCELAR", and the modal "Subiendo imagen..." with `MesProgress`. On 8.1 every
+single-line legacy `TextBase` view is 2 dp taller (its `lineSpacingExtra` is added to the last line before Android
+9), so the right column is up to 5 dp shorter; the band's height, the avatar and the buttons match.
+
 **Other states.** Loading is `MesProgress`; errors are grey `TextBase` text and a retry pill; dialogs are
 `MesAlertDialog`.
 
@@ -187,7 +199,7 @@ Made without asking because they keep the look (contrast computed with the WCAG 
 | Translucent title band floating over the content | Opaque, first in the column (user decision) |
 | Entity logo overlapping the gallery by 50 dp | Below the gallery (user decision) |
 | Login with no way back | Standard scaffold with a back arrow (user decision) |
-| Logout only in the profile, not migrated yet | Temporary "Cerrar sesión" link in the drawer until U9 (user decision) |
+| Logout only in the profile, not migrated yet | Temporary "Cerrar sesión" link in the drawer until U9 (user decision); removed by U9, logout is in the profile again |
 | Member card type label: white on `orange_mes` (2.45:1) | `OnOrangeReadable` text, same label (4.57:1) |
 | Member card number: `grey` `#807F7F` on white (3.99:1) | `GreyReadable` (5.08:1) |
 | "Socia INACTIVA" banner: white on `red` `#FF0000` (4.00:1) | `RedDark` `#D10000` background (5.66:1) |
@@ -196,6 +208,10 @@ Made without asking because they keep the look (contrast computed with the WCAG 
 | Member check failures as toasts after the progress dialog | Shown in the check dialog itself, with "ATRÁS" (a dialog entry cannot show the home's snackbar) |
 | The typed-id dialog's "Aceptar"/"Cancelar" hard-coded in Spanish | Localized "COMPROBAR"/"CANCELAR"; a blank id is marked "Campo obligatorio" and keeps the focus (the server failed with 500 on it) |
 | The zxing scanner closed on any code, valid or not | It keeps scanning after a code that is not a member card, saying "El enlace no es válido" once per code |
+| The profile's image source was the system chooser ("Cámara", "Fotos"), which has no counterpart on iOS | A "Cambiar imagen" `MesAlertDialog` with "Hacer una foto" / "Elegir de la galería" and "CANCELAR" (U9 design D4) |
+| A picker failure showed the raw exception message in a toast | The legacy "Ha habido un error al subir la imagen" (U9) |
+| "Subiendo imagen..." could be dismissed with back while the upload went on | Modal until the upload ends (U9) |
+| `MesButton` drew no shadow, while every legacy `ButtonMes` has AppCompat's 2 dp elevation (seen in the U9 comparison) | 2 dp elevation, 6 dp pressed, 0 disabled, in every filled `MesButton`; the outlined one stays flat, as the legacy one |
 
 ## Capturing the legacy app
 

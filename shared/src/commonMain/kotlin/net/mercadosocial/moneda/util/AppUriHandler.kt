@@ -29,5 +29,14 @@ fun UriHandler.tryOpenUri(uri: String): Boolean = try {
     false
 }
 
-/** A `mailto:` link to [address] with an encoded [subject] (spaces as `%20`, as mail apps expect). */
-fun mailtoUri(address: String, subject: String): String = "mailto:$address?subject=${subject.encodeURLParameter()}"
+/**
+ * A `mailto:` link to [address] (none: the mail app asks for it) with an encoded [subject] and, when given, [body]:
+ * spaces as `%20`, as mail apps expect, and `:` kept readable (RFC 6068 allows it in a header value).
+ */
+fun mailtoUri(address: String?, subject: String, body: String? = null): String = buildString {
+    append("mailto:").append(address.orEmpty())
+    append("?subject=").append(subject.encodeMailtoValue())
+    if (body != null) append("&body=").append(body.encodeMailtoValue())
+}
+
+private fun String.encodeMailtoValue(): String = encodeURLParameter().replace("%3A", ":")

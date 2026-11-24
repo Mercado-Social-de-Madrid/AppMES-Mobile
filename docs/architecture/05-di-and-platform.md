@@ -201,6 +201,7 @@ Implementations:
 | `AppInfo` | `AndroidAppInfo(context)`: `versionName` and `PackageInfoCompat.getLongVersionCode` from the package manager | `IosAppInfo`: `CFBundleShortVersionString` / `CFBundleVersion` |
 | `MapLauncher` | `AndroidMapLauncher(context)`: `ACTION_VIEW` on a `geo:` link (every maps app is offered, the default respected); `false` on `ActivityNotFoundException`, and the caller opens `openStreetMapUrl` in the in-app browser. No `<queries>` entry: it does not resolve a handler first | `IosMapLauncher`: an action sheet with Apple Maps plus Organic Maps / OsmAnd / Google Maps when `canOpenURL` finds them (schemes in `LSApplicationQueriesSchemes`); anchored to the top view controller's view for iPad |
 | `MailAppLauncher` | `AndroidMailAppLauncher(context)`: `ACTION_MAIN` + `CATEGORY_APP_EMAIL` (the mail app's inbox, after a password reset); `false` on `ActivityNotFoundException`, and the caller shows "no app can open the link". No `<queries>` entry | `IosMailAppLauncher`: `message://` (Apple Mail) after `canOpenURL` (`message` in `LSApplicationQueriesSchemes`) |
+| `ImageProcessor` (`features/profile/domain`) | `AndroidImageProcessor`: EXIF orientation (`android.media.ExifInterface`), a subsampled decode (`inSampleSize`), scale, `Matrix` turn and flips, JPEG 100 | `IosImageProcessor`: `UIImage` (already oriented) drawn into a `UIGraphicsImageRenderer` at the target size, `UIImageJPEGRepresentation(…, 1.0)`. Both take the size from the common `profileImageSize` rule, so it is tested once on the JVM |
 
 The secure-storage SharedPreferences file is excluded from Android backups
 (`dataExtractionRules` / `fullBackupContent` in the manifest), because Keystore keys are never backed up.
@@ -219,6 +220,7 @@ actual val platformModule = module {
     single<AppInfo> { AndroidAppInfo(androidContext()) }
     single<MapLauncher> { AndroidMapLauncher(androidContext()) }
     single<MailAppLauncher> { AndroidMailAppLauncher(androidContext()) }
+    single<ImageProcessor> { AndroidImageProcessor() }
 }
 
 // iosMain/di.ios.kt
@@ -232,6 +234,7 @@ actual val platformModule = module {
     single<AppInfo> { IosAppInfo() }
     single<MapLauncher> { IosMapLauncher() }
     single<MailAppLauncher> { IosMailAppLauncher() }
+    single<ImageProcessor> { IosImageProcessor() }
 }
 ```
 
@@ -239,6 +242,15 @@ actual val platformModule = module {
 - Implementation naming: `Android<X>` / `Ios<X>`.
 - Services that need the current `Activity` (in-app updates, permission dialogs) take it through
   a holder that is set from `MainActivity`, or use a library that handles it (moko-permissions).
+- **Runtime permissions** (U9): moko-permissions in the screen, the decisions in the ViewModel. The screen creates
+  the controller (`rememberPermissionsControllerFactory`, `BindEffect`), reads the state when the user acts and passes
+  it to the ViewModel (`ProfileViewModel.onChangeImageClick(CameraPermission)`); the ViewModel answers with a
+  `UiAction` (ask, open the gallery…) or a dialog (the explanation after a refusal), and the screen reports the
+  system's answer back. Android cannot tell "never asked" from "refused for good" (`NotGranted`): treat it as "ask";
+  a permanently refused request fails at once (`DeniedAlwaysException`) without a prompt. Every branch is a plain
+  ViewModel test.
+- A feature's own platform service lives in its feature (`features/profile/domain/ImageProcessor.kt`,
+  `ImageProcessor.android.kt` / `.ios.kt`), bound in both `platformModule`s like the app-wide ones.
 
 ### When `expect`/`actual` is still used
 

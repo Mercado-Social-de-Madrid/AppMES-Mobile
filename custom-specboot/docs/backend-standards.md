@@ -97,13 +97,19 @@ Shared infrastructure: `api/` (`ApiEndpoint`, `HttpClientFactory`, `ApiWrapper`)
   `consumer/`, `provider/`, `profile_image/`; the KMP client sends it on every API request while
   logged in — verify public endpoints accept it when porting auth.
 - No refresh tokens: a `401` on an authenticated request clears the session and sends the user to login.
+- An authenticated write whose answer updates the stored account stores it only for the session that sent it:
+  take `AuthRepository.sessionToken()` before the request and store with a `whileToken` check
+  (`setProfileImage(path, whileToken)`), so a logout, node change, expiry or new login during the request drops it.
 - A session is either a **consumer** (`Person`) or a **provider** (`Entity`); features branch on it.
 - Never log tokens or personal data (Kermit, release builds).
 
 ## Platform Services
 
-Anything needing an Android `Context` or iOS API is an `interface` in `commonMain/util/`, with
-`Android<X>` / `Ios<X>` implementations in `X.android.kt` / `X.ios.kt`, bound in `platformModule`.
+Anything needing an Android `Context` or iOS API is an `interface` in `commonMain/util/` (app-wide) or in its
+feature (`features/<f>/domain/`, e.g. `ImageProcessor`), with `Android<X>` / `Ios<X>` implementations in
+`X.android.kt` / `X.ios.kt`, bound in both `platformModule`s. Keep the rule a platform service applies (a size, a
+format) in a pure common function both implementations call, so it is tested once on the JVM
+(`profileImageSize`), and test the platform part with a device test.
 Before relying on an AndroidX helper inside a platform service, check it works without an
 `AppCompatActivity` (`MainActivity` is a `ComponentActivity`): e.g. `AppCompatDelegate.getApplicationLocales()`
 is empty on Android 13+ in that case, so `AndroidLanguageProvider` reads `LocaleManager` directly.

@@ -161,6 +161,12 @@ kotlin {
             implementation(libs.htmlconverter)
             implementation(libs.qrose)
             implementation(libs.easyqrscan)                    // camera QR scanner, only in shared/ui/QrScanner (inventory 7.5)
+            implementation(libs.filekit.core)                  // profile image: camera and gallery pickers (U9)
+            implementation(libs.filekit.dialogs)
+            implementation(libs.filekit.dialogs.compose)
+            implementation(libs.moko.permissions)              // the profile's camera permission (U9)
+            implementation(libs.moko.permissions.compose)
+            implementation(libs.moko.permissions.camera)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

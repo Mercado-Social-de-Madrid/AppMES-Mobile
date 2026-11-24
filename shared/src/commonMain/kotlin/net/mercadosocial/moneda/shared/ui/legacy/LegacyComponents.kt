@@ -34,6 +34,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -106,7 +107,10 @@ import androidx.compose.foundation.layout.windowInsetsTopHeight
  * map is `docs/architecture/09-legacy-ui.md`). Screens use these instead of raw Material components where one exists.
  */
 
-/** Legacy `ButtonMes` (purple pill, League Gothic 24 sp, white, min width 200 dp) or `ButtonMes.Green` (green, black text). */
+/**
+ * Legacy `ButtonMes` (purple pill, League Gothic 24 sp, white, min width 200 dp) or `ButtonMes.Green` (green, black text).
+ * [containerColor] replaces the purple, as a `backgroundTint` did (the profile's `red_dark` "Eliminar cuenta").
+ */
 @Composable
 fun MesButton(
     text: String,
@@ -115,6 +119,7 @@ fun MesButton(
     green: Boolean = false,
     enabled: Boolean = true,
     minWidth: Dp = 200.dp,
+    containerColor: Color? = null,
     content: (@Composable RowScope.() -> Unit)? = null,
 ) {
     Button(
@@ -122,15 +127,48 @@ fun MesButton(
         enabled = enabled,
         shape = RoundedCornerShape(25.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (green) MesColors.Green else MesColors.Purple,
+            containerColor = containerColor ?: if (green) MesColors.Green else MesColors.Purple,
             contentColor = if (green) Color.Black else Color.White,
             disabledContainerColor = MesColors.GreyDisabled,
             disabledContentColor = Color.White,
+        ),
+        // AppCompat's button: 2 dp elevation, 4 dp more while pressed (the legacy pills cast a small shadow).
+        elevation = ButtonDefaults.buttonElevation(
+            defaultElevation = 2.dp,
+            pressedElevation = 6.dp,
+            focusedElevation = 2.dp,
+            hoveredElevation = 2.dp,
+            disabledElevation = 0.dp,
         ),
         contentPadding = PaddingValues(horizontal = 25.dp, vertical = 10.dp),
         modifier = modifier.defaultMinSize(minWidth = minWidth),
     ) {
         if (content != null) content() else Text(text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/**
+ * Legacy `ButtonMes.Green` over `bg_button_purple_outline`: no fill, a 2 dp purple pill outline, black League Gothic
+ * (the profile's "Cerrar sesión"). Same size and padding as [MesButton].
+ */
+@Composable
+fun MesOutlinedButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    minWidth: Dp = 200.dp,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(25.dp),
+        border = BorderStroke(2.dp, if (enabled) MesColors.Purple else MesColors.GreyDisabled),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.Black, disabledContentColor = MesColors.GreyReadable),
+        contentPadding = PaddingValues(horizontal = 25.dp, vertical = 10.dp),
+        modifier = modifier.defaultMinSize(minWidth = minWidth),
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge)
     }
 }
 

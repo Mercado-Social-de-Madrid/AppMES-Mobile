@@ -83,6 +83,19 @@ wide windows; use window size classes when a layout needs to adapt.
 - The camera QR scanner is `shared/ui/QrScanner(onCode)` (EasyQRScan, permission handling included): `onCode`
   returns true to stop. A screen using it parses each code in its ViewModel and reports a rejected code once per
   distinct value (the camera reads the same code many times a second). Pattern: `MemberScannerViewModel`.
+- **Runtime permissions** (moko-permissions): the screen owns the controller (`rememberPermissionsControllerFactory`,
+  `BindEffect`), reads the state when the user acts and passes it to the ViewModel; the ViewModel decides (ask,
+  explain, fall back) through a `UiAction` or a dialog, and the screen reports the system's answer back. Map
+  Android's `NotGranted` to "not asked yet" (it may mean "refused for good": the request then fails at once without
+  a prompt). Every branch is a ViewModel test (doc 05; pattern: `ProfileViewModel`).
+- **Camera and photo picker** (FileKit): `rememberCameraPickerLauncher` / `rememberFilePickerLauncher(FileKitType.Image)`
+  in the screen; read the bytes there (`readBytes()`, on IO) and hand them to the ViewModel; a picker error or an
+  unreadable file is a `UserMessage`, never the exception's text. Give the camera a fixed `destinationFile` in the
+  cache and delete it after reading (FileKit's `delete()` cannot remove the FileProvider URI it returns). Pattern:
+  `ProfileScreen`.
+- A `UiAction` that opens something needing localized text (a `mailto:` subject and body) carries the data
+  (address, member id); the screen builds the text with `getString` and opens it with `tryOpenUri`, reporting a
+  failure back (`onLinkNotOpened`). Patterns: `OpenBenefitMail`, `OpenDeletionMail`.
 - Work that must outlive a screen (changing node and its sync) runs in `NavigationViewModel`: an entry's
   ViewModel is cleared when the entry leaves the back stack. The entry receives it as a callback.
 - A message that must outlive the screen that caused it (the login's "Welcome!", shown after the login entry has
@@ -218,6 +231,21 @@ the environment it was verified against.
   (`LEGACY_USER_DATA_PERSON_JSON`, XML-escaped) and `current_node` on a cleared install, turn the network off
   (`adb shell svc wifi disable; svc data disable`) and launch: the fake token is never sent. Turning the network
   back on while the app runs gets a 401 and ends that session, as designed.
+- **The legacy app crashes at start when offline with a planted session** (2026-11-24, legacy 4.8.0 debug, Android
+  8.1: `UserInteractor.getPersonProfile` toasts on a null view) → to capture its logged-in screens, keep the network
+  "connected" but dead: `adb shell settings put global http_proxy 127.0.0.1:1` (every request fails, the fake token
+  never leaves the device); undo with `settings delete global http_proxy`. Its drawer hides the account header unless
+  the node has `self_register_allowed` (and the card tab needs `member_card_enabled`): set them in the planted copy of
+  `current_node`. The new app does the same, so plant the same node in both.
+- **A revoked permission is not "never asked"** (2026-11-24, Android 15 and 8.1) → `pm revoke` kills the app and
+  keeps the `USER_FIXED` flag of a permanent refusal, so the next request fails without a prompt → reset with
+  `adb shell pm clear-permission-flags <package> android.permission.CAMERA user-set user-fixed`.
+- **The first camera capture comes back empty on Android 8.1** (2026-11-24, the emulator's `com.android.camera2`)
+  → its first-run screens (location, "Siguiente") reopen it in normal mode and drop the capture request → finish
+  the first run, go back and launch the camera again; the second capture returns the photo.
+- **Checking a `mailto:` when the mail app has no account** (2026-11-24, Gmail on the emulators) → Gmail opens its
+  welcome tour, not the compose screen → read the delivered link with
+  `adb shell dumpsys activity activities | grep -o "dat=mailto[^ }]*"` (it shows the full subject and body).
 - **A QR code to check** (2026-11-23) → decode the screenshot instead of trusting the preview: OpenCV's
   `cv2.QRCodeDetector().detectAndDecode` in a scratch venv (`pip install opencv-python-headless`). QRose draws no
   quiet zone; keep a white margin around the code (doc 09).

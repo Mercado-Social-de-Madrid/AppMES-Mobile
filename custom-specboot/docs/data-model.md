@@ -29,6 +29,7 @@ Settings) → domain model (`<X>`), per `docs/architecture/02-data-layer.md`.
 | Person (consumer) | `consumer/` (refreshes the stored account on start) | Settings (`StoredAccount`, U7) | Member consumer account |
 | Session | `login/` → `data` | `SecureStorage` (`auth_token` = `api_key`, through `SessionHolder`) + Settings (`session_account`: `StoredAccount`) | The token is the source of truth for "logged in": an account stored without it counts as logged out and is cleared (backups never hold `SecureStorage`) |
 | MemberStatus | `member_status/?city=&member_id=` (public: no token needed) | none (on demand, never stored) | Member check result: only `is_active` is used (U12) |
+| ProfileImage | `PUT profile_image/` (authenticated) | the returned path replaces `StoredAccount.profileImage` (same session only) | The member's new profile image (U9) |
 | Device | — | — | Unused in the legacy app: the FCM token is never sent; push uses topics `<shortname>_news_<lang>` / `<shortname>_offers_<lang>` |
 
 ## Node
@@ -188,6 +189,13 @@ code without a member id. The intro dialog's flag is Settings `member_card_intro
 non-blank `city` (a node's shortname) and `member_id` (`parseMemberLink`); the card's code is one. `member_status/`
 (probed 2026-11-24): an unknown member or node answers `404` (HTML), a missing `member_id` answers `500`, so a blank
 id is never sent.
+
+**Profile image** (U9): `PUT profile_image/` with the session's `Authorization` and the JSON body
+`{"profile_image": "<base64>"}`, the image as a JPEG (upright, 800 px wide at most, quality 100) in standard Base64
+with 76-character lines each ending in `\n`, as the legacy `Base64.DEFAULT` sent it. The answer's `profile_image` (a
+path, as the login sends it) replaces the stored account's profile image only while the token is the one the upload
+started with (a logout, a node change, an expiry or another login drops it); an answer without it is an error. Not
+tried against the server yet (no test credentials since 2026-11-23): the answer's shape is the legacy model's.
 
 ## Relationships
 

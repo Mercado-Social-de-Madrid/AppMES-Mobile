@@ -129,9 +129,6 @@ class HomeViewModel(
         }
     }
 
-    /** "Logout" in the drawer (spec `session`, "Logout"). */
-    fun onLogout() = authRepository.logout()
-
     fun onTabSelected(tab: HomeTab) {
         savedState[SELECTED_TAB] = tab.name
     }

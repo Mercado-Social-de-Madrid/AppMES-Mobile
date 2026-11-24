@@ -152,4 +152,21 @@
     <string name="mes_check_member">Comprobar socia</string>
     <!-- Written for the app (no legacy text): Basque review -->
     <string name="open_settings">Abrir ajustes</string>
+    <!-- Profile (U9), from the legacy app -->
+    <string name="account">Cuenta</string>
+    <string name="change_image">Cambiar imagen</string>
+    <string name="type">Tipo</string>
+    <string name="market">Mercado</string>
+    <string name="consumer">Consumidora</string>
+    <string name="delete_account">Eliminar cuenta</string>
+    <string name="delete_account_info">Si quieres eliminar tu cuenta de nuestra base de datos, escríbenos un correo con tu solicitud pulsando el siguiente botón y te responderemos lo antes posible para completar el proceso.</string>
+    <string name="open_email">Abrir email</string>
+    <string name="leave_request">Solicitar baja y eliminar cuenta</string>
+    <string name="need_access_camera_profile_photo">Se necesita acceder a la cámara de tu móvil para hacer foto de perfil. No es necesario si vas a escoger tu imagen desde la memoria del teléfono</string>
+    <string name="go_ahead">Adelante</string>
+    <string name="uploading_image">Subiendo imagen...</string>
+    <string name="error_image">Ha habido un error al subir la imagen</string>
+    <!-- Profile (U9), written for the app (the legacy system chooser had no texts): Basque review -->
+    <string name="take_photo">Hacer una foto</string>
+    <string name="choose_from_gallery">Elegir de la galería</string>
 </resources>

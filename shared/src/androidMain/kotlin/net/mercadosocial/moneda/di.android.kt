@@ -20,6 +20,8 @@ import net.mercadosocial.moneda.util.MapLauncher
 import net.mercadosocial.moneda.util.AndroidMailAppLauncher
 import net.mercadosocial.moneda.util.SecureStorage
 import org.koin.android.ext.koin.androidContext
+import net.mercadosocial.moneda.features.profile.domain.AndroidImageProcessor
+import net.mercadosocial.moneda.features.profile.domain.ImageProcessor
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -36,6 +38,7 @@ actual val platformModule: Module = module {
     single<AppInfo> { AndroidAppInfo(androidContext()) }
     single<MapLauncher> { AndroidMapLauncher(androidContext()) }
     single<MailAppLauncher> { AndroidMailAppLauncher(androidContext()) }
+    single<ImageProcessor> { AndroidImageProcessor() }
     single {
         val legacyPrefsName = "${androidContext().packageName}_preferences"   // legacy default SharedPreferences
         LegacyDataMigration(

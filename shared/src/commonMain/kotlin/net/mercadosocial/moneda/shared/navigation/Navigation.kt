@@ -18,6 +18,7 @@ import net.mercadosocial.moneda.features.home.ui.homeEntries
 import net.mercadosocial.moneda.features.news.ui.newsEntries
 import net.mercadosocial.moneda.features.offers.ui.offersEntries
 import net.mercadosocial.moneda.features.nodes.ui.nodesEntries
+import net.mercadosocial.moneda.features.profile.ui.profileEntries
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -55,6 +56,7 @@ fun Navigation(viewModel: NavigationViewModel = koinViewModel()) {
             entitiesEntries(backStack)
             offersEntries(backStack)
             authEntries(backStack)
+            profileEntries(backStack)
             memberCheckEntries(backStack)
         },
     )

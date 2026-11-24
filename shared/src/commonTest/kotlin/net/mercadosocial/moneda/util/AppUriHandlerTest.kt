@@ -34,4 +34,22 @@ class AppUriHandlerTest {
             mailtoUri("info@example.org", "Contacto desde la app & más"),
         )
     }
+
+    @Test
+    fun mailtoWithABody() {
+        assertEquals(
+            "mailto:info@example.org?subject=Solicitar%20baja%20y%20eliminar%20cuenta&body=N%C3%BAmero%20de%20socia:%201234",
+            mailtoUri("info@example.org", "Solicitar baja y eliminar cuenta", "Número de socia: 1234"),
+        )
+    }
+
+    @Test
+    fun mailtoWithoutAnAddress() {
+        assertEquals("mailto:?subject=Baja%20eskatu%20eta%20kontua%20ezabatu", mailtoUri(null, "Baja eskatu eta kontua ezabatu"))
+    }
+
+    @Test
+    fun mailtoKeepsReservedCharactersEncodedInTheBody() {
+        assertEquals("mailto:a@example.org?subject=x&body=a%26b%3Dc%3Fd%23e", mailtoUri("a@example.org", "x", "a&b=c?d#e"))
+    }
 }
