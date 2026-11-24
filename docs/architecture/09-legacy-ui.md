@@ -91,6 +91,7 @@ Fonts are in `composeResources/font/`; their licences (Apache 2.0, SIL OFL 1.1) 
 | `colorPrimaryDark` status bar | `StatusBarStrip` (drawn above every toolbar and on toolbar-less screens; `MainActivity` sets white status-bar icons and a black navigation bar) |
 | `row_mes_item` (`bg_logo_mes_green` blob: the text plus 10 dp, at least the nine-patch's 145 × 48 dp) | `NodeButton` |
 | Toasty | `UserMessage.kind` + `MesSnackbarHost` |
+| Google Maps' default info window (title only) | `MarkerBubble` (`features/entities/ui/EntitiesMapView.kt`): white, 2 dp corners and elevation, a 12 × 6 dp tail, the name in the system font bold 15 sp black, a button |
 
 ### Icons
 
@@ -104,6 +105,7 @@ role:
 |---|---|
 | `ic_entities`, `ic_novelties`, `ic_member_card` | `ic_tab_entities`, `ic_tab_highlighted`, `ic_tab_member_card` |
 | `ic_search` | `ic_toolbar_search` |
+| `ic_map`, `ic_list`, `ic_marker_mes` | `ic_toolbar_map`, `ic_toolbar_list`, `ic_map_marker` |
 | `ic_drawer_user`, `ic_swap`, `ic_nav_email`, `ic_nav_web`, `ic_whats_new` | `ic_drawer_social_market`, `ic_legacy_swap`, `ic_drawer_email`, `ic_drawer_web`, `ic_legacy_whats_new` |
 | `ic_avatar_2` | `img_drawer_avatar` |
 | `ic_web`, `ic_phone`, `ic_map_marker2` | `ic_contact_web`, `ic_legacy_phone`, `ic_contact_map` |
@@ -137,6 +139,17 @@ the photo, and a `TransBlackEntities` band with the name (Comfortaa Bold 20 sp) 
 `ic_entity_not_found` and grey text 200 dp wide. Filter: a white panel from the right, 94 dp from the left edge
 (the layout's 30 dp plus `DrawerLayout`'s 64 dp), over a 60 % black scrim, below the toolbar and over the bottom
 bar; search field, switches, categories, the green "Aplicar filtros" pill and the remove icon.
+
+**Entities map** (`EntitiesMapFragment`, `menu/fragment_entities.xml`, U5). The toolbar's map/list action sits left of
+the search action: `ic_map` (28.5 dp) on the list, `ic_list` (24 dp) on the map, both tinted white as every toolbar
+icon, "Mapa - Lista". The map (MapLibre, the instance's style; OpenFreeMap in development) fills the tab: one
+`ic_map_marker` (34 dp, anchored at its bottom tip) per shown entity with coordinates; markers closer than 50 dp
+are clustered into a `Purple` circle with a 2 dp white ring and a white bold count in the style's own font (36 / 44 /
+52 dp for < 10 / < 50 / ≥ 50), and a cluster tap zooms to where it splits. A marker tap shows `MarkerBubble` above
+it; the bubble opens the detail; a tap elsewhere closes it. The camera fits every marker with the legacy 20 dp
+`padding_map` whenever the shown entities change, and keeps the user's pans and zooms otherwise (back from a detail
+shows the same camera). The map shows its attribution, the MapLibre logo, a compass while rotated and a scale bar
+while zooming.
 
 **Entity detail** (`activity_entity_info`, `row_entity_offer`). One column on `GreyInfo`: title band, gallery
 200 dp, logo (100 dp, orange ring) and categories, divider, short description, description, services, "Contacto"
@@ -212,6 +225,13 @@ Made without asking because they keep the look (contrast computed with the WCAG 
 | A picker failure showed the raw exception message in a toast | The legacy "Ha habido un error al subir la imagen" (U9) |
 | "Subiendo imagen..." could be dismissed with back while the upload went on | Modal until the upload ends (U9) |
 | `MesButton` drew no shadow, while every legacy `ButtonMes` has AppCompat's 2 dp elevation (seen in the U9 comparison) | 2 dp elevation, 6 dp pressed, 0 disabled, in every filled `MesButton`; the outlined one stays flat, as the legacy one |
+| The map crashed on an entity without coordinates (a null `Double` unboxed into `LatLng`) | Entities without a usable latitude and longitude are left off the map (U5) |
+| A single marker (one search result) was fitted at the maximum zoom | Centred at street level, zoom 16 (U5) |
+| The Google tiles showed only the Google logo | OpenStreetMap tiles require their attribution: the map shows it, with the MapLibre logo (U5) |
+| A marker tap also panned the camera to it (Google's default) | The camera stays; only the bubble appears (U5) |
+| Google's map toolbar (directions, open in Google Maps) appeared on a marker tap | Not on the map; the detail's map button opens any maps app (U5) |
+| The map ignored the search text and categories: it reloaded the stored list | The map shows the list's entities: search results, categories and local filters (user decision, U5) |
+| Every marker was drawn, a dense blob in the city centre | Nearby markers are clustered into a count; a tap zooms in (user decision, U5) |
 
 ## Capturing the legacy app
 

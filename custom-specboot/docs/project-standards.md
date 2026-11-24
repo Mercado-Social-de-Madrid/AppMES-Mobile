@@ -70,10 +70,10 @@ the `spreadsheet-format.md` defaults and record the chosen style here.
 8. **Offline-first.** The UI observes local storage via `Flow`; network data is synced into it first.
    Repositories return `ApiResult` and never throw on API errors.
 9. **Libraries.** Only the core stack and the approved-when-needed catalog (doc 01). Legacy features
-   without an approved KMP library — **Google Maps** (entities map; catalog has MapCompose),
-   **QR scanning** (member card; catalog only has QRose for generation), **Firebase Crashlytics**,
-   **in-app updates on iOS** — need a recorded decision before they are ported.
-10. **Secrets.** Base URLs, Maps API key, `google-services.json` and iOS service configs live in
+   without an approved KMP library — **QR scanning** (member card; catalog only has QRose for generation), **Firebase Crashlytics**,
+   **in-app updates on iOS** — need a recorded decision before they are ported. Google Maps (entities map) was
+   replaced by MapLibre Compose with OpenFreeMap tiles (inventory 7.3, doc 01).
+10. **Secrets.** Base URLs, the map style URL, `google-services.json` and iOS service configs live in
     git-ignored files with committed templates. Never commit them, never copy their values into docs.
 
 ## Ubiquitous language

@@ -93,6 +93,14 @@ wide windows; use window size classes when a layout needs to adapt.
   unreadable file is a `UserMessage`, never the exception's text. Give the camera a fixed `destinationFile` in the
   cache and delete it after reading (FileKit's `delete()` cannot remove the FileProvider URI it returns). Pattern:
   `ProfileScreen`.
+- **Maps** (MapLibre Compose, doc 01): the ViewModel puts the instance style URL (`MapStyle`, injected) in its state.
+  What the map places, where the camera goes and a key of the shown ids are pure domain functions tested on the host
+  (pattern: `features/entities/domain/EntitiesMap.kt`). The camera is fitted only when that key changes (the last
+  fitted key in `rememberSaveable`; `rememberMapState` saves the camera itself), so a recomposition or a return from a
+  detail keeps the user's camera. A list/map toggle lives in `SavedStateHandle`. While loading or on an error the map
+  stays composed and the indicator or error view is drawn over it: a map that leaves composition loses its camera.
+  Symbol-layer text uses a font read from the loaded style, never the library default (UI traps). Pattern:
+  `EntitiesMapView.kt`.
 - A `UiAction` that opens something needing localized text (a `mailto:` subject and body) carries the data
   (address, member id); the screen builds the text with `getString` and opens it with `tryOpenUri`, reporting a
   failure back (`onLinkNotOpened`). Patterns: `OpenBenefitMail`, `OpenDeletionMail`.
@@ -142,7 +150,12 @@ wide windows; use window size classes when a layout needs to adapt.
   description exposes (what a QR code encodes) goes in a custom `SemanticsPropertyKey` asserted with
   `SemanticsMatcher.expectValue` (pattern: `MemberCardQrTextKey`); screen readers do not read custom keys.
 - Run one device-test class with `-Pandroid.testInstrumentationRunnerArguments.class=<fully.qualified.Class>`: a
-  comma-separated list ran only the first class (2026-11-23).
+  comma-separated list ran only the first class (2026-11-23). On a device that must keep the test package installed
+  (MIUI, UI traps): `adb install -r -t shared/build/outputs/apk/androidTest/shared-androidTest.apk`, then
+  `adb shell am instrument -w [-e class <Class>] net.mercadosocial.moneda.shared.test/androidx.test.runner.AndroidJUnitRunner`.
+- A composable that wraps a native view needing the main thread (the MapLibre map) is UI-tested in inspection mode:
+  `CompositionLocalProvider(LocalInspectionMode provides true)` makes it draw its placeholder, so the test covers
+  the composables around it (pattern: `EntitiesMapUiTest`); the view itself is checked by hand on a device.
 
 ## Build and Type Checking
 
@@ -224,6 +237,20 @@ the environment it was verified against.
   test that resolves the real module with `parametersOf`.
 - **A test that reads a ViewModel's first state fails on a device only** (2026-11-24) → the device answered the
   fake request before the assertion → assert the final state with Turbine, not `state.value` right after creation.
+- **A MapLibre layer's whole source is invisible** (2026-11-24, Android 11 phone, OpenFreeMap) → a `SymbolLayer`
+  without `textFont` asks the tile server for the library's default font, which it lacks (404), and the failure stops
+  every layer of that GeoJSON source from rendering, markers included → read the font from the loaded style
+  (`clusterCountFont` over `style.layers`' `text-font`, after `StyleLoadState.Ready`) and draw text layers only once
+  it is known.
+- **"Map state must be used from the main thread" in a UI test** (2026-11-24) → under `runComposeUiTest` MapLibre's
+  effects run off the main thread → test the screen in inspection mode (Testing).
+- **The map cannot run on the Android 8.1 emulators** (2026-11-24) → MapLibre ships no 32-bit x86 native library →
+  check the map on an arm device or an x86_64 emulator; device tests that start the map engine need one too.
+- **Device tests cannot install, or hang, on a MIUI phone** (2026-11-24, Redmi Note 8T, Android 11) →
+  `INSTALL_FAILED_USER_RESTRICTED` for a new package until "Install via USB" is allowed in the developer options; the
+  run then hangs with no test started until the test package may "display pop-up windows while running in the
+  background" (appop `MIUIOP(10021)`); `connectedAndroidDeviceTest` uninstalls the test package, and the grant with
+  it → the user allows both once; keep the test package installed and run it with `am instrument` (Testing).
 - **Planting legacy preferences** to test `LegacyDataMigration` on a debug build:
   `adb push file.xml /data/local/tmp/` then
   `adb shell run-as net.mercadosocial.moneda cp /data/local/tmp/file.xml shared_prefs/net.mercadosocial.moneda_preferences.xml`.

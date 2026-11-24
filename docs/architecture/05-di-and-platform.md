@@ -8,6 +8,7 @@ data class AppConfig(val isDebug: Boolean)
 fun appModule(appConfig: AppConfig) = module {
     single { appConfig }
     single { ApiEndpoint(baseUrl = InstanceConfig.BASE_URL, publicUrl = InstanceConfig.PUBLIC_URL) }   // doc 08, row 14
+    single { MapStyle(InstanceConfig.MAP_STYLE_URL) }
     single<Clock> { Clock.System }       // kotlin.time.Clock: "today" for date rules; tests pass a fixed clock
 }
 
@@ -93,17 +94,22 @@ module { includes(appModule(AppConfig(isDebug = true)), dataModule, viewModelsMo
 ### Instance configuration
 
 The instance's URLs live in the git-ignored `instance.properties` at the repository root (committed template
-`instance.properties.template`): `baseUrl` (the server the app talks to, http(s)) and `publicUrl` (the instance's
+`instance.properties.template`): `baseUrl` (the server the app talks to, http(s)), `publicUrl` (the instance's
 public site: an https site root with no path, since member links are `<publicUrl>socia/…`, the path the App Link
-filter and the scanner expect). Nothing versioned holds a URL, so a fork configures its own.
+filter and the scanner expect) and `mapStyleUrl` (U5: an https URL of the entities map's MapLibre style JSON; it
+needs no key). Nothing versioned holds a URL, so a fork configures its own.
 
 - `:shared:generateInstanceConfig` reads the file (`providers.fileContents`, configuration-cache safe), checks both
-  values and writes `object InstanceConfig { BASE_URL; PUBLIC_URL }` into `build/generated/instanceConfig`, a
+  values and writes `object InstanceConfig { BASE_URL; PUBLIC_URL; MAP_STYLE_URL }` into `build/generated/instanceConfig`, a
   `commonMain` source directory, so Android and iOS compile the same values. A missing file or key, or a malformed
   value, fails the build with a message naming the key, never the value.
 - `androidApp/build.gradle.kts` reads the same file and sets `manifestPlaceholders["publicHost"]`, the host of
   `MainActivity`'s `/socia` App Link filter.
-- `ApiEndpoint` checks both values again at startup (doc 02).
+- `ApiEndpoint` checks both values again at startup (doc 02), and `MapStyle` (`features/entities/domain`, bound in
+  `appModule`) checks the map style (https, a host); the entities ViewModel reads the style from it, never from
+  `InstanceConfig`.
+- The map library needs nothing in `iosApp`: MapLibre Compose's iOS klibs bundle its static library and link system
+  frameworks only (U5; linking is checked on a Mac).
 - In a build script, `java.util…` resolves to the `java` extension: import `java.util.Properties` and friends.
 
 ### `SessionHolder`

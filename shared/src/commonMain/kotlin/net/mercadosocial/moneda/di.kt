@@ -17,6 +17,7 @@ import net.mercadosocial.moneda.features.categories.data.CategoriesRepository
 import net.mercadosocial.moneda.features.entities.data.ProvidersDao
 import net.mercadosocial.moneda.features.entities.data.ProvidersRemoteDS
 import net.mercadosocial.moneda.features.entities.data.ProvidersRepository
+import net.mercadosocial.moneda.features.entities.domain.MapStyle
 import net.mercadosocial.moneda.features.entities.ui.EntitiesViewModel
 import net.mercadosocial.moneda.features.entities.ui.detail.EntityDetailViewModel
 import net.mercadosocial.moneda.features.home.data.WhatsNewCacheDS
@@ -65,6 +66,7 @@ import kotlin.time.Clock
 fun appModule(appConfig: AppConfig) = module {
     single { appConfig }
     single { ApiEndpoint(baseUrl = InstanceConfig.BASE_URL, publicUrl = InstanceConfig.PUBLIC_URL) }
+    single { MapStyle(InstanceConfig.MAP_STYLE_URL) }                    // the entities map (U5)
     /** "Today" for date rules (current offers); tests pass a fixed clock. */
     single<Clock> { Clock.System }
 }

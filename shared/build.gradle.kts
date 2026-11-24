@@ -31,7 +31,7 @@ val generateInstanceConfig = tasks.register("generateInstanceConfig") {
         if (raw.isBlank()) {
             throw GradleException(
                 "instance.properties is missing or empty at the repository root: copy instance.properties.template " +
-                    "and fill in baseUrl and publicUrl"
+                    "and fill in baseUrl, publicUrl and mapStyleUrl"
             )
         }
         val props = Properties().apply { load(StringReader(raw)) }
@@ -46,9 +46,19 @@ val generateInstanceConfig = tasks.register("generateInstanceConfig") {
             }
             return v
         }
+        /** An https URL of a MapLibre style JSON (no trailing-"/" rule: it names a file). */
+        fun styleUrl(key: String): String {
+            val v = props.getProperty(key)?.trim().orEmpty()
+            val host = v.removePrefix("https://").substringBefore('/')
+            if (!v.startsWith("https://") || host.isEmpty() || v.any { it.isWhitespace() }) {
+                throw GradleException("instance.properties: $key must be an https URL of a MapLibre style JSON (see instance.properties.template)")
+            }
+            return v
+        }
         fun literal(v: String) = "\"" + v.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$") + "\""
         val baseUrl = value("baseUrl", httpsOnly = false)
         val publicUrl = value("publicUrl", httpsOnly = true, rootOnly = true)    // member links are <site>/socia/…
+        val mapStyleUrl = styleUrl("mapStyleUrl")                                 // the entities map's tiles (U5)
         val file = outputDir.get().file("net/mercadosocial/moneda/InstanceConfig.kt").asFile
         file.parentFile.mkdirs()
         file.writeText(
@@ -61,6 +71,8 @@ val generateInstanceConfig = tasks.register("generateInstanceConfig") {
             |    const val BASE_URL = ${literal(baseUrl)}
             |    /** The instance's public website, ending with "/" (member card QR codes, App Links). */
             |    const val PUBLIC_URL = ${literal(publicUrl)}
+            |    /** The MapLibre style (JSON) of the entities map: its vector tiles, fonts and attribution. */
+            |    const val MAP_STYLE_URL = ${literal(mapStyleUrl)}
             |}
             |""".trimMargin()
         )
@@ -118,6 +130,7 @@ kotlin {
             implementation(libs.androidx.activity.compose)
             implementation(libs.koin.android)
             implementation(libs.ktor.client.okhttp)
+            runtimeOnly(libs.maplibre.compose.runtimeOpenglAndroid)   // MapLibre Native's OpenGL ES renderer (U5)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
@@ -167,6 +180,7 @@ kotlin {
             implementation(libs.moko.permissions)              // the profile's camera permission (U9)
             implementation(libs.moko.permissions.compose)
             implementation(libs.moko.permissions.camera)
+            implementation(libs.maplibre.compose)              // the entities map (U5, inventory 7.3)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

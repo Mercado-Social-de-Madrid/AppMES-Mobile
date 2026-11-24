@@ -11,7 +11,7 @@ incrementally, replicating the architecture of the Festiverso KMP project (`~/KM
 | 0b. Validate spec with a real feature in `:shared` | ✅ Android (2026-11-20) — News + Nodes built, 89 host + 7 device tests, verified on emulators (Android 8.1 and 15); ⏳ iOS needs a Mac |
 | 1. Inventory of the Java app | ✅ Inventory written (2026-11-20, `docs/migration/inventory.md`); decisions in §7, all questions settled |
 | 2. Release pipeline (internal testing track) | ⬜ Not started |
-| 3. Feature-by-feature migration to parity | 🔄 U1 app shell (2026-11-20, `migrate-app-shell`), U2 + U3 categories and entities list (2026-11-21, `migrate-entities-list`) U4 entity detail (2026-11-21, `migrate-entity-detail`), U6 offers and Highlighted (2026-11-22, `migrate-offers`) and U7 + U8 login, session and registration (2026-11-23, `migrate-session`) done on Android; U0–U8 rebuilt with the legacy look (2026-11-23, `ui-legacy-parity`) U11 member card (2026-11-23, `migrate-member-card`) and U12 member check (2026-11-24, `migrate-member-check`) and U9 profile (2026-11-24, `migrate-profile`) done on Android; U10 favourites parked (2026-11-24, not defined yet); next U5 map |
+| 3. Feature-by-feature migration to parity | 🔄 U1 app shell (2026-11-20, `migrate-app-shell`), U2 + U3 categories and entities list (2026-11-21, `migrate-entities-list`) U4 entity detail (2026-11-21, `migrate-entity-detail`), U6 offers and Highlighted (2026-11-22, `migrate-offers`) and U7 + U8 login, session and registration (2026-11-23, `migrate-session`) done on Android; U0–U8 rebuilt with the legacy look (2026-11-23, `ui-legacy-parity`) U11 member card (2026-11-23, `migrate-member-card`) and U12 member check (2026-11-24, `migrate-member-check`) and U9 profile (2026-11-24, `migrate-profile`) done on Android; U10 favourites parked (2026-11-24, not defined yet); U5 map (2026-11-24, `migrate-map`) done on Android (checked on a phone); next U15 onboarding |
 | 4. Parity release replacing the legacy app | ⬜ Not started |
 
 ### Done so far
@@ -148,9 +148,11 @@ When every unit is done:
    the user). U9: the profile screen and its dialogs, the camera permission prompt (moko-permissions, the
    `NSCameraUsageDescription` text), the camera and photo pickers (FileKit: `UIImagePickerController`, `PHPicker`)
    and `IosImageProcessor` (a portrait camera photo comes out upright and 800 px wide), the deletion e-mail in
-   Apple Mail, and the logout.
+   Apple Mail, and the logout. U5: that `iosApp` links MapLibre's static library with no Xcode change (the klibs
+   bundle it), then the map: tiles, attribution, pan and zoom, the clusters and their counts, the marker bubble and
+   the detail, the camera kept on return.
 2. Phase 2: signing and the Play internal testing track.
-3. Continue Phase 3 with U5 (map), following the order in the inventory §4. U10 (favourites, the only user of
+3. Continue Phase 3 with U15 (onboarding), following the order in the inventory §4. U10 (favourites, the only user of
    `PUT consumer/`) is parked until the feature is defined (2026-11-24); its planned change `migrate-favourites`
    keeps the legacy analysis, the server's observed fields and the decisions so far.
 4. Check the entities list's scrolling on real hardware: the emulators render in software, so U3 could not
@@ -175,6 +177,9 @@ When every unit is done:
    U9 it failed in each of three runs, twice alone, and its crash once stopped the whole suite at 71 tests), and
    `LoginViewModelTest.wrongPasswordShowsTheLegacyText` on the JVM (once in U12; `assertFalse(state.loading)` races
    with the state update; 5/5 alone).
+   On a real phone (Redmi Note 8T, Android 11, 1080 × 2340 at 440 dpi; U5, 2026-11-24), two U6 tests fail on every
+   run, before U5 too: `OfferDetailContentUiTest.entityAndBannerTapsAreForwarded` (the entity tap is not received)
+   and `titleBandFirstAndTheEntityIsALink` (the band is not above the entity); they pass on the emulators.
 8. The legacy AppCompat dialogs use the system font (Roboto); `MesAlertDialog` uses SinkinSans in every migrated
    dialog. Seen in the U11 intro comparison; decide whether to switch the component to the system font.
 9. Every checkout from before U12 moves its two instance URLs from `shared/src/.../InstanceConfig.kt` to
@@ -183,8 +188,15 @@ When every unit is done:
     share of each library (native libraries, ML Kit's bundled barcode model, Room's bundled SQLite, Compose, Ktor,
     Coil, fonts and images); enable R8 minification and resource shrinking for release; decide whether to keep
     EasyQRScan's bundled ML Kit (about 5–6 MB per device since U12) or move the scanner to zxing-cpp behind
-    `QrScanner` (inventory 7.5); compare with the legacy app's size.
+    `QrScanner` (inventory 7.5); MapLibre's native engine (U5: +14.4 MB uncompressed on arm64, +41 MB on the
+    universal debug APK; ship an App Bundle so each phone gets one ABI); compare with the legacy app's size.
 11. Fix `AuthRepository.refreshAccount` (found while planning U10, 2026-11-24): it applies the profile to the account
     read *before* its request, so a write made while the request is in flight (U9's new profile image) is
     overwritten by that stale copy. Apply `withProfile` to the account as stored when the answer arrives, with an
     `AuthRepositoryTest` case that sets the image inside the `MockEngine` answer (`migrate-favourites` design D2).
+12. U5 device checks still to do, by hand (accepted as follow-ups at the U5 review, 2026-11-24): a node
+    change on the map, offline with cached tiles, TalkBack on the toggle and the bubble, Basque, the system dark
+    mode. Offline is the riskiest: with entities synced but the map never opened online, the map style was never
+    downloaded, so the map may show no markers and no error (spec `entities-map` "Map offline"). If so, fetch the
+    style while online (or show the error) in a follow-up change. The x86 Android 8.1 emulators cannot run the map (no MapLibre x86 build): the device tests that compose
+    the map need an arm or x86_64 device.

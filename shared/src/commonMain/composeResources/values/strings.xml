@@ -40,6 +40,7 @@
 
     <!-- entities (legacy texts) -->
     <string name="search">Buscar</string>
+    <string name="map_list">Mapa - Lista</string>
     <string name="with_benefits">Con ventajas para socias</string>
     <string name="with_badge">Con distintivo</string>
     <string name="categories">Categorías</string>

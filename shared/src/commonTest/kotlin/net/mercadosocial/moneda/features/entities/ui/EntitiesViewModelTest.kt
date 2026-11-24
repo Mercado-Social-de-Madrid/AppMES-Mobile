@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import net.mercadosocial.moneda.features.entities.data.ProviderEntity
 import net.mercadosocial.moneda.features.entities.domain.EntitiesFilter
+import net.mercadosocial.moneda.features.entities.domain.MapStyle
 import net.mercadosocial.moneda.features.entities.domain.SearchMatch
 import net.mercadosocial.moneda.features.entities.domain.SimilarityLevel
 import net.mercadosocial.moneda.features.nodes.domain.Node
@@ -39,8 +40,11 @@ class EntitiesViewModelTest : ViewModelTest() {
         categoriesRepository = graph.categoriesRepository,
         nodesRepository = graph.nodesRepository,
         refreshAllData = graph.refreshAllData,
+        mapStyle = mapStyle,
         savedState = savedState,
     )
+
+    private val mapStyle = MapStyle("https://tiles.example.org/styles/test.json")
 
     private suspend fun ReceiveTurbine<EntitiesViewModel.UiState>.awaitUntil(
         predicate: (EntitiesViewModel.UiState) -> Boolean,
@@ -325,6 +329,81 @@ class EntitiesViewModelTest : ViewModelTest() {
             )
             val after = awaitUntil { it.entities.size == 8 }.entities.map { it.id }
             assertEquals(before, after - "new-entity")
+        }
+    }
+
+    // --- Map view (U5, design D3) ---
+
+    @Test
+    fun startsOnTheList() = runTest {
+        val viewModel = newViewModel()
+        assertEquals(EntitiesViewModel.EntitiesView.List, viewModel.state.value.view)   // already in the initial state
+        graph.refreshAllData()
+        viewModel.state.test {
+            assertEquals(EntitiesViewModel.EntitiesView.List, awaitUntil { it.entities.isNotEmpty() }.view)
+        }
+    }
+
+    @Test
+    fun theToggleGoesToTheMapAndBack() = runTest {
+        graph.refreshAllData()
+        val viewModel = newViewModel()
+
+        viewModel.state.test {
+            awaitUntil { it.entities.isNotEmpty() }
+            viewModel.onToggleView()
+            val map = awaitUntil { it.view == EntitiesViewModel.EntitiesView.Map }
+            assertEquals(7, map.entities.size)                                // the same entities, on the map
+            viewModel.onToggleView()
+            awaitUntil { it.view == EntitiesViewModel.EntitiesView.List }
+        }
+    }
+
+    @Test
+    fun theViewIsRestoredFromTheSavedState() = runTest {
+        graph.refreshAllData()
+        val first = newViewModel()
+        first.state.test {
+            awaitUntil { it.entities.isNotEmpty() }
+            first.onToggleView()
+            awaitUntil { it.view == EntitiesViewModel.EntitiesView.Map }
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        val restored = newViewModel()                                        // e.g. after process death
+        assertEquals(EntitiesViewModel.EntitiesView.Map, restored.state.value.view)
+        restored.state.test { assertEquals(EntitiesViewModel.EntitiesView.Map, awaitUntil { it.entities.isNotEmpty() }.view) }
+    }
+
+    @Test
+    fun theMapIsKeptAcrossFiltersAndANodeChange() = runTest {
+        graph.refreshAllData()
+        val viewModel = newViewModel()
+
+        viewModel.state.test {
+            awaitUntil { it.entities.isNotEmpty() }
+            viewModel.onToggleView()
+            awaitUntil { it.view == EntitiesViewModel.EntitiesView.Map }
+            viewModel.onApplyFilter(EntitiesFilter(withBadge = true))
+            assertEquals(EntitiesViewModel.EntitiesView.Map, awaitUntil { it.filter.withBadge }.view)
+            viewModel.onRemoveFilter()
+            assertEquals(EntitiesViewModel.EntitiesView.Map, awaitUntil { !it.filter.isActive && it.entities.size == 7 }.view)
+            graph.changeNode(navarra)
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals("/api/v2/nodes/3/providers/", graph.env.requests.last { it.url.encodedPath.endsWith("/providers/") }.url.encodedPath)
+        viewModel.state.test {
+            assertEquals(EntitiesViewModel.EntitiesView.Map, awaitUntil { it.entities.size == 7 }.view)
+        }
+    }
+
+    @Test
+    fun theMapStyleUrlComesFromTheInstance() = runTest {
+        val viewModel = newViewModel()
+        assertEquals("https://tiles.example.org/styles/test.json", viewModel.state.value.mapStyleUrl)
+        graph.refreshAllData()
+        viewModel.state.test {
+            assertEquals("https://tiles.example.org/styles/test.json", awaitUntil { it.entities.isNotEmpty() }.mapStyleUrl)
         }
     }
 }
