@@ -16,8 +16,11 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import net.mercadosocial.moneda.shared.ui.MessageKind
 import net.mercadosocial.moneda.theme.AppTheme
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** The legacy components of `shared/ui/legacy` (design D2 of `ui-legacy-parity`). */
 @OptIn(ExperimentalTestApi::class)
@@ -97,6 +100,37 @@ class LegacyComponentsUiTest {
         waitUntil { onAllNodes(hasTestTag(mesSnackbarTag(MessageKind.Success))).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("¡Bienvenid@!").assertExists()
         scope.cancel()
+    }
+
+    /** AppCompat's neutral button (U17's push dialog): at the start of the row, the others at its end. */
+    @Test
+    fun theDialogPanelsNeutralButtonSitsAtTheStartOfTheRow() = runComposeUiTest {
+        var closed = 0
+        var seen = 0
+        setContent {
+            AppTheme {
+                MesDialogPanel(
+                    title = "Noticia del MES",
+                    text = { androidx.compose.material3.Text("Feria de la ESS") },
+                    neutralButton = { MesDialogButton("Cerrar", onClick = { closed++ }) },
+                    buttons = { MesDialogButton("Ver noticia completa", onClick = { seen++ }) },
+                )
+            }
+        }
+
+        val neutral = onNodeWithText("CERRAR").getBoundsInRoot()
+        val positive = onNodeWithText("VER NOTICIA COMPLETA").getBoundsInRoot()
+        val title = onNodeWithText("Noticia del MES").getBoundsInRoot()
+        assertTrue(neutral.right < positive.left, "neutral first")
+        assertTrue(neutral.left <= title.left + 1.dp, "at the start of the row, under the title")
+        val neutralMiddle = (neutral.top + neutral.bottom) / 2
+        val positiveMiddle = (positive.top + positive.bottom) / 2
+        assertTrue((neutralMiddle - positiveMiddle).value in -2f..2f, "same row: $neutralMiddle vs $positiveMiddle")
+
+        onNodeWithText("CERRAR").performClick()
+        onNodeWithText("VER NOTICIA COMPLETA").performClick()
+        assertEquals(1, closed)
+        assertEquals(1, seen)
     }
 }
 

@@ -39,6 +39,18 @@
             </intent-filter>
         </activity>
 
+        <!-- Push notifications (U17): FCM shows background pushes on the app's channel (created by AndroidPushSetup)
+             with the monochrome legacy mark, tinted with the legacy colorPrimary. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="channel_news_offers" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/notification_color" />
+
         <!-- AppCompat stores the per-app language below Android 13 and reads it back in MainActivity, as the legacy
              app did, so a legacy user's choice carries over (U16). On 13+ AppCompat hands it to LocaleManager. -->
         <service

@@ -5,14 +5,14 @@ incrementally, replicating the architecture of the Festiverso KMP project (`~/KM
 
 ## Current status (2026-10-27)
 
-| Phase | Status |
-|---|---|
-| 0. Extract architecture spec from Festiverso | ✅ Spec written and revised (2026-11-19, `docs/architecture-improvements-proposal.md`) |
-| 0b. Validate spec with a real feature in `:shared` | ✅ Android (2026-11-20) — News + Nodes built, 89 host + 7 device tests, verified on emulators (Android 8.1 and 15); ⏳ iOS needs a Mac |
-| 1. Inventory of the Java app | ✅ Inventory written (2026-11-20, `docs/migration/inventory.md`); decisions in §7, all questions settled |
-| 2. Release pipeline (internal testing track) | ⬜ Not started |
-| 3. Feature-by-feature migration to parity | 🔄 U1 app shell (2026-11-20, `migrate-app-shell`), U2 + U3 categories and entities list (2026-11-21, `migrate-entities-list`) U4 entity detail (2026-11-21, `migrate-entity-detail`), U6 offers and Highlighted (2026-11-22, `migrate-offers`) and U7 + U8 login, session and registration (2026-11-23, `migrate-session`) done on Android; U0–U8 rebuilt with the legacy look (2026-11-23, `ui-legacy-parity`) U11 member card (2026-11-23, `migrate-member-card`) and U12 member check (2026-11-24, `migrate-member-check`) and U9 profile (2026-11-24, `migrate-profile`) done on Android; U10 favourites parked (2026-11-24, not defined yet); U5 map (2026-11-24, `migrate-map`) done on Android (checked on a phone); U15 onboarding (2026-11-24, `migrate-onboarding`) done on Android (checked on a phone); U16 language picker (2026-11-24, `migrate-language-picker`) done on Android (checked on a phone and an Android 15 emulator); U18 app update notice (2026-11-25, `migrate-app-update`) done on Android (checked on a phone; the Play flows with `FakeAppUpdateManager`); next U17 push |
-| 4. Parity release replacing the legacy app | ⬜ Not started |
+| Phase                                              | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Extract architecture spec from Festiverso       | ✅ Spec written and revised (2026-11-19, `docs/architecture-improvements-proposal.md`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| 0b. Validate spec with a real feature in `:shared` | ✅ Android (2026-11-20) — News + Nodes built, 89 host + 7 device tests, verified on emulators (Android 8.1 and 15); ⏳ iOS needs a Mac                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| 1. Inventory of the Java app                       | ✅ Inventory written (2026-11-20, `docs/migration/inventory.md`); decisions in §7, all questions settled                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| 2. Release pipeline (internal testing track)       | ⬜ Not started                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| 3. Feature-by-feature migration to parity          | 🔄 U1 app shell (2026-11-20, `migrate-app-shell`), U2 + U3 categories and entities list (2026-11-21, `migrate-entities-list`) U4 entity detail (2026-11-21, `migrate-entity-detail`), U6 offers and Highlighted (2026-11-22, `migrate-offers`) and U7 + U8 login, session and registration (2026-11-23, `migrate-session`) done on Android; U0–U8 rebuilt with the legacy look (2026-11-23, `ui-legacy-parity`) U11 member card (2026-11-23, `migrate-member-card`) and U12 member check (2026-11-24, `migrate-member-check`) and U9 profile (2026-11-24, `migrate-profile`) done on Android; U10 favourites parked (2026-11-24, not defined yet); U5 map (2026-11-24, `migrate-map`) done on Android (checked on a phone); U15 onboarding (2026-11-24, `migrate-onboarding`) done on Android (checked on a phone); U16 language picker (2026-11-24, `migrate-language-picker`) done on Android (checked on a phone and an Android 15 emulator); U18 app update notice (2026-11-25, `migrate-app-update`) done on Android (checked on a phone; the Play flows with `FakeAppUpdateManager`); U17 push notifications (2026-11-25, `migrate-push`) done on Android (checked on a phone, Android 8.1 and 15 emulators, and with Firebase console pushes on the phone; follow-ups in action 3). Every feature unit is done except the parked U10 |
+| 4. Parity release replacing the legacy app         | ⬜ Not started                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 ### Done so far
 
@@ -40,6 +40,7 @@ The doc 08 normalizations were reviewed and the spec revised following
 `MockEngine` + fake DAOs with Koin `verify()`/Konsist/detekt. Static `AppTheme` confirmed (no per-node branding).
 
 Still open:
+
 - D3 (offline-first UX contract and sync policy) — deferred.
 - iOS: sources compile on Linux, but the framework link, `iosSimulatorArm64Test` and an Xcode run need a Mac.
 - The common back handler (`navigationevent-compose`) is to be tried later; `AppBackHandler` stays.
@@ -64,6 +65,7 @@ sync); doc 07 is generated from its compiled code. 89 host tests (incl. Koin gra
 checks) pass and the app was verified on an Android 15 emulator against the live API. Spec fixes found while
 building are recorded in the change's `tasks.md` notes. **Pending: iOS** (framework link, iOS tests, Xcode run
 on a Mac). Steps followed:
+
 1. Add the core libraries to `libs.versions.toml` and `shared/build.gradle.kts`
    (Ktor, Koin, Room 3 + KSP + schemas, multiplatform-settings + coroutines, Kermit, datetime, Navigation 3
    + lifecycle-viewmodel-navigation3, Coil, serialization; test libraries and Konsist/detekt from doc 01).
@@ -77,29 +79,35 @@ This infrastructure becomes the foundation for the migration.
 ## Phase 1 — Java app inventory
 
 Add the Java codebase read-only (`/add-dir <path>`) and produce `docs/migration/inventory.md`:
-1. **Feature list**: each screen or flow and its dependencies, grouped into vertical migration units.
-2. **Library mapping**, checked against the catalog in doc 01:
 
-   | Java/Android | KMP target |
-   |---|---|
-   | Retrofit/OkHttp | Ktor client |
-   | Gson/Moshi | kotlinx.serialization |
-   | Room/SQLite | Room 3 |
-   | RxJava / AsyncTask / LiveData | Coroutines + Flow |
-   | Dagger/Hilt | Koin |
-   | `java.time` / `Date` | kotlinx-datetime |
-   | SharedPreferences | multiplatform-settings |
+1. **Feature list**: each screen or flow and its dependencies, grouped into vertical migration units.
+
+2. **Library mapping**, checked against the catalog in doc 01:
+   
+   | Java/Android                  | KMP target             |
+   | ----------------------------- | ---------------------- |
+   | Retrofit/OkHttp               | Ktor client            |
+   | Gson/Moshi                    | kotlinx.serialization  |
+   | Room/SQLite                   | Room 3                 |
+   | RxJava / AsyncTask / LiveData | Coroutines + Flow      |
+   | Dagger/Hilt                   | Koin                   |
+   | `java.time` / `Date`          | kotlinx-datetime       |
+   | SharedPreferences             | multiplatform-settings |
 
 3. **Platform-bound code** (camera, scanners, Bluetooth, NFC, printers, location…). Each becomes
    an interface in `commonMain` with implementations per platform (doc 05).
+
 4. **Dependency order** between features, so shared models and services are migrated first.
+
 5. **Data compatibility**: the existing DB schema and preference keys on devices, and the migration path for them.
+
 6. **Test coverage gaps**: areas that need characterization tests before porting.
 
 ## Phase 2 — Release pipeline
 
 No strangler (inventory Q8): the legacy Java app is not imported and no Java bridges are written. The
 legacy app keeps shipping from its own repository, unchanged, until the parity release.
+
 1. Signing and versioning for `:androidApp`: same `applicationId` and signing key as the legacy app,
    versionCode above the legacy's last published one (`devops.md`).
 2. A Google Play **internal / closed testing** track for the KMP app, so each migrated unit reaches
@@ -109,6 +117,7 @@ legacy app keeps shipping from its own repository, unchanged, until the parity r
 ## Phase 3 — Per-feature migration loop
 
 Order: the inventory's units in the order of its §4. For each unit (one OpenSpec change):
+
 1. **Spec the slice**: the change's proposal and specs, with the current behavior, edge cases, and a map
    from Java classes to target files and layers (from the inventory).
 2. **Lock down behavior**: characterization tests, or recorded API contracts.
@@ -126,6 +135,7 @@ step 1 and after the data/domain layers.
 ## Phase 4 — Parity release
 
 When every unit is done:
+
 1. Test the update path on devices with the last legacy release installed (logged in as a person and as
    an entity, Basque on Android < 13, push topics, App Links).
 2. Publish the KMP app as an update of `net.mercadosocial.moneda` (staged rollout), and the iOS app.
@@ -160,13 +170,40 @@ When every unit is done:
    U18: once the iOS app is in the App Store, the update banner with an older build installed (the lookup with the
    device's region country, a region whose store lacks the app showing nothing), "ACTUALIZAR" opening the App Store
    page, no banner in a debug build, and the banner's look and VoiceOver announcement.
+   U17 (push; the shared code and `initPush()` compile, nothing calls it yet). Mac steps, in order:
+   - add an iOS app (bundle id of `iosApp`) to the instance's Firebase project and put its `GoogleService-Info.plist`
+     in `iosApp/iosApp/`, git-ignored like `google-services.json` (README);
+   - upload an APNs authentication key to the Firebase project (Cloud Messaging settings);
+   - add the `firebase-ios-sdk` Swift package (FirebaseMessaging ≥ 12.14.0) to `iosApp`: the framework exports
+     KMPNotifier, which needs it to link;
+   - enable the Push Notifications and Background Modes → Remote notifications capabilities;
+   - in `iOSApp.swift`, an `AppDelegate` (`@UIApplicationDelegateAdaptor`) whose `didFinishLaunching` calls
+     `FirebaseApp.configure()`, then `MainViewControllerKt.initPush()` (after `initKoinIos()`), sets
+     `Messaging.messaging().apnsToken` in `didRegisterForRemoteNotificationsWithDeviceToken`, and forwards
+     `didReceiveRemoteNotification` to `KMPNotifier.shared.onApplicationDidReceiveRemoteNotification`;
+   - then on a device: the permission prompt on the first Highlighted visit (and never again), a push in the
+     foreground (the dialog, no banner), in the background and with the app closed (tap → the detail, once), and
+     the topics in the log.
 2. Phase 2: signing and the Play internal testing track. On the track, check U18's Play flows for real: install an
    older build from the track, publish a newer one, then the flexible flow (consent, download, "Actualización
    descargada", "REINICIAR" restarting on the new version, and the downloaded banner after closing the app
    before restarting), a release with priority 4 (the immediate flow), and an immediate update left and resumed.
-3. Continue Phase 3 with U17 (push), following the order in the inventory §4. U10 (favourites, the only user of
-   `PUT consumer/`) is parked until the feature is defined (2026-11-24); its planned change `migrate-favourites`
-   keeps the legacy analysis, the server's observed fields and the decisions so far.
+3. U17 by hand with the Firebase console: ✅ on the phone (`migrate-push` task 10.3, 2026-11-25): foreground
+   dialogs, background and swiped-away taps, an unsynced id, rotation. Still to check: the Android 8.1 notification
+   look and TalkBack on the dialog (send to a debug token only, `adb logcat | grep "FCM token"`; custom data
+   `event=notification`, `type`, `id`, and `proveedora`). An app stopped with `am force-stop` gets no pushes until
+   one of its components starts. Follow-ups from the `migrate-push` adversarial review (2026-11-25), recorded, not
+   fixed:
+   - `NavigationViewModel` keeps one pending action, so a notification tapped while a "session expired" redirect
+     is still waiting (app in the background) replaces it and the redirect to Login is lost. Deep links already
+     behaved this way; a queue of actions would fix both.
+   - Reopening the app from Recents after backing out of it replays the launch intent, so a notification's detail
+     (or a deep link) opens again (`FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY` is not checked). Most likely the legacy
+     app did the same.
+   - Data-only pushes, which the app posts itself (design D5, never sent by the server), are tested on the JVM only.
+     Then Phase 3 is complete but for U10 (favourites, the only user of
+     `PUT consumer/`) is parked until the feature is defined (2026-11-24); its planned change `migrate-favourites`
+     keeps the legacy analysis, the server's observed fields and the decisions so far.
 4. Check the entities list's scrolling on real hardware: the emulators render in software, so U3 could not
    measure it.
 5. Native review of the Basque strings written for the app rather than taken from the legacy app: the new
@@ -177,7 +214,9 @@ When every unit is done:
    ("Galeriatik aukeratu"), the profile's image-source dialog (the legacy system chooser had no texts). Also `cancel` ("Utzi", U4): the legacy app has "Ezeztatu".
    U18's update banner (the legacy library had no Basque): `new_version_available` ("Bertsio berria eskuragarri!"),
    `update_app` ("Eguneratu"), `update_downloaded` ("Eguneraketa deskargatuta"), `restart_app` ("Berrabiarazi") and
-   `close_new_version_notice` ("Bertsio berriaren abisua itxi").
+   `close_new_version_notice` ("Bertsio berriaren abisua itxi"). U17's channel texts: `channel_news_offers_name`
+   ("Albisteak eta eskaintzak") and `channel_news_offers_description` ("Merkatu Sozialeko albiste eta eskaintza berrien
+   abisuak"), and `close` ("Itxi", the legacy `strings_base` value).
 6. With the test credentials (invalid from 2026-11-23, renewed by the user on 2026-11-24: both test logins answer;
    the test server's `nodes/` answered 500 and its nodes had no content, so point `baseUrl` at it only for these
    checks): a real login from the member card
@@ -196,9 +235,13 @@ When every unit is done:
    with the state update; 5/5 alone).
    On a real phone (Redmi Note 8T, Android 11, 1080 × 2340 at 440 dpi; U5, 2026-11-24), two U6 tests fail on every
    run, before U5 too: `OfferDetailContentUiTest.entityAndBannerTapsAreForwarded` (the entity tap is not received)
-   and `titleBandFirstAndTheEntityIsALink` (the band is not above the entity); they pass on the emulators.
+   and `titleBandFirstAndTheEntityIsALink` (the band is not above the entity); they pass on the emulators. In U17
+   (2026-11-25) both passed on the phone in two full runs, while `resetDialogAsksForTheEmail` crashed there too (1
+   of 2 full runs, 3 of 5 runs alone).
 8. The legacy AppCompat dialogs use the system font (Roboto); `MesAlertDialog` uses SinkinSans in every migrated
-   dialog. Seen in the U11 intro comparison; decide whether to switch the component to the system font.
+   dialog. Seen in the U11 intro comparison; decide whether to switch the component to the system font. The U17
+   push dialog measured on Android 8.1 adds the vertical spacing: the shared panel puts the button row about 19 dp
+   higher, with 44 dp under it instead of AppCompat's 26 dp (same total height), and the body about 4–6 dp lower.
 9. Every checkout from before U12 moves its two instance URLs from `shared/src/.../InstanceConfig.kt` to
    `instance.properties` (template `instance.properties.template`) and deletes the old file; the build says so.
 10. Review the app's size before the parity release: measure the release app bundle per device (bundletool) and the

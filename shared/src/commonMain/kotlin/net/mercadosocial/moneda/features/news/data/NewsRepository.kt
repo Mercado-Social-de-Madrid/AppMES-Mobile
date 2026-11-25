@@ -38,5 +38,22 @@ class NewsRepository(
             .map { }
     }
 
+    /**
+     * Fetches and stores one item of the selected node, which [observeNews] then shows (spec `news`, "Item announced
+     * by a push and not stored yet"). The next sync keeps it, as the server lists it. Success carries whether it was
+     * stored: not when no node is selected or the node changed while it was in flight.
+     */
+    suspend fun fetchNews(id: String): ApiResult<Boolean> {
+        val nodeId = nodesRepository.getSelectedNodeId() ?: return ApiResult.Success(false) // no node: nothing to fetch
+        return newsRemoteDS.getNewsItem(nodeId, id)
+            .onFailure { Logger.w { "fetchNews($id) failed: $it" } }
+            .map { response ->
+                // Discarded if the user switched node while it was in flight.
+                val stored = nodesRepository.getSelectedNodeId() == nodeId
+                if (stored) newsDao.upsert(response.toDbNews())
+                stored
+            }
+    }
+
     suspend fun deleteAll() = newsDao.deleteAll()
 }

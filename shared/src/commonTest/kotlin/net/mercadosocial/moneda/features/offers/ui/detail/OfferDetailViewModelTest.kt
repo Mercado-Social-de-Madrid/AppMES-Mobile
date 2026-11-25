@@ -10,11 +10,13 @@ import net.mercadosocial.moneda.shared.ui.UiError
 import net.mercadosocial.moneda.testutil.AppGraph
 import net.mercadosocial.moneda.testutil.ViewModelTest
 import net.mercadosocial.moneda.testutil.respondJson
+import kotlinx.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Spec `offers`, "Offer detail" (stored data, removal while open). */
 class OfferDetailViewModelTest : ViewModelTest() {
@@ -92,6 +94,61 @@ class OfferDetailViewModelTest : ViewModelTest() {
             assertEquals(UiError.Resource(Res.string.no_app_to_open_link), message.text)
             viewModel.onMessageShown(message.id)
             assertTrue(awaitItem().messages.isEmpty())
+        }
+    }
+
+    private fun offerRequests() = graph.env.requests.filter { it.url.encodedPath.matches(Regex(".*/offers/[^/]+/")) }
+
+    @Test
+    fun anOfferNotStoredIsFetchedWhileLoadingThenShown() = runTest {
+        viewModel(jabonesMami).state.test {
+            assertTrue(awaitItem().loading)
+            assertEquals(jabonesMami, awaitLoaded().offer?.id)
+        }
+        assertEquals(listOf("/api/v2/nodes/2/offers/$jabonesMami/"), offerRequests().map { it.url.encodedPath })
+        assertEquals(listOf(jabonesMami), graph.offersDao.rows.value.map { it.id }, "now stored on the device")
+    }
+
+    @Test
+    fun anOfferNotStoredWhileOfflineIsNotAvailable() = runTest {
+        graph.env.handler = { throw IOException("offline") }
+
+        viewModel(jabonesMami).state.test {
+            assertTrue(awaitLoaded().notAvailable)
+        }
+    }
+
+    @Test
+    fun aStoredOfferIsNotFetched() = runTest {
+        graph.offersRepository.syncOffers()
+        graph.env.requests.clear()
+
+        viewModel(jabonesMami).state.test { awaitLoaded() }
+
+        assertTrue(offerRequests().isEmpty())
+    }
+
+    @Test
+    fun aFetchedOfferRemovedLaterBySyncIsNotFetchedAgain() = runTest {
+        viewModel(jabonesMami).state.test {
+            awaitLoaded()
+            graph.offersRepository.deleteAll()
+            assertTrue(awaitItem().notAvailable)
+            expectNoEvents()
+        }
+        assertEquals(1, offerRequests().size)
+    }
+
+    @Test
+    fun aFetchedOfferIsNeverShownAsNotAvailableWhileItIsStored() = runTest {
+        graph.offersDao.byIdDelay = 50.milliseconds            // the stored row shows a moment after the write
+
+        viewModel(jabonesMami).state.test {
+            var state = awaitItem()
+            while (state.offer == null) {
+                assertFalse(state.notAvailable, "no \"not available\" between the fetch and the stored row")
+                state = awaitItem()
+            }
         }
     }
 }

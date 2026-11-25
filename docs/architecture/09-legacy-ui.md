@@ -86,7 +86,7 @@ Fonts are in `composeResources/font/`; their licences (Apache 2.0, SIL OFL 1.1) 
 | `SwitchCompat` | `LegacySwitch` (display only; the row is the toggle) |
 | `ProgressMES` (turning `ic_mes_v3_green`) | `MesProgress` (`LoadingIndicator` uses it) |
 | AppCompat `AlertDialog` (upper-case purple buttons; the screen width less 26 dp each side) | `MesAlertDialog` (same width; not capped in landscape, which was not checked), `MesDialogButton` |
-| The same dialog, as a back-stack entry (Navigation 3 `DialogSceneStrategy`, whose scene already is a dialog window) | `MesDialogPanel` (same look, no window of its own; an optional icon before the title, as `setIcon`) |
+| The same dialog, as a back-stack entry (Navigation 3 `DialogSceneStrategy`, whose scene already is a dialog window) | `MesDialogPanel` (same look, no window of its own; an optional icon before the title, as `setIcon`; an optional `neutralButton` at the start of the row, as `setNeutralButton`, laid out `SpaceBetween` so a long end label stays on one line in the wider app font, U17) |
 | `toolbar.xml` | `MesTopBar` (`TopBarNavigation`); `AppScaffold` uses the same colours and title style. Both 56 dp high (`LegacyToolbarHeight`, not Material's 64), the title 16 dp further in after a navigation icon (72 dp, `contentInsetStartWithNavigation`) |
 | `colorPrimaryDark` status bar | `StatusBarStrip` (drawn above every toolbar and on toolbar-less screens; `MainActivity` sets white status-bar icons and a black navigation bar) |
 | `row_mes_item` (`bg_logo_mes_green` blob: the text plus 10 dp, at least the nine-patch's 145 × 48 dp) | `NodeButton` |
@@ -220,6 +220,13 @@ the deletion and camera explanations (no title, the two legacy buttons), "Cambia
 foto" / "Elegir de la galería" and "CANCELAR", and the modal "Subiendo imagen..." with `MesProgress`. On 8.1 every
 single-line legacy `TextBase` view is 2 dp taller (its `lineSpacingExtra` is added to the last line before Android
 9), so the right column is up to 5 dp shorter; the band's height, the avatar and the buttons match.
+
+**Push dialog** (`BaseActivity.showNoveltyDialog`, U17). A `MesDialogPanel` over the current screen: the title
+("Noticia del MES", "Nueva oferta de <entidad>" / "Nueva oferta"), the push title in bold, a paragraph break and the
+message (`bodyMedium`), "CERRAR" as the neutral button at the start and "VER NOTICIA/OFERTA COMPLETA" at the end.
+Measured on Android 8.1: the same width and height (213 dp) and title as AppCompat's; the shared panel's spacing
+puts the buttons about 19 dp higher (plan item 8). The notification permission's explanation ("Permiso de
+notificaciones", "CANCELAR" / "ACEPTAR") is a `MesAlertDialog` on the Highlighted tab.
 
 **Other states.** Loading is `MesProgress`; errors are grey `TextBase` text and a retry pill; dialogs are
 `MesAlertDialog`.

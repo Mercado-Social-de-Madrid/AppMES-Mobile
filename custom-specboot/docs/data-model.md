@@ -225,7 +225,8 @@ erDiagram
 
 1. **Node scoping**: every node-scoped record belongs to exactly one node. Changing the current node
    clears entities, categories, offers and news caches before showing the new node's content
-   (legacy `App.clearContentCache()`), and moves FCM topics.
+   (legacy `App.clearContentCache()`), and moves FCM topics (`PushTopicsSync`, requested by every sync after its nodes
+   step, so a language change or new enabled languages move them too).
 2. **Node selection**: on first run the onboarding (U15, `Routes.Onboarding`) ends on the node choice; it is
    shown until completed once (Settings `onboarding_completed`, `OnboardingLocalDS`), and with the onboarding
    completed but no stored node the node page is shown alone (`Routes.NodeSelection`); there is no default node (the legacy app defaulted to Madrid, `assets/data/node_mad.json`). Users
@@ -247,10 +248,15 @@ erDiagram
    `shared_entities_cache` → dropped (removed; the first sync refills Room); `shared_user_data` → the session
    (U7); `member_card_intro_seen` → `MemberCardLocalDS` when `true` (U11); `shared_intro_seen_3` →
    `OnboardingLocalDS` when `true` (U15); `pref_last_version_notified` → dropped (removed, U18; the update banner's own
-   key is `app_update_dismissed_version`, `AppUpdateLocalDS`). All other keys: pending, owned by the
-   features not yet migrated.
-5. Room schema changes always bump the version with a commented `AutoMigration`; no destructive migration.
-6. **App language** (U16) is platform state, not a Settings key: AppCompat's `autoStoreLocales` file below Android
+   key is `app_update_dismissed_version`, `AppUpdateLocalDS`); `shared_token_firebase_sent`,
+   `shared_force_send_token_fcm_device` and `multilang_topics_updated` → dropped (removed, U17). All other keys:
+   pending, owned by the features not yet migrated.
+5. **Push topics** (U17) live with the Firebase installation, which cannot list them. `PushTopicsLocalDS` keeps in
+   Settings the topics the app subscribed to (`push_subscribed_topics`, a JSON array, written after each successful
+   call, so a failure leaves it telling the truth) and `push_cleanup_done` (the one-off legacy topic cleanup). The FCM
+   token is never stored or sent.
+6. Room schema changes always bump the version with a commented `AutoMigration`; no destructive migration.
+7. **App language** (U16) is platform state, not a Settings key: AppCompat's `autoStoreLocales` file below Android
    13 (the legacy app's own, read back by `MainActivity`), the system's per-app locale on 13+ (`LocaleManager`), and
    the app's `AppleLanguages` default on iOS. With no choice, the phone's language when it is `es` or `eu`, otherwise
    `es` (`resolveAppLanguage`), on both platforms. The content language and the stored content

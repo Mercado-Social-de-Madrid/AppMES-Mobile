@@ -1,6 +1,9 @@
 package net.mercadosocial.moneda
 
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.serialization.json.Json
 import net.mercadosocial.moneda.features.appupdate.data.AppUpdateLocalDS
 import net.mercadosocial.moneda.features.appupdate.data.AppUpdateRepository
@@ -53,6 +56,11 @@ import net.mercadosocial.moneda.features.profile.data.ProfileRemoteDS
 import net.mercadosocial.moneda.features.profile.data.ProfileRepository
 import net.mercadosocial.moneda.features.profile.domain.ChangeProfileImageUseCase
 import net.mercadosocial.moneda.features.profile.ui.ProfileViewModel
+import net.mercadosocial.moneda.features.push.data.KmpNotifierPushService
+import net.mercadosocial.moneda.features.push.data.PushTopicsLocalDS
+import net.mercadosocial.moneda.features.push.domain.PushService
+import net.mercadosocial.moneda.features.push.domain.PushTopicsSync
+import net.mercadosocial.moneda.shared.push.PushEventsHolder
 import net.mercadosocial.moneda.features.sync.domain.RefreshAllDataUseCase
 import net.mercadosocial.moneda.shared.navigation.DeepLinkHolder
 import net.mercadosocial.moneda.shared.navigation.NavigationViewModel
@@ -64,6 +72,7 @@ import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.KoinAppDeclaration
+import org.koin.dsl.bind
 import org.koin.dsl.module
 import kotlin.time.Clock
 
@@ -149,6 +158,13 @@ val dataModule = module {
     singleOf(::ProfileRemoteDS)
     singleOf(::ProfileRepository)
     factoryOf(::ChangeProfileImageUseCase)
+
+    // --- push ---
+    singleOf(::PushEventsHolder)
+    single { KmpNotifierPushService(holder = get()) } bind PushService::class   // started by the platforms (U17)
+    singleOf(::PushTopicsLocalDS)
+    // Its own app-wide scope: a reconcile outlives the sync that requested it (design D2).
+    single { PushTopicsSync(get(), get(), get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
 
     // --- sync ---
     singleOf(::SyncCacheDS)
