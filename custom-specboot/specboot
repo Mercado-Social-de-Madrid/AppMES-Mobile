@@ -154,14 +154,18 @@ GITIGNORE_PATHS=(
     "/.agents/"
 )
 
+# Root entry points that setup.sh links into the harness. Each is ignored only
+# while it is the generated symlink; a project's own (real) file stays tracked.
+GITIGNORE_ENTRYPOINTS=("CLAUDE.md" "AGENTS.md")
+
 # Append the recommended .gitignore block to the project (idempotent).
-# Detects greenfield (CLAUDE.md is the generated symlink → ignore it) vs
-# brownfield (real CLAUDE.md → keep it tracked).
+# Detects greenfield (CLAUDE.md / AGENTS.md is the generated symlink → ignore
+# it) vs brownfield (real file → keep it tracked).
 ensure_gitignore_block() {
     local target="$1"
     local gitignore="$target/.gitignore"
     local marker="# ── custom-specboot: regenerable integration layer (setup.sh + openspec init) ──"
-    local path
+    local path entry
 
     # Block already there → backfill only the paths added by later versions
     # (e.g. /.agents/ in 0.14.0). A path the user deliberately deleted comes
@@ -171,6 +175,16 @@ ensure_gitignore_block() {
         local missing=()
         for path in "${GITIGNORE_PATHS[@]}"; do
             grep -qxF "$path" "$gitignore" || missing+=("$path")
+        done
+        # An entry point added by a later version (AGENTS.md in 0.15.2) is
+        # backfilled only while it is the generated symlink, and only if the
+        # block says nothing about it yet — neither ignored nor commented out
+        # as brownfield. A real file is never added to the ignore list.
+        for entry in "${GITIGNORE_ENTRYPOINTS[@]}"; do
+            [ -L "$target/$entry" ] || continue
+            grep -qxF "/$entry" "$gitignore" && continue
+            grep -qxF "#/$entry" "$gitignore" && continue
+            missing+=("/$entry")
         done
 
         if [ "${#missing[@]}" -eq 0 ]; then
@@ -193,12 +207,16 @@ ensure_gitignore_block() {
         echo "# Commit custom-specboot/ — your customizations and OpenSpec specs live there."
         echo "# The paths below are regenerated locally; do not commit them."
         printf '%s\n' "${GITIGNORE_PATHS[@]}"
-        if [ -L "$target/CLAUDE.md" ]; then
-            echo "/CLAUDE.md"
-        else
-            echo "# brownfield: you have your own CLAUDE.md — keep it tracked (do NOT ignore it)"
-            echo "#/CLAUDE.md"
-        fi
+        # Not there yet (update runs this before setup.sh creates it): write
+        # nothing, so the backfill above can add it once the symlink exists.
+        for entry in "${GITIGNORE_ENTRYPOINTS[@]}"; do
+            if [ -L "$target/$entry" ]; then
+                echo "/$entry"
+            elif [ -e "$target/$entry" ]; then
+                echo "# brownfield: you have your own $entry — keep it tracked (do NOT ignore it)"
+                echo "#/$entry"
+            fi
+        done
     } >> "$gitignore"
     echo "  +  wrote custom-specboot block to .gitignore"
 }

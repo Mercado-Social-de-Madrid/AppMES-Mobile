@@ -56,7 +56,7 @@ artifact language there.
 ## 5. Planning Model Requirement
 
 Planning workflows must run with a high-reasoning model (e.g. Claude Opus).
-This applies to: `/enrich-us` and `/opsx:propose` (and `/opsx:explore`).
+This applies to: `/enrich-us` and `/openspec-propose` (and `/openspec-explore`).
 Before starting these workflows, verify the session is using high reasoning.
 - **Claude Code**: self-correct by updating `.claude/settings.json` with the
   appropriate model, then continue — do not stop and ask the user.
@@ -74,13 +74,13 @@ Switch back to the standard model for implementation steps.
 
 ## 7. Mandatory OpenSpec Artifact Updates for Post-Apply Changes
 
-When a fix/change request appears after `/opsx:apply` and before `/opsx:archive`:
+When a fix/change request appears after `/openspec-apply-change` and before `/openspec-archive-change`:
 
 1. Update the affected OpenSpec change artifacts first (scenarios, specs, tasks.md).
    Do NOT add as "bugfixes" — integrate into the original design sections.
 2. If artifact regeneration is needed: run `/refine-change` (updates the active
    change's artifacts from a natural-language description) before coding.
-3. Implement code only AFTER artifacts reflect the new request (re-run `/opsx:apply`).
+3. Implement code only AFTER artifacts reflect the new request (re-run `/openspec-apply-change`).
 4. Re-run `/adversarial-review` against the updated artifacts before archiving.
 
 Never apply code-only fixes in this window without updating OpenSpec artifacts.

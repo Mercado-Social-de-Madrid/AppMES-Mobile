@@ -33,6 +33,9 @@ harness:
   - docs/openspec-tasks-mandatory-steps.md
   - README.md
   - GUIA-SDD.md
+  # The MIT licences of the third-party sources require their notices to
+  # accompany every copy, so update must deliver this file to existing installs.
+  - THIRD-PARTY-NOTICES.md
   - TODO.md
   - specboot
   - specboot.manifest

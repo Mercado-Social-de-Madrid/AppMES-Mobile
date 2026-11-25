@@ -1,11 +1,11 @@
 ---
 name: refine-change
-description: Update OpenSpec change artifacts based on natural language feedback after reviewing or testing the implementation — before committing. Use when /opsx:apply has finished, you test the result, and find gaps, missing steps, wrong assumptions, or new constraints. Determines which artifact to update (tasks.md, specs, design.md, proposal.md) without the user having to specify.
+description: Update OpenSpec change artifacts based on natural language feedback after reviewing or testing the implementation — before committing. Use when /openspec-apply-change has finished, you test the result, and find gaps, missing steps, wrong assumptions, or new constraints. Determines which artifact to update (tasks.md, specs, design.md, proposal.md) without the user having to specify.
 ---
 
 # refine-change Skill
 
-Use after `/opsx:apply` completes, once you have reviewed the implementation or run tests and found something missing, wrong, or incomplete. Describe the gap in plain language — the skill identifies the right artifact and updates it so the next apply cycle starts from an accurate baseline.
+Use after `/openspec-apply-change` completes, once you have reviewed the implementation or run tests and found something missing, wrong, or incomplete. Describe the gap in plain language — the skill identifies the right artifact and updates it so the next apply cycle starts from an accurate baseline.
 
 ## Instructions
 
@@ -68,7 +68,7 @@ Update the artifact with the minimum change that captures the gap:
 
 After updating the artifact:
 1. Confirm with the user what was changed and why
-2. Ask if a new `/opsx:apply` cycle is needed to address the gap, or if the user wants to continue reviewing first
+2. Ask if a new `/openspec-apply-change` cycle is needed to address the gap, or if the user wants to continue reviewing first
 
 ### Notes
 

@@ -33,5 +33,6 @@ instance.properties
 /.kilocode/
 /.agent/
 /.agents/
+/AGENTS.md
 # brownfield: you have your own CLAUDE.md — keep it tracked (do NOT ignore it)
 #/CLAUDE.md
