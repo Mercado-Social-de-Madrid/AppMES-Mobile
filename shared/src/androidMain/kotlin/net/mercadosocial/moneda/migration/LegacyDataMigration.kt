@@ -21,6 +21,8 @@ import net.mercadosocial.moneda.features.onboarding.data.OnboardingLocalDS
  * - `current_node` → migrated into [NodeCacheDS] (with its menu fields), then removed.
  * - `last_version_changes_seen` → dropped: the app keeps its own "What's new" record.
  * - `shared_categories_saved`, `shared_entities_cache` → dropped: caches the first sync replaces (Room).
+ * - `pref_last_version_notified` → dropped: the legacy update library's last notified version (U18); the update
+ *   banner keeps its own dismissed version.
  * - `shared_user_data` → the session: token into `SecureStorage`, account into Settings (U7), then removed, which
  *   deletes the legacy plain-text token.
  * - `member_card_intro_seen` → `true` marks the member card intro as seen in [MemberCardLocalDS] (U11); the key is
@@ -47,6 +49,8 @@ class LegacyDataMigration(
         const val LEGACY_CATEGORIES_SAVED = "net.mercadosocial.moneda.shared_categories_saved"
         /** Legacy entities cache (JSON list, `EntityInteractor`); can be about 1 MB. */
         const val LEGACY_ENTITIES_CACHE = "net.mercadosocial.moneda.shared_entities_cache"
+        /** Written without the package prefix by the legacy `SimpleAppUpdate` library's `CheckAppUpdateWorker` (int). */
+        const val LEGACY_LAST_VERSION_NOTIFIED = "pref_last_version_notified"
         /** Legacy session (Gson of `api/response/Data`: `api_key`, `username`, `person` or `entity`), token in plain text. */
         const val LEGACY_USER_DATA = "net.mercadosocial.moneda.shared_user_data"
         /** Legacy member card intro flag (boolean, `App.SHARED_MEMBER_CARD_INTRO_SEEN`). */
@@ -63,6 +67,7 @@ class LegacyDataMigration(
         legacyPrefs.remove(LEGACY_LAST_VERSION_CHANGES_SEEN)
         legacyPrefs.remove(LEGACY_CATEGORIES_SAVED)
         legacyPrefs.remove(LEGACY_ENTITIES_CACHE)
+        legacyPrefs.remove(LEGACY_LAST_VERSION_NOTIFIED)
     }
 
     private fun migrateCurrentNode() {

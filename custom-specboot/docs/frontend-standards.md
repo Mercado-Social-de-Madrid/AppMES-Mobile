@@ -179,6 +179,13 @@ wide windows; use window size classes when a layout needs to adapt.
 - The Android back key cannot be sent from a common UI test: put the decision (which page back goes to, or null to
   let the system leave) in a pure function tested on the host, wire it with `AppBackHandler`, and check the key by hand
   on a device (pattern: `onboardingBackTarget`).
+- Compose Multiplatform's ui-test lacks Android's `assertTouchHeightIsAtLeast` / `assertTouchWidthIsAtLeast`: check
+  `fetchSemanticsNode().touchBoundsInRoot` against `48.dp.toPx()` instead (pattern: `AppUpdateBannerUiTest`).
+- A common UI test cannot switch the resources to Basque. For an Android-only capture, `Locale.setDefault` before
+  `setContent` (restored after) does switch Compose resources; a `LocalConfiguration` with another locale does not
+  (2026-11-25, CMP 1.12.1).
+- An intent the app sends to another app (a store page) is checked in a device test without espresso-intents:
+  `instrumentation.addMonitor(IntentFilter(…), null, true)` blocks the launch and counts `hits`.
 - A composable that wraps a native view needing the main thread (the MapLibre map) is UI-tested in inspection mode:
   `CompositionLocalProvider(LocalInspectionMode provides true)` makes it draw its placeholder, so the test covers
   the composables around it (pattern: `EntitiesMapUiTest`); the view itself is checked by hand on a device.
@@ -278,6 +285,9 @@ the environment it was verified against.
   parameter (`NoDefinitionFoundException … java.lang.String`) → pass non-null values (blank for "missing"), and take
   several same-typed parameters by position: `viewModel { (a: String, b: String) -> X(a, b, get()) }`, pinned by a
   test that resolves the real module with `parametersOf`.
+- **A row's size in a UI test is a few dp short** (2026-11-25) → a `semantics { }` placed after `padding` gets the
+  padded-in bounds (48 instead of 50 dp) → put the semantics modifier before the padding when a test measures the
+  node, and compare dp on dense phones with a 0.5 dp tolerance (2.75 density rounds by 0.2 dp).
 - **A test that reads a ViewModel's first state fails on a device only** (2026-11-24) → the device answered the
   fake request before the assertion → assert the final state with Turbine, not `state.value` right after creation.
 - **A MapLibre layer's whole source is invisible** (2026-11-24, Android 11 phone, OpenFreeMap) → a `SymbolLayer`

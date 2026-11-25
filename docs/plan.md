@@ -11,7 +11,7 @@ incrementally, replicating the architecture of the Festiverso KMP project (`~/KM
 | 0b. Validate spec with a real feature in `:shared` | ✅ Android (2026-11-20) — News + Nodes built, 89 host + 7 device tests, verified on emulators (Android 8.1 and 15); ⏳ iOS needs a Mac |
 | 1. Inventory of the Java app | ✅ Inventory written (2026-11-20, `docs/migration/inventory.md`); decisions in §7, all questions settled |
 | 2. Release pipeline (internal testing track) | ⬜ Not started |
-| 3. Feature-by-feature migration to parity | 🔄 U1 app shell (2026-11-20, `migrate-app-shell`), U2 + U3 categories and entities list (2026-11-21, `migrate-entities-list`) U4 entity detail (2026-11-21, `migrate-entity-detail`), U6 offers and Highlighted (2026-11-22, `migrate-offers`) and U7 + U8 login, session and registration (2026-11-23, `migrate-session`) done on Android; U0–U8 rebuilt with the legacy look (2026-11-23, `ui-legacy-parity`) U11 member card (2026-11-23, `migrate-member-card`) and U12 member check (2026-11-24, `migrate-member-check`) and U9 profile (2026-11-24, `migrate-profile`) done on Android; U10 favourites parked (2026-11-24, not defined yet); U5 map (2026-11-24, `migrate-map`) done on Android (checked on a phone); U15 onboarding (2026-11-24, `migrate-onboarding`) done on Android (checked on a phone); U16 language picker (2026-11-24, `migrate-language-picker`) done on Android (checked on a phone and an Android 15 emulator); next U18 app update notice |
+| 3. Feature-by-feature migration to parity | 🔄 U1 app shell (2026-11-20, `migrate-app-shell`), U2 + U3 categories and entities list (2026-11-21, `migrate-entities-list`) U4 entity detail (2026-11-21, `migrate-entity-detail`), U6 offers and Highlighted (2026-11-22, `migrate-offers`) and U7 + U8 login, session and registration (2026-11-23, `migrate-session`) done on Android; U0–U8 rebuilt with the legacy look (2026-11-23, `ui-legacy-parity`) U11 member card (2026-11-23, `migrate-member-card`) and U12 member check (2026-11-24, `migrate-member-check`) and U9 profile (2026-11-24, `migrate-profile`) done on Android; U10 favourites parked (2026-11-24, not defined yet); U5 map (2026-11-24, `migrate-map`) done on Android (checked on a phone); U15 onboarding (2026-11-24, `migrate-onboarding`) done on Android (checked on a phone); U16 language picker (2026-11-24, `migrate-language-picker`) done on Android (checked on a phone and an Android 15 emulator); U18 app update notice (2026-11-25, `migrate-app-update`) done on Android (checked on a phone; the Play flows with `FakeAppUpdateManager`); next U17 push |
 | 4. Parity release replacing the legacy app | ⬜ Not started |
 
 ### Done so far
@@ -157,8 +157,14 @@ When every unit is done:
    iOS Settings (`CFBundleLocalizations`) and a change made there. Risk (design D5): if `NSLocale.preferredLanguages`
    does not follow a new `AppleLanguages` value until a relaunch, the in-place switch fails; its fallback (a
    "restart the app" notice) changes the spec, so it goes to the user.
-2. Phase 2: signing and the Play internal testing track.
-3. Continue Phase 3 with U18 (app update notice), following the order in the inventory §4. U10 (favourites, the only user of
+   U18: once the iOS app is in the App Store, the update banner with an older build installed (the lookup with the
+   device's region country, a region whose store lacks the app showing nothing), "ACTUALIZAR" opening the App Store
+   page, no banner in a debug build, and the banner's look and VoiceOver announcement.
+2. Phase 2: signing and the Play internal testing track. On the track, check U18's Play flows for real: install an
+   older build from the track, publish a newer one, then the flexible flow (consent, download, "Actualización
+   descargada", "REINICIAR" restarting on the new version, and the downloaded banner after closing the app
+   before restarting), a release with priority 4 (the immediate flow), and an immediate update left and resumed.
+3. Continue Phase 3 with U17 (push), following the order in the inventory §4. U10 (favourites, the only user of
    `PUT consumer/`) is parked until the feature is defined (2026-11-24); its planned change `migrate-favourites`
    keeps the legacy analysis, the server's observed fields and the decisions so far.
 4. Check the entities list's scrolling on real hardware: the emulators render in software, so U3 could not
@@ -169,6 +175,9 @@ When every unit is done:
    U7's `field_required` and `user_avatar`, and `ui-legacy-parity`'s `show_password`, `hide_password` and
    `close_filter` (`dialog_back`, `published` and `change_social_market_warning` come from the legacy app); U12's `open_settings` ("Ezarpenak ireki"); U9's `take_photo` ("Argazkia atera") and `choose_from_gallery`
    ("Galeriatik aukeratu"), the profile's image-source dialog (the legacy system chooser had no texts). Also `cancel` ("Utzi", U4): the legacy app has "Ezeztatu".
+   U18's update banner (the legacy library had no Basque): `new_version_available` ("Bertsio berria eskuragarri!"),
+   `update_app` ("Eguneratu"), `update_downloaded` ("Eguneraketa deskargatuta"), `restart_app` ("Berrabiarazi") and
+   `close_new_version_notice` ("Bertsio berriaren abisua itxi").
 6. With the test credentials (invalid from 2026-11-23, renewed by the user on 2026-11-24: both test logins answer;
    the test server's `nodes/` answered 500 and its nodes had no content, so point `baseUrl` at it only for these
    checks): a real login from the member card
@@ -213,3 +222,6 @@ When every unit is done:
     light). Also seen once at the U15 review (2026-11-24, the phone with 183 MB free): an ANR
     ("Input dispatching timed out") during a cold start, not reproduced; cold starts take about 4 s on that phone
     with or without U15 (home 4.2 s, node page 3.8 s, 33–76 skipped frames): profile the start with item 10.
+14. U18 device checks still to do, by hand: TalkBack on the update banner (the polite announcement when it appears,
+    and the close label), which a real Play update shows only on the internal testing track (item 2); until then a
+    debug build with `AppUpdateRepository`'s debug skip removed locally can show it.

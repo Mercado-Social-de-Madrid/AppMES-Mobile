@@ -193,4 +193,10 @@
     <string name="select_market">Aukeratu zein merkatutara sartu nahi duzun</string>
     <string name="logo_mes">Merkatu sozialaren logotipoa</string>
     <string name="next_intro_screen">Hurrengo sarrerako pantaila</string>
+    <!-- App update banner (U18). New texts (the legacy library had none in Basque): native review pending. -->
+    <string name="new_version_available">Bertsio berria eskuragarri!</string>
+    <string name="update_app">Eguneratu</string>
+    <string name="update_downloaded">Eguneraketa deskargatuta</string>
+    <string name="restart_app">Berrabiarazi</string>
+    <string name="close_new_version_notice">Bertsio berriaren abisua itxi</string>
 </resources>

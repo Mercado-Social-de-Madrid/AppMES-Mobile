@@ -120,8 +120,15 @@ is empty and its setter does nothing until an `AppCompatActivity` exists (AppCom
 reads and sets `LocaleManager` directly there, and keeps AppCompat only below 13, where `MainActivity` (an
 `AppCompatActivity` since U16) applies and stores its value. Give the platform service's setter a device test that
 sets the value and reads it back on both API ranges (pattern: `AndroidLanguageProviderTest`).
+A platform service whose implementation calls a non-MES HTTP API (Apple's App Store lookup) gets its own plain client
+from a common factory that takes the engine single (`createAppStoreHttpClient(engine, json)`): none of the API
+client's plugins (base URL, session, language, retries), the factory reused by the RemoteDS tests over `MockEngine`.
+Register the JSON converter for the content type the server really answers (Apple: `text/javascript`). A platform
+event that must be seen beyond a screen's lifetime (Play's install state) is a `StateFlow` fed by a listener the
+single registers once, not a `callbackFlow` that listens only while collected (pattern: `AndroidAppUpdateChecker`).
+An Android service that needs an `Activity` takes `CurrentActivityHolder` (doc 05).
 Expected for MES: `SecureStorage`, `ConnectivityChecker` (`isOnline: Flow`, UI only), `LanguageProvider`,
-`AppInfo` (done), the in-app browser (done: `rememberAppUriHandler`, provided as `LocalUriHandler`, doc 05), push
+`AppInfo` (done), `AppUpdateChecker` (done, U18), the in-app browser (done: `rememberAppUriHandler`, provided as `LocalUriHandler`, doc 05), push
 topics (FCM), QR scanning, maps, image picking. `expect/actual` only for Room's constructor,
 `platformModule`, `getPlatform()` and composables. No `android.*`/`java.*`/`platform.*` in `commonMain`.
 

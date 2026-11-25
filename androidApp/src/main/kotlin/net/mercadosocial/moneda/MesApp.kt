@@ -5,6 +5,7 @@ import android.content.pm.ApplicationInfo
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
 import net.mercadosocial.moneda.migration.LegacyDataMigration
+import net.mercadosocial.moneda.util.CurrentActivityHolder
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.logger.Level
@@ -19,5 +20,6 @@ class MesApp : Application() {
             androidContext(this@MesApp)
         }.koin
         koin.get<LegacyDataMigration>().migrate()      // before any screen reads the selected node
+        koin.get<CurrentActivityHolder>().register(this)   // the Activity for Play's in-app update flows (U18)
     }
 }

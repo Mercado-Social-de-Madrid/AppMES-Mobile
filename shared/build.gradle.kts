@@ -130,6 +130,7 @@ kotlin {
             implementation(libs.androidx.activity.compose)
             implementation(libs.koin.android)
             implementation(libs.ktor.client.okhttp)
+            implementation(libs.play.appUpdate.ktx)            // Play in-app updates (U18)
             runtimeOnly(libs.maplibre.compose.runtimeOpenglAndroid)   // MapLibre Native's OpenGL ES renderer (U5)
         }
         iosMain.dependencies {

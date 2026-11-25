@@ -91,6 +91,15 @@ class LegacyDataMigrationTest {
     }
 
     @Test
+    fun legacyUpdateLibraryVersionIsDropped() {
+        legacyPrefs.putInt(LegacyDataMigration.LEGACY_LAST_VERSION_NOTIFIED, 4080)
+
+        migration.migrate()
+
+        assertFalse(legacyPrefs.hasKey(LegacyDataMigration.LEGACY_LAST_VERSION_NOTIFIED))
+    }
+
+    @Test
     fun legacyNodeWithoutEnabledLangsIsSpanishOnly() {
         // node_mad.json, the legacy default, has no enabled_langs.
         legacyPrefs.putString(LegacyDataMigration.LEGACY_CURRENT_NODE, """{"id":2,"name":"Madrid","shortname":"mad","visible":false}""")

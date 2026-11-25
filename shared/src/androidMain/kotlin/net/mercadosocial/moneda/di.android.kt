@@ -1,6 +1,12 @@
 package net.mercadosocial.moneda
 
 import android.content.Context
+import com.google.android.play.core.appupdate.AppUpdateManager
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory
+import net.mercadosocial.moneda.features.appupdate.data.AndroidAppUpdateChecker
+import net.mercadosocial.moneda.features.appupdate.data.packageManagerInstallerSource
+import net.mercadosocial.moneda.features.appupdate.domain.AppUpdateChecker
+import net.mercadosocial.moneda.util.CurrentActivityHolder
 import com.russhwolf.settings.ObservableSettings
 import com.russhwolf.settings.SharedPreferencesSettings
 import io.ktor.client.engine.HttpClientEngine
@@ -23,6 +29,7 @@ import org.koin.android.ext.koin.androidContext
 import net.mercadosocial.moneda.features.profile.domain.AndroidImageProcessor
 import net.mercadosocial.moneda.features.profile.domain.ImageProcessor
 import org.koin.core.module.Module
+import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 
 const val SETTINGS_FILE_NAME = "mes_settings"
@@ -39,6 +46,17 @@ actual val platformModule: Module = module {
     single<MapLauncher> { AndroidMapLauncher(androidContext()) }
     single<MailAppLauncher> { AndroidMailAppLauncher(androidContext()) }
     single<ImageProcessor> { AndroidImageProcessor() }
+    // In-app updates (U18): MesApp registers the holder; device tests pass a FakeAppUpdateManager to the checker.
+    singleOf(::CurrentActivityHolder)
+    single<AppUpdateManager> { AppUpdateManagerFactory.create(androidContext()) }
+    single<AppUpdateChecker> {
+        AndroidAppUpdateChecker(
+            appUpdateManager = get(),
+            activityHolder = get(),
+            installerSource = packageManagerInstallerSource(androidContext()),
+            context = androidContext(),
+        )
+    }
     single {
         val legacyPrefsName = "${androidContext().packageName}_preferences"   // legacy default SharedPreferences
         LegacyDataMigration(
