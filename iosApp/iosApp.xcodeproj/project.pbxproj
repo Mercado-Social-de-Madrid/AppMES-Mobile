@@ -6,30 +6,43 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		D2341D304FB92D198DAB28D0 = {
+			isa = PBXBuildFile;
+			productRef = 09EC700E711803421473529D;
+		};
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
-		528087559FDD7EB15BFC11B6 /* MES_Mobile_App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MES_Mobile_App.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		528087559FDD7EB15BFC11B6 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = MES_Mobile_App.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		B36F9658925B4FD4237CE4C9 /* Exceptions for "iosApp" folder in "iosApp" target */ = {
+		B36F9658925B4FD4237CE4C9 = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
 			);
-			target = 43C1183D9264E7DDA7FEAC1E /* iosApp */;
+			target = 43C1183D9264E7DDA7FEAC1E;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		72A564225C8D13F3D16D2C64 /* iosApp */ = {
+		72A564225C8D13F3D16D2C64 = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				B36F9658925B4FD4237CE4C9 /* Exceptions for "iosApp" folder in "iosApp" target */,
+				B36F9658925B4FD4237CE4C9,
 			);
 			path = iosApp;
 			sourceTree = "<group>";
 		};
-		A140A07838BBB60DCBA9585E /* Configuration */ = {
+		A140A07838BBB60DCBA9585E = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Configuration;
 			sourceTree = "<group>";
@@ -37,10 +50,11 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		F9DD95D82302C9A595043E3F /* Frameworks */ = {
+		F9DD95D82302C9A595043E3F = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D2341D304FB92D198DAB28D0,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -50,16 +64,16 @@
 		29320A89F81C9C153FD783A6 = {
 			isa = PBXGroup;
 			children = (
-				A140A07838BBB60DCBA9585E /* Configuration */,
-				72A564225C8D13F3D16D2C64 /* iosApp */,
-				5C784AACCFF75909480E1C7D /* Products */,
+				A140A07838BBB60DCBA9585E,
+				72A564225C8D13F3D16D2C64,
+				5C784AACCFF75909480E1C7D,
 			);
 			sourceTree = "<group>";
 		};
-		5C784AACCFF75909480E1C7D /* Products */ = {
+		5C784AACCFF75909480E1C7D = {
 			isa = PBXGroup;
 			children = (
-				528087559FDD7EB15BFC11B6 /* MES_Mobile_App.app */,
+				528087559FDD7EB15BFC11B6,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -67,33 +81,34 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		43C1183D9264E7DDA7FEAC1E /* iosApp */ = {
+		43C1183D9264E7DDA7FEAC1E = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 322B4AF88CE4D926DD9A276F /* Build configuration list for PBXNativeTarget "iosApp" */;
+			buildConfigurationList = 322B4AF88CE4D926DD9A276F;
 			buildPhases = (
-				66A0E72727845D725A6B8253 /* Compile Kotlin Framework */,
-				C4535FF2167B336F6D54A5C6 /* Sources */,
-				F9DD95D82302C9A595043E3F /* Frameworks */,
-				9B83682CF7A6844A13A40200 /* Resources */,
+				66A0E72727845D725A6B8253,
+				C4535FF2167B336F6D54A5C6,
+				F9DD95D82302C9A595043E3F,
+				9B83682CF7A6844A13A40200,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				72A564225C8D13F3D16D2C64 /* iosApp */,
+				72A564225C8D13F3D16D2C64,
 			);
 			name = iosApp;
 			packageProductDependencies = (
+				09EC700E711803421473529D,
 			);
 			productName = iosApp;
-			productReference = 528087559FDD7EB15BFC11B6 /* MES_Mobile_App.app */;
+			productReference = 528087559FDD7EB15BFC11B6;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		42F33B3E136B40ED56F4DE95 /* Project object */ = {
+		42F33B3E136B40ED56F4DE95 = {
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
@@ -105,7 +120,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 23736C7EA5D5937FF02DDA74 /* Build configuration list for PBXProject "iosApp" */;
+			buildConfigurationList = 23736C7EA5D5937FF02DDA74;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -114,18 +129,21 @@
 			);
 			mainGroup = 29320A89F81C9C153FD783A6;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				9C0008F1B21B7DFD1D377E33,
+			);
 			preferredProjectObjectVersion = 77;
-			productRefGroup = 5C784AACCFF75909480E1C7D /* Products */;
+			productRefGroup = 5C784AACCFF75909480E1C7D;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				43C1183D9264E7DDA7FEAC1E /* iosApp */,
+				43C1183D9264E7DDA7FEAC1E,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		9B83682CF7A6844A13A40200 /* Resources */ = {
+		9B83682CF7A6844A13A40200 = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -135,7 +153,7 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		66A0E72727845D725A6B8253 /* Compile Kotlin Framework */ = {
+		66A0E72727845D725A6B8253 = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -157,7 +175,7 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		C4535FF2167B336F6D54A5C6 /* Sources */ = {
+		C4535FF2167B336F6D54A5C6 = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -167,9 +185,9 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
-		920CEC9D05E9A38AE8EC9E80 /* Debug */ = {
+		920CEC9D05E9A38AE8EC9E80 = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReferenceAnchor = A140A07838BBB60DCBA9585E /* Configuration */;
+			baseConfigurationReferenceAnchor = A140A07838BBB60DCBA9585E;
 			baseConfigurationReferenceRelativePath = Config.xcconfig;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -232,9 +250,37 @@
 			};
 			name = Debug;
 		};
-		C8205069605E367571B9E516 /* Release */ = {
+		ADAB7DFDCF096208493D5EE1 = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReferenceAnchor = A140A07838BBB60DCBA9585E /* Configuration */;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_ASSET_PATHS = "\"iosApp/Preview Content\"";
+				DEVELOPMENT_TEAM = "${TEAM_ID}";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = iosApp/Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		C8205069605E367571B9E516 = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = A140A07838BBB60DCBA9585E;
 			baseConfigurationReferenceRelativePath = Config.xcconfig;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -290,7 +336,7 @@
 			};
 			name = Release;
 		};
-		D3FDDE362E1C24C582D02986 /* Debug */ = {
+		D3FDDE362E1C24C582D02986 = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ARCHS = arm64;
@@ -318,56 +364,42 @@
 			};
 			name = Debug;
 		};
-		ADAB7DFDCF096208493D5EE1 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ARCHS = arm64;
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_ASSET_PATHS = "\"iosApp/Preview Content\"";
-				DEVELOPMENT_TEAM = "${TEAM_ID}";
-				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = iosApp/Info.plist;
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-				);
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Release;
-		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		23736C7EA5D5937FF02DDA74 /* Build configuration list for PBXProject "iosApp" */ = {
+		23736C7EA5D5937FF02DDA74 = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				920CEC9D05E9A38AE8EC9E80 /* Debug */,
-				C8205069605E367571B9E516 /* Release */,
+				920CEC9D05E9A38AE8EC9E80,
+				C8205069605E367571B9E516,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		322B4AF88CE4D926DD9A276F /* Build configuration list for PBXNativeTarget "iosApp" */ = {
+		322B4AF88CE4D926DD9A276F = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				D3FDDE362E1C24C582D02986 /* Debug */,
-				ADAB7DFDCF096208493D5EE1 /* Release */,
+				D3FDDE362E1C24C582D02986,
+				ADAB7DFDCF096208493D5EE1,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		9C0008F1B21B7DFD1D377E33 = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = KotlinMultiplatformLinkedPackage;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		09EC700E711803421473529D = {
+			isa = XCSwiftPackageProductDependency;
+			productName = KotlinMultiplatformLinkedPackage;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
-	rootObject = 42F33B3E136B40ED56F4DE95 /* Project object */;
+	rootObject = 42F33B3E136B40ED56F4DE95;
 }
