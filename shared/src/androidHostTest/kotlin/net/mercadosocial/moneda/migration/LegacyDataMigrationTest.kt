@@ -90,6 +90,29 @@ class LegacyDataMigrationTest {
         assertFalse(legacyPrefs.hasKey(LegacyDataMigration.LEGACY_ENTITIES_CACHE))
     }
 
+    /** Spec `push-notifications`, "Legacy push preferences are dropped". */
+    @Test
+    fun legacyPushPreferencesAreDropped() {
+        legacyPrefs.putBoolean(LegacyDataMigration.LEGACY_TOKEN_FIREBASE_SENT, true)
+        legacyPrefs.putBoolean(LegacyDataMigration.LEGACY_FORCE_SEND_TOKEN, false)
+        legacyPrefs.putBoolean(LegacyDataMigration.LEGACY_MULTILANG_TOPICS_UPDATED, true)
+
+        migration.migrate()
+
+        assertFalse(legacyPrefs.hasKey(LegacyDataMigration.LEGACY_TOKEN_FIREBASE_SENT))
+        assertFalse(legacyPrefs.hasKey(LegacyDataMigration.LEGACY_FORCE_SEND_TOKEN))
+        assertFalse(legacyPrefs.hasKey(LegacyDataMigration.LEGACY_MULTILANG_TOPICS_UPDATED))
+    }
+
+    @Test
+    fun absentLegacyPushPreferencesChangeNothing() {
+        legacyPrefs.putString("unrelated", "kept")
+
+        migration.migrate()
+
+        assertEquals(setOf("unrelated"), legacyPrefs.keys)
+    }
+
     @Test
     fun legacyUpdateLibraryVersionIsDropped() {
         legacyPrefs.putInt(LegacyDataMigration.LEGACY_LAST_VERSION_NOTIFIED, 4080)

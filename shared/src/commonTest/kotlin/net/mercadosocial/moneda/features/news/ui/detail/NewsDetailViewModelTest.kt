@@ -10,9 +10,12 @@ import net.mercadosocial.moneda.features.nodes.domain.Node
 import net.mercadosocial.moneda.shared.ui.UiError
 import net.mercadosocial.moneda.testutil.AppGraph
 import net.mercadosocial.moneda.testutil.ViewModelTest
+import kotlinx.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 class NewsDetailViewModelTest : ViewModelTest() {
 
@@ -95,6 +98,69 @@ class NewsDetailViewModelTest : ViewModelTest() {
             var state = awaitItem()
             while (state.messages.isEmpty()) state = awaitItem()
             assertEquals(UiError.Resource(Res.string.no_app_to_open_link), state.messages.single().text)
+        }
+    }
+
+    private fun itemRequests() = graph.env.requests.filter { it.url.encodedPath.matches(Regex(".*/news/[^/]+/")) }
+
+    @Test
+    fun anItemNotStoredIsFetchedWhileLoadingThenShown() = runTest {
+        viewModel("96").state.test {
+            assertTrue(awaitItem().loading)
+            val state = awaitLoaded()
+            assertEquals("MESticio de invierno: reserva el 10 de diciembre", state.news?.title)
+        }
+        assertEquals(listOf("/api/v2/nodes/2/news/96/"), itemRequests().map { it.url.encodedPath })
+        assertEquals(listOf("96"), graph.newsDao.rows.value.map { it.id }, "now stored on the device")
+    }
+
+    @Test
+    fun anItemTheServerDoesNotHaveIsNotFound() = runTest {
+        viewModel("999").state.test {
+            assertTrue(awaitLoaded().notFound)
+        }
+    }
+
+    @Test
+    fun anItemNotStoredWhileOfflineIsNotFound() = runTest {
+        graph.env.handler = { throw IOException("offline") }
+
+        viewModel("96").state.test {
+            assertTrue(awaitLoaded().notFound)
+        }
+    }
+
+    @Test
+    fun aStoredItemIsNotFetched() = runTest {
+        graph.refreshAllData()
+        graph.env.requests.clear()
+
+        viewModel("96").state.test { awaitLoaded() }
+
+        assertTrue(itemRequests().isEmpty())
+    }
+
+    @Test
+    fun aFetchedItemRemovedLaterBySyncIsNotFetchedAgain() = runTest {
+        viewModel("96").state.test {
+            awaitLoaded()
+            graph.newsRepository.deleteAll()
+            assertTrue(awaitItem().notFound)
+            expectNoEvents()
+        }
+        assertEquals(1, itemRequests().size)
+    }
+
+    @Test
+    fun aFetchedItemIsNeverShownAsNotFoundWhileItIsStored() = runTest {
+        graph.newsDao.byIdDelay = 50.milliseconds              // the stored row shows a moment after the write
+
+        viewModel("96").state.test {
+            var state = awaitItem()
+            while (state.news == null) {
+                assertFalse(state.notFound, "no \"not found\" between the fetch and the stored row")
+                state = awaitItem()
+            }
         }
     }
 }

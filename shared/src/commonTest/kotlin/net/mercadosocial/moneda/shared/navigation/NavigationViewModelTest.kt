@@ -8,6 +8,10 @@ import kotlinx.coroutines.test.runTest
 import net.mercadosocial.moneda.features.auth.data.StoredAccount
 import net.mercadosocial.moneda.features.nodes.domain.Node
 import net.mercadosocial.moneda.features.onboarding.data.OnboardingLocalDS
+import net.mercadosocial.moneda.features.push.domain.PushMessage
+import net.mercadosocial.moneda.features.push.domain.PushTarget
+import net.mercadosocial.moneda.features.push.domain.PushType
+import net.mercadosocial.moneda.shared.push.PushEventsHolder
 import net.mercadosocial.moneda.testutil.AppGraph
 import net.mercadosocial.moneda.testutil.ViewModelTest
 import net.mercadosocial.moneda.testutil.respondFixture
@@ -29,13 +33,14 @@ class NavigationViewModelTest : ViewModelTest() {
 
     private val graph = AppGraph()
     private val deepLinkHolder = DeepLinkHolder()
+    private val pushEventsHolder = PushEventsHolder()
 
     private val onboardingLocalDS = OnboardingLocalDS(graph.env.settings)
 
     /** [onboardingCompleted]: most tests start after the onboarding (U15); its own tests start before it. */
     private fun viewModel(onboardingCompleted: Boolean = true): NavigationViewModel {
         if (onboardingCompleted) onboardingLocalDS.setCompleted()
-        return NavigationViewModel(graph.nodesRepository, graph.refreshAllData, graph.changeNode, graph.env.sessionHolder, graph.authRepository, deepLinkHolder, graph.env.languageProvider, testApiEndpoint, onboardingLocalDS)
+        return NavigationViewModel(graph.nodesRepository, graph.refreshAllData, graph.changeNode, graph.env.sessionHolder, graph.authRepository, deepLinkHolder, graph.env.languageProvider, testApiEndpoint, onboardingLocalDS, pushEventsHolder)
     }
 
     @Test
@@ -354,5 +359,95 @@ class NavigationViewModelTest : ViewModelTest() {
             viewModel.action.value,
         )
         assertNull(deepLinkHolder.pending.value)
+    }
+
+    private val newsPush = PushMessage(PushTarget(PushType.News, "96"), "Feria de la ESS", "El sábado", entityName = null)
+    private val offerPush = PushMessage(PushTarget(PushType.Offer, "42"), "2x1 en pan", "Solo este mes", "La Panadera")
+
+    private fun withNode() = graph.nodesRepository.selectNode(Node(id = 2, name = "Madrid", shortname = "mad"))
+
+    @Test
+    fun aForegroundPushShowsItsDialogAndIsConsumed() = runTest {
+        withNode()
+        val viewModel = viewModel()
+
+        pushEventsHolder.onForeground(offerPush)
+
+        val action = viewModel.action.first { it is NavigationViewModel.UiAction.ShowPushDialog }
+        assertEquals(NavigationViewModel.UiAction.ShowPushDialog(Routes.PushDialog(offerPush)), action)
+        assertEquals(offerPush, (action as NavigationViewModel.UiAction.ShowPushDialog).route.push)
+        assertNull(pushEventsHolder.foreground.value)
+        viewModel.onActionDone(action)
+        assertEquals(NavigationViewModel.UiAction.None, viewModel.action.value)
+    }
+
+    @Test
+    fun aSecondForegroundPushReplacesTheFirstDialogsAction() = runTest {
+        withNode()
+        val viewModel = viewModel()
+        pushEventsHolder.onForeground(newsPush)
+        val first = viewModel.action.first { it is NavigationViewModel.UiAction.ShowPushDialog }
+
+        pushEventsHolder.onForeground(offerPush)                  // before or after `Navigation` handled the first
+
+        assertEquals(
+            NavigationViewModel.UiAction.ShowPushDialog(Routes.PushDialog(offerPush)),
+            viewModel.action.first { it != first },
+        )
+    }
+
+    @Test
+    fun aTappedNotificationOpensTheDetailOnTop() = runTest {
+        withNode()
+        val viewModel = viewModel()
+
+        pushEventsHolder.onOpened(PushTarget(PushType.Offer, "42"))
+
+        assertEquals(
+            NavigationViewModel.UiAction.OpenOnTop(Routes.OfferDetail("42")),
+            viewModel.action.first { it is NavigationViewModel.UiAction.OpenOnTop },
+        )
+        assertNull(pushEventsHolder.opened.value)
+        pushEventsHolder.onOpened(PushTarget(PushType.News, "96"))
+        assertEquals(
+            NavigationViewModel.UiAction.OpenOnTop(Routes.NewsDetail("96")),
+            viewModel.action.first { it == NavigationViewModel.UiAction.OpenOnTop(Routes.NewsDetail("96")) },
+        )
+    }
+
+    @Test
+    fun withoutANodePushesAreOnlyConsumed() = runTest {
+        val viewModel = viewModel()                                  // node selection
+
+        pushEventsHolder.onForeground(newsPush)
+        pushEventsHolder.onOpened(PushTarget(PushType.News, "96"))
+        withTimeout(1000) {
+            pushEventsHolder.foreground.first { it == null }
+            pushEventsHolder.opened.first { it == null }
+        }
+
+        assertEquals(NavigationViewModel.UiAction.None, viewModel.action.value)
+    }
+
+    @Test
+    fun aConsumedPushIsNotReplayedWhenANewViewModelCollects() = runTest {
+        withNode()
+        val first = viewModel()
+        pushEventsHolder.onOpened(PushTarget(PushType.Offer, "42"))
+        first.action.first { it is NavigationViewModel.UiAction.OpenOnTop }
+
+        val recreated = viewModel()                                  // e.g. after the process' activity was recreated
+
+        assertEquals(NavigationViewModel.UiAction.None, recreated.action.value)
+    }
+
+    @Test
+    fun theUiStartedFlagReachesTheHolder() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.onUiStarted(true)
+        assertTrue(pushEventsHolder.uiStarted)
+        viewModel.onUiStarted(false)
+        assertFalse(pushEventsHolder.uiStarted)
     }
 }

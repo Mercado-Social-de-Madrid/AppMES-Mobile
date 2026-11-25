@@ -91,6 +91,10 @@ kotlin {
         iosTarget.binaries.framework {
             baseName = "Shared"
             isStatic = true
+            // KMPNotifier's API must be visible to Swift (KMPNotifier README; the AppDelegate forwards APNs, U17).
+            export(libs.kmpnotifier.core)
+            export(libs.kmpnotifier.local)
+            export(libs.kmpnotifier.pushFirebase)
         }
     }
 
@@ -182,6 +186,10 @@ kotlin {
             implementation(libs.moko.permissions.compose)
             implementation(libs.moko.permissions.camera)
             implementation(libs.maplibre.compose)              // the entities map (U5, inventory 7.3)
+            implementation(libs.moko.permissions.notifications)   // the notification permission (U17)
+            api(libs.kmpnotifier.pushFirebase)                 // push notifications (U17); api: exported to iOS
+            api(libs.kmpnotifier.core)
+            api(libs.kmpnotifier.local)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

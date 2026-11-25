@@ -6,6 +6,9 @@ import androidx.savedstate.serialization.SavedStateConfiguration
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
+import net.mercadosocial.moneda.features.push.domain.PushMessage
+import net.mercadosocial.moneda.features.push.domain.PushTarget
+import net.mercadosocial.moneda.features.push.domain.PushType
 
 @Serializable
 sealed interface Routes : NavKey {
@@ -32,6 +35,18 @@ sealed interface Routes : NavKey {
     @Serializable data class MemberIdEntry(val city: String) : Routes
     /** Member check dialog over the screen below; null or blank values come from an invalid link ("not valid"). */
     @Serializable data class MemberCheck(val city: String?, val memberId: String?) : Routes
+    /** A push received with the app open (U17): the legacy dialog over the screen below. Saved, so it survives rotation. */
+    @Serializable data class PushDialog(
+        val type: PushType,
+        val id: String,
+        val title: String?,
+        val message: String?,
+        val entityName: String?,
+    ) : Routes {
+        constructor(push: PushMessage) : this(push.target.type, push.target.id, push.title, push.message, push.entityName)
+
+        val push: PushMessage get() = PushMessage(PushTarget(type, id), title, message, entityName)
+    }
 }
 
 /** On iOS route objects cannot be saved by reflection, so every route is registered here. */
@@ -51,6 +66,7 @@ val navSavedStateConfiguration = SavedStateConfiguration {
             subclass(Routes.MemberScanner::class, Routes.MemberScanner.serializer())
             subclass(Routes.MemberIdEntry::class, Routes.MemberIdEntry.serializer())
             subclass(Routes.MemberCheck::class, Routes.MemberCheck.serializer())
+            subclass(Routes.PushDialog::class, Routes.PushDialog.serializer())
         }
     }
 }

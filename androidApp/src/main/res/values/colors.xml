@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The legacy colorPrimary (@color/green): the accent of the app's notifications (U17). -->
+    <color name="notification_color">#B6B10A</color>
+</resources>

@@ -12,6 +12,10 @@ import net.mercadosocial.moneda.testutil.TEST_BASE_URL
 import net.mercadosocial.moneda.testutil.TestEnvironment
 import net.mercadosocial.moneda.testutil.respondJson
 import net.mercadosocial.moneda.testutil.testApiEndpoint
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -114,5 +118,47 @@ class OffersRepositoryTest {
             repository.syncOffers()
             assertNull(awaitItem())
         }
+    }
+
+    /** The detail endpoint returns one list item (`ReadOnlyModelViewSet` retrieve). */
+    private val firstOffer = Json.parseToJsonElement(OFFERS_JSON).jsonArray.first()
+    private val firstOfferId = firstOffer.jsonObject.getValue("id").jsonPrimitive.content
+
+    @Test
+    fun fetchingOneOfferStoresItWhereTheDetailObservesIt() = runTest {
+        nodesRepository.selectNode(madrid)
+        env.handler = { respondJson(firstOffer.toString()) }
+
+        repository.observeOffer(firstOfferId).test {
+            assertNull(awaitItem())
+
+            assertEquals(ApiResult.Success(true), repository.fetchOffer(firstOfferId))
+
+            assertEquals(firstOfferId, awaitItem()?.id)
+        }
+        assertEquals("${TEST_BASE_URL}api/v2/nodes/2/offers/$firstOfferId/", env.requests.single().url.toString())
+    }
+
+    @Test
+    fun fetchingAnOfferTheServerDoesNotHaveStoresNothing() = runTest {
+        nodesRepository.selectNode(madrid)
+        env.handler = { respondJson("""{"detail": "No encontrado."}""", HttpStatusCode.NotFound) }
+
+        assertIs<ApiResult.Error>(repository.fetchOffer("999"))
+
+        assertTrue(dao.rows.value.isEmpty())
+    }
+
+    @Test
+    fun aFetchedOfferForAPreviousNodeIsDiscarded() = runTest {
+        nodesRepository.selectNode(madrid)
+        env.handler = {
+            nodesRepository.selectNode(navarra)
+            respondJson(firstOffer.toString())
+        }
+
+        assertEquals(ApiResult.Success(false), repository.fetchOffer(firstOfferId), "not stored")
+
+        assertTrue(dao.rows.value.isEmpty())
     }
 }

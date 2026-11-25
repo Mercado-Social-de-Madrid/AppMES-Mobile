@@ -199,4 +199,16 @@
     <string name="update_downloaded">Eguneraketa deskargatuta</string>
     <string name="restart_app">Berrabiarazi</string>
     <string name="close_new_version_notice">Bertsio berriaren abisua itxi</string>
+
+    <!-- Push notifications (U17): the legacy dialog, the permission rationale and the notification channel. -->
+    <string name="mes_news">MESen albistea</string>
+    <string name="new_offer">Eskaintza berria</string>
+    <string name="new_offer_by">Eskaintza berria %1$s(e)tik</string>
+    <string name="see_full_news">Albiste osoa ikusi</string>
+    <string name="see_full_offer">Eskaintza osoa ikusi</string>
+    <string name="close">Itxi</string>
+    <string name="notifications_permission">Jakinarazpenen baimena</string>
+    <string name="notifications_permission_rationale_msg">Android bertsio 13tik aurrera, erabiltzaileak jasotako jakinarazpenak aukeratzeko aukera du. Merkatu Sozialeko albisteen berri izan nahi baduzu, onartu baimena ;)</string>
+    <string name="channel_news_offers_name">Albisteak eta eskaintzak</string>
+    <string name="channel_news_offers_description">Merkatu Sozialeko albiste eta eskaintza berrien abisuak</string>
 </resources>

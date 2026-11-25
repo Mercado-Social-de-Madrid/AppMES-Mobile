@@ -28,6 +28,7 @@ import net.mercadosocial.moneda.util.SecureStorage
 import org.koin.android.ext.koin.androidContext
 import net.mercadosocial.moneda.features.profile.domain.AndroidImageProcessor
 import net.mercadosocial.moneda.features.profile.domain.ImageProcessor
+import net.mercadosocial.moneda.features.push.data.AndroidPushSetup
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
@@ -57,6 +58,8 @@ actual val platformModule: Module = module {
             context = androidContext(),
         )
     }
+    // Push notifications (U17): run by MesApp after Koin, with the app's notification icon and colour.
+    single { AndroidPushSetup(context = androidContext(), pushService = get(), appConfig = get()) }
     single {
         val legacyPrefsName = "${androidContext().packageName}_preferences"   // legacy default SharedPreferences
         LegacyDataMigration(

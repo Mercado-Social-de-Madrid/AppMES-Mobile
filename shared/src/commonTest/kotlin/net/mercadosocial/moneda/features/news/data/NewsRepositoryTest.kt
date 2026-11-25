@@ -12,6 +12,8 @@ import net.mercadosocial.moneda.testutil.TestEnvironment
 import net.mercadosocial.moneda.testutil.respondJson
 import net.mercadosocial.moneda.testutil.testApiEndpoint
 import net.mercadosocial.moneda.testutil.TEST_BASE_URL
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -100,5 +102,46 @@ class NewsRepositoryTest {
             repository.deleteAll()
             assertNull(awaitItem())
         }
+    }
+
+    /** The detail endpoint returns one list item (`ReadOnlyModelViewSet` retrieve). */
+    private val oneItem = Json.parseToJsonElement(NEWS_JSON).jsonArray.first { it.toString().contains("\"id\":\"96\"") }.toString()
+
+    @Test
+    fun fetchingOneItemStoresItWhereTheDetailObservesIt() = runTest {
+        nodesRepository.selectNode(madrid)
+        env.handler = { respondJson(oneItem) }
+
+        repository.observeNews("96").test {
+            assertNull(awaitItem())
+
+            assertEquals(ApiResult.Success(true), repository.fetchNews("96"))
+
+            assertEquals("MESticio de invierno: reserva el 10 de diciembre", awaitItem()?.title)
+        }
+        assertEquals("${TEST_BASE_URL}api/v2/nodes/2/news/96/", env.requests.single().url.toString())
+    }
+
+    @Test
+    fun fetchingAnItemTheServerDoesNotHaveStoresNothing() = runTest {
+        nodesRepository.selectNode(madrid)
+        env.handler = { respondJson("""{"detail": "No encontrado."}""", HttpStatusCode.NotFound) }
+
+        assertIs<ApiResult.Error>(repository.fetchNews("999"))
+
+        assertTrue(dao.rows.value.isEmpty())
+    }
+
+    @Test
+    fun aFetchedItemForAPreviousNodeIsDiscarded() = runTest {
+        nodesRepository.selectNode(madrid)
+        env.handler = {
+            nodesRepository.selectNode(navarra)
+            respondJson(oneItem)
+        }
+
+        assertEquals(ApiResult.Success(false), repository.fetchNews("96"), "not stored")
+
+        assertTrue(dao.rows.value.isEmpty())
     }
 }

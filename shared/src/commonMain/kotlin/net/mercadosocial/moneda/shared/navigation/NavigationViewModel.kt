@@ -15,6 +15,8 @@ import net.mercadosocial.moneda.features.nodes.data.NodesRepository
 import net.mercadosocial.moneda.features.nodes.domain.ChangeNodeUseCase
 import net.mercadosocial.moneda.features.nodes.domain.Node
 import net.mercadosocial.moneda.features.onboarding.data.OnboardingLocalDS
+import net.mercadosocial.moneda.features.push.ui.detailRoute
+import net.mercadosocial.moneda.shared.push.PushEventsHolder
 import net.mercadosocial.moneda.features.sync.domain.RefreshAllDataUseCase
 import net.mercadosocial.moneda.util.LanguageProvider
 
@@ -28,6 +30,7 @@ class NavigationViewModel(
     private val languageProvider: LanguageProvider,
     private val apiEndpoint: ApiEndpoint,
     private val onboardingLocalDS: OnboardingLocalDS,
+    private val pushEventsHolder: PushEventsHolder,
 ) : ViewModel() {
 
     /**
@@ -46,6 +49,10 @@ class NavigationViewModel(
         data object None : UiAction
         data object SessionExpired : UiAction
         data class OpenDeepLink(val routes: List<Routes>) : UiAction
+        /** A push received with the app open (U17): its dialog over the current screen, replacing a push dialog. */
+        data class ShowPushDialog(val route: Routes.PushDialog) : UiAction
+        /** A tapped notification (U17): the item's detail over the current screen, as the legacy app opened it. */
+        data class OpenOnTop(val route: Routes) : UiAction
     }
 
     init {
@@ -70,6 +77,24 @@ class NavigationViewModel(
                 deepLinkHolder.consume(url)
             }
         }
+        // Pushes need a node: during the onboarding or node selection they are only consumed (spec `push-notifications`).
+        viewModelScope.launch {
+            pushEventsHolder.foreground.filterNotNull().collect { push ->
+                if (baseRoute() == Routes.Home) _action.value = UiAction.ShowPushDialog(Routes.PushDialog(push))
+                pushEventsHolder.consumeForeground(push)
+            }
+        }
+        viewModelScope.launch {
+            pushEventsHolder.opened.filterNotNull().collect { target ->
+                if (baseRoute() == Routes.Home) _action.value = UiAction.OpenOnTop(target.detailRoute())
+                pushEventsHolder.consumeOpened(target)
+            }
+        }
+    }
+
+    /** From `Navigation`'s `LifecycleStartEffect`: a push received while the UI is stopped is a notification (D5). */
+    fun onUiStarted(started: Boolean) {
+        pushEventsHolder.uiStarted = started
     }
 
     /** Lives as long as the app's navigation, so the sync outlives the node-selection screen. */

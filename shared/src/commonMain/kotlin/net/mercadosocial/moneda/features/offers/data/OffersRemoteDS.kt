@@ -16,6 +16,10 @@ class OffersRemoteDS(private val client: HttpClient) {
         safeRequest {
             client.get(nodePath(nodeId, "offers/")) { parameter("limit", 100) }
         }
+
+    /** One offer, for a detail opened before the next sync stored it (a push, U17). The server wants the slash. */
+    suspend fun getOffer(nodeId: Long, id: String): ApiResult<OfferResponse> =
+        safeRequest { client.get(nodePath(nodeId, "offers/$id/")) }
 }
 
 /** `nodes/{n}/offers/` item. The `*_es` / `*_eu` copies and `begin_date` are not read (design D1). */

@@ -29,6 +29,8 @@ import net.mercadosocial.moneda.features.onboarding.data.OnboardingLocalDS
  *   then removed, whatever its value.
  * - `shared_intro_seen_3` → `true` marks the onboarding as completed in [OnboardingLocalDS] (U15); the key is then
  *   removed, whatever its value.
+ * - `shared_token_firebase_sent`, `shared_force_send_token_fcm_device`, `multilang_topics_updated` → dropped (U17):
+ *   the token is never sent to the server, and `PushTopicsSync` does its own one-off topic cleanup.
  * - Other legacy keys are left untouched until the feature that owns them is migrated.
  */
 class LegacyDataMigration(
@@ -57,6 +59,10 @@ class LegacyDataMigration(
         const val LEGACY_MEMBER_CARD_INTRO_SEEN = "net.mercadosocial.moneda.member_card_intro_seen"
         /** Legacy first-launch intro flag (boolean, `App.SHARED_INTRO_SEEN`). */
         const val LEGACY_INTRO_SEEN = "net.mercadosocial.moneda.shared_intro_seen_3"
+        /** Legacy push flags (booleans, `App.SHARED_TOKEN_FIREBASE_SENT` and friends), dropped (U17). */
+        const val LEGACY_TOKEN_FIREBASE_SENT = "net.mercadosocial.moneda.shared_token_firebase_sent"
+        const val LEGACY_FORCE_SEND_TOKEN = "net.mercadosocial.moneda.shared_force_send_token_fcm_device"
+        const val LEGACY_MULTILANG_TOPICS_UPDATED = "net.mercadosocial.moneda.multilang_topics_updated"
     }
 
     fun migrate() {
@@ -68,6 +74,9 @@ class LegacyDataMigration(
         legacyPrefs.remove(LEGACY_CATEGORIES_SAVED)
         legacyPrefs.remove(LEGACY_ENTITIES_CACHE)
         legacyPrefs.remove(LEGACY_LAST_VERSION_NOTIFIED)
+        legacyPrefs.remove(LEGACY_TOKEN_FIREBASE_SENT)
+        legacyPrefs.remove(LEGACY_FORCE_SEND_TOKEN)
+        legacyPrefs.remove(LEGACY_MULTILANG_TOPICS_UPDATED)
     }
 
     private fun migrateCurrentNode() {

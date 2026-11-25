@@ -3,6 +3,8 @@ package net.mercadosocial.moneda
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import com.russhwolf.settings.Settings
+import kotlinx.coroutines.CoroutineScope
+import net.mercadosocial.moneda.features.push.domain.PushTopicsSync
 import net.mercadosocial.moneda.migration.LegacyDataMigration
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.module
@@ -29,6 +31,7 @@ class KoinGraphTest {
             injections = injectedParameters(
                 definition<AppConfig>(Boolean::class),
                 definition<LegacyDataMigration>(Settings::class),
+                definition<PushTopicsSync>(CoroutineScope::class),
             ),
         )
     }

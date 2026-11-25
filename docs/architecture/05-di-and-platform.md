@@ -269,6 +269,19 @@ actual val platformModule = module {
 - A feature's own platform service lives in its feature (`features/profile/domain/ImageProcessor.kt`,
   `ImageProcessor.android.kt` / `.ios.kt`), bound in both `platformModule`s like the app-wide ones.
 
+### A library with a common API: push notifications (U17)
+
+When a platform library already exposes a common Kotlin API (KMPNotifier), the domain interface (`PushService`) is
+implemented once in `commonMain` (`features/push/data/KmpNotifierPushService`), bound in `dataModule`, and only the
+library's **initialisation** is per platform, run by the entry points: `AndroidPushSetup` (androidMain, bound in the
+Android `platformModule`, started by `MesApp`: the notification channel, then `KMPNotifier.initialize`, then the
+service's listeners) and `initPush()` (iosMain, called from the Swift `AppDelegate`). The implementation must fail
+softly before initialisation (tests and iOS run without it). Its events go to a holder (`PushEventsHolder`, like
+`DeepLinkHolder`) consumed by `NavigationViewModel` with compare-and-clear. Work that must never block a sync and may
+wait a long time offline (Firebase topic calls) runs in an injected app-wide `CoroutineScope`
+(`SupervisorJob() + Dispatchers.Default`, a lambda definition exempted in `KoinGraphTest` with
+`definition<PushTopicsSync>(CoroutineScope::class)`), one call at a time behind a `Mutex`.
+
 ### When `expect`/`actual` is still used
 
 - `expect object AppDatabaseConstructor`, because Room generates the actuals.
@@ -301,7 +314,8 @@ class MesApp : Application() {
         }.koin
         koin.get<LegacyDataMigration>().migrate()      // before any screen reads migrated values
         koin.get<CurrentActivityHolder>().register(this)   // the Activity for Play's in-app update flows (U18)
-        // optional: NotifierManager.initialize(...), Measure.init(...)
+        koin.get<AndroidPushSetup>().start(R.drawable.ic_notification, R.color.notification_color)   // push (U17)
+        // optional: Measure.init(...)
     }
 }
 
@@ -312,13 +326,17 @@ class MainActivity : AppCompatActivity() {               // AppCompat applies th
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) intent?.dataString?.let(deepLinkHolder::onDeepLink)   // not again on rotation
+        if (savedInstanceState == null) {                                       // not again on rotation
+            intent?.dataString?.let(deepLinkHolder::onDeepLink)
+            KMPNotifier.onCreateOrOnNewIntent(intent)                          // a tapped notification (U17)
+        }
         setContent { App() }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent.dataString?.let(deepLinkHolder::onDeepLink)
+        KMPNotifier.onCreateOrOnNewIntent(intent)
     }
 }
 ```
