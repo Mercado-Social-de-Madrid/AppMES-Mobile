@@ -1,35 +1,148 @@
-This is a Kotlin Multiplatform project targeting Android, iOS.
+# MES Mobile App
 
-* [/iosApp](./iosApp/iosApp) contains an iOS application. Even if you’re sharing your UI with Compose Multiplatform,
-  you need this entry point for your iOS app. This is also where you should add SwiftUI code for your project.
+Mobile app of the **Mercado Social** network of the Social and Solidarity Economy, for Android and
+iOS. Members and provider entities use it to browse the network's entities (list, map, category
+filters, semantic search, social-balance badge), read news and offers, show their digital member
+card (QR) to get discounts, manage their profile and send invitations. All content is scoped to a
+territorial node (Madrid, Euskadi…), in Spanish and Basque.
 
-* [/shared](./shared/src) is for code that will be shared across your Compose Multiplatform applications.
-  It contains several subfolders:
-  - [commonMain](./shared/src/commonMain/kotlin) is for code that’s common for all targets.
-  - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-    For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-    the [iosMain](./shared/src/iosMain/kotlin) folder would be the right place for such calls.
-    Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./shared/src/jvmMain/kotlin)
-    folder is the appropriate location.
+It is a Kotlin Multiplatform (KMP) app with Compose Multiplatform UI, and an **incremental
+migration** of the legacy Java Android app
+([`Mercado-Social-de-Madrid/AppMES-Android`](https://github.com/Mercado-Social-de-Madrid/AppMES-Android)).
 
-### Running the apps
+## Status
 
-Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and options:
+The app is being migrated feature by feature from the legacy Java app. The migration phases, the status
+of each feature unit and the pending checks (such as the first iOS build on a Mac) are tracked in
+[`docs/plan.md`](./docs/plan.md).
 
-- Android app: `./gradlew :androidApp:assembleDebug`
-- iOS app: open the [/iosApp](./iosApp) directory in Xcode and run it from there.
+## Requirements
 
-### Running tests
+- **JDK 17** or newer to run Gradle and AGP 9 (bytecode targets Java 11).
+- **Android SDK** with platform 37 (`compileSdk`/`targetSdk` 37, `minSdk` 24).
+- **macOS with Xcode** for the iOS app and the iOS tests.
+- Gradle comes with the wrapper (`./gradlew`, Gradle 9.6.0). Don't install it separately.
 
-Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
+## Project structure
 
-- Android tests: `./gradlew :shared:testAndroidHostTest`
-- iOS tests: `./gradlew :shared:iosSimulatorArm64Test`
+| Path | Role |
+|---|---|
+| [`shared/`](./shared/src) | KMP library with **all** app code: `commonMain`, `androidMain`, `iosMain`, and tests in `commonTest`, `androidHostTest`, `iosTest` |
+| [`androidApp/`](./androidApp) | Android entry point only: `Application`, `MainActivity`, manifest, launcher resources |
+| [`iosApp/`](./iosApp) | Xcode project. The Swift entry point calls `MainViewController()` from the `Shared` static framework |
+| [`docs/architecture/`](./docs/architecture/README.md) | Binding architecture spec (01–08; 07 is the golden feature to copy) |
+| [`docs/plan.md`](./docs/plan.md) | Migration plan and phase status |
+| [`gradle/libs.versions.toml`](./gradle/libs.versions.toml) | The only place for dependency versions |
+| [`custom-specboot/`](./custom-specboot/README.md) | SDD harness: standards, agents, OpenSpec specs and changes |
 
----
+Inside `:shared`, code is organised by feature under `net.mercadosocial.moneda`:
 
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…
----
+```
+features/<feature>/data     RemoteDS + DTOs, Dao + Entity, CacheDS, mappers, Repository
+features/<feature>/domain   domain models and use cases
+features/<feature>/ui       ViewModels and Compose screens
+api/  database/  di.kt  shared/ui/  shared/navigation/  theme/  util/
+```
+
+The package name always equals the folder path. `commonMain` never imports `android.*`, `java.*` or
+`platform.*`.
+
+## Architecture
+
+The architecture is a normalized version of the Festiverso KMP project, and
+[`docs/architecture/`](./docs/architecture/README.md) is **binding**. Read it before writing code. In short:
+
+- **Data**: Ktor `RemoteDS` calls go through `safeRequest {}` and return `ApiResult<T>`.
+  Repositories sync network data into Room or Settings and never throw on API errors.
+- **Domain**: plain domain models and use cases.
+- **Presentation**: each ViewModel exposes one `state: StateFlow<UiState>` (plus an optional `action`).
+  Screens take `koinViewModel()` and callbacks, never the navigation back stack. Material 3 only, and
+  strings come from `composeResources` (es + eu).
+- **DI**: constructor injection with Koin. Platform services are interfaces bound in `platformModule`.
+
+The root [`CLAUDE.md`](./CLAUDE.md) lists the hard rules.
+
+## Tech stack
+
+| | Current (template) | Planned core stack |
+|---|---|---|
+| Language / build | Kotlin 2.4.20, AGP 9.4.1, Gradle 9.6.0 | — |
+| UI | Compose Multiplatform 1.12.1, Material 3 | Navigation 3, Coil 3 |
+| Data | — | Ktor + kotlinx-serialization, Room 3 (KSP) + sqlite-bundled, multiplatform-settings, kotlinx-datetime |
+| DI / logging | — | Koin, Kermit |
+
+The full list, including the "approved when needed" catalog, is in
+[`docs/architecture/01-project-structure.md`](./docs/architecture/01-project-structure.md).
+Libraries outside that catalog need a team decision before they are added.
+
+## Configuration and secrets
+
+API base URLs, the Google Maps API key, `google-services.json` and the iOS service configuration
+live in **git-ignored** files, each with a committed template. Templates are added together with the feature that first needs
+each file. Never commit these files and never
+copy their values into docs, issues or logs.
+
+| File (git-ignored) | Template | Contents |
+|---|---|---|
+| `instance.properties` (repository root) | `instance.properties.template` | `baseUrl` of the server the app talks to, `publicUrl` of the instance's public site (member card QR codes, App Links), and `mapStyleUrl`, the https URL of the entities map's MapLibre style (no API key). Gradle generates `InstanceConfig` and the manifest's App Link host from it |
+| `androidApp/google-services.json` | none (downloaded from the Firebase console) | The instance's Firebase project for push notifications (U17): Android apps `net.mercadosocial.moneda` (and `.debug` if used). The `com.google.gms.google-services` plugin reads it |
+
+```bash
+cp instance.properties.template instance.properties   # then fill in baseUrl, publicUrl and mapStyleUrl
+```
+
+`google-services.json` has no template: it is generated by the Firebase console (Project settings → Your apps →
+the Android app → `google-services.json`), so a template would hold nothing worth copying. The Mercado Social
+instance's file comes from the legacy app's Firebase project (`app-mes`); a fork creates its own Firebase project
+and puts its file at `androidApp/google-services.json`. Without it the build stops with the google-services
+plugin's message, which names the missing file. Debug builds use the same Firebase project as releases, so never
+send test pushes to a topic: send them from the console to one device token (debug builds log it).
+
+Checkouts from before the member check (U12) had `shared/src/.../InstanceConfig.kt`: copy its two values into
+`instance.properties` and delete it (the build fails while both exist).
+
+## Build, run and test
+
+```bash
+./gradlew :androidApp:assembleDebug        # build the Android app
+./gradlew :androidApp:installDebug         # install on a running emulator/device
+./gradlew :shared:testAndroidHostTest      # shared tests on the JVM
+./gradlew :shared:iosSimulatorArm64Test    # shared tests on the iOS simulator (macOS only)
+
+# Architecture check: must print nothing
+grep -rnE "^import (android|java|platform)\." shared/src/commonMain
+```
+
+iOS app: open [`iosApp/`](./iosApp) in Xcode and run it from there.
+
+Tests use `kotlin-test` in `commonTest` with hand-written fakes. Behavior ported from the legacy app
+is pinned with characterization tests. **UI changes** are checked on an Android emulator, and on the
+iOS simulator when the change targets iOS, and the record says what was checked. The browser-based
+`/ui-verify` skill doesn't apply to this native app.
+
+## Related repositories
+
+These repositories are **read-only references**. Nothing from this project is ever written to them.
+
+- **Legacy Android app**: [`Mercado-Social-de-Madrid/AppMES-Android`](https://github.com/Mercado-Social-de-Madrid/AppMES-Android)
+  (Java, MVP, Retrofit + RxJava 1). It is the behavioral reference for the migration.
+- **Festiverso**: `simbiotica-coop/festiverso/festiverso-mobile` on GitLab. It is the KMP project
+  whose architecture was normalized into `docs/architecture/`.
+
+## Contributing
+
+Git and platform conventions (branch naming, commit format, PR format) are in
+[`custom-specboot/docs/project-standards.md`](./custom-specboot/docs/project-standards.md) → *Git & Platform*.
+The project invariants and the points still pending team agreement are in the same file. Code and
+docs are written in English.
+
+The repository has no remote yet. GitHub is the chosen platform, but the organisation and repository
+name haven't been set.
+
+## License
+
+Not defined yet. This is pending team agreement (see `project-standards.md` → *Pending team agreement*).
+
 
 ## Spec-Driven Development (SDD)
 
@@ -55,7 +168,7 @@ openspec init                   # regenerates the OpenSpec slash commands
 > **Troubleshooting:** if `npm install -g` fails with `EACCES`, that machine's npm points at a root-owned
 > system prefix (`/usr/lib/node_modules`). Move the global prefix into `$HOME`
 > (`npm config set prefix ~/.npm-global`, then add `~/.npm-global/bin` to `PATH` in your shell rc),
-> or install Node through nvm. `npx` is **not** a workaround, because the `/opsx:*` commands call the
+> or install Node through nvm. `npx` is **not** a workaround, because the `openspec-*` skills call the
 > `openspec` binary (`status`, `instructions`, `store`, `list`, `archive`, `new`), so it must be on `PATH`.
 > See `custom-specboot/README.md` § "Paso 2" for the full note.
 
@@ -63,7 +176,7 @@ openspec init                   # regenerates the OpenSpec slash commands
 
 Once you've run the block above, open the project in your AI tool. The standards in `custom-specboot/docs/`
 and the hard rules in [`CLAUDE.md`](./CLAUDE.md) load automatically. To start a feature, use
-`/opsx:propose "<feature>"`, then `/opsx:apply` and `/opsx:archive`.
+`/openspec-propose "<feature>"`, then `/openspec-apply-change` and `/openspec-archive-change`.
 
 ### If you do NOT use agentic AI
 
