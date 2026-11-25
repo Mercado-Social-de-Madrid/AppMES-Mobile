@@ -91,6 +91,7 @@ Fonts are in `composeResources/font/`; their licences (Apache 2.0, SIL OFL 1.1) 
 | `colorPrimaryDark` status bar | `StatusBarStrip` (drawn above every toolbar and on toolbar-less screens; `MainActivity` sets white status-bar icons and a black navigation bar) |
 | `row_mes_item` (`bg_logo_mes_green` blob: the text plus 10 dp, at least the nine-patch's 145 × 48 dp) | `NodeButton` |
 | Toasty | `UserMessage.kind` + `MesSnackbarHost` |
+| `SimpleAppUpdateView` (`view_update_app` of `com.triskelapps:simpleappupdate`: `TextBase.Purple` message on `green_light`, bold caps black action, black `ic_close`) | `AppUpdateBannerContent` (`features/appupdate/ui`): the 50 dp legacy row with 48 dp targets (a `TextButton` with 5 dp padding, an `IconButton`), a polite live region (U18) |
 | Google Maps' default info window (title only) | `MarkerBubble` (`features/entities/ui/EntitiesMapView.kt`): white, 2 dp corners and elevation, a 12 × 6 dp tail, the name in the system font bold 15 sp black, a button |
 
 ### Icons
@@ -136,6 +137,13 @@ in, then 24 dp, then the name in the system font 18 sp `#212121`. "Castellano" a
 languages. Measured on the Android 11 phone, the edges match to the pixel. The drawer item "Cambiar idioma" follows
 "Cambiar Mercado Social". After a change, Android recreates the activity: the screen, the tab and the session are kept.
 iOS rebuilds the UI on the home screen and returns to "Entidades" (`migrate-language-picker` design D5).
+
+**Update banner** (`activity_main`'s `SimpleAppUpdateView`, U18). Inside the drawer's content, above the tab and the
+bottom bar, so the open drawer covers it: `HomeLayout`'s `updateBanner` slot. `GreenLight`, 5 dp in from the start; the
+message (`bodyMedium` `Purple`, 10 dp from the top and bottom as the legacy padding) takes the free width and wraps; then
+"ACTUALIZAR" (system font 14 sp bold black, 5 dp padding) and, 23 dp after the text, the 24 dp black close icon. 50 dp
+high, as the legacy row (10 + 30 + 10). Downloaded (Android flexible update): "Actualización descargada" / "REINICIAR".
+Measured on the Android 11 phone: the row is 50 dp, the Basque texts fit on one line.
 
 **Bottom bar** (`BottomNavigationView`). A plain 56 dp row on `GreenLight`, no indicator: purple selected (14 sp
 bold), `TabUnselectedReadable` unselected (12 sp); the member-card icon always purple.
@@ -258,6 +266,10 @@ Made without asking because they keep the look (contrast computed with the WCAG 
 | The intro's node list scrolled inside a 350 dp box and clipped its last node above "¡Comenzar!" | The whole page scrolls; every node is visible (U15) |
 | "Select a market" as a plain toast | The neutral legacy message (`MesSnackbarHost`, U15) |
 | The first-launch node page was drawn on `GreyInfo` (U1 / `ui-legacy-parity`) | The green gradient of `activity_intro` (U15) |
+| The update banner's action (29 dp) and close icon (30 dp) were below the 48 dp touch target | Both 48 dp; the row keeps its legacy 50 dp (1 dp around the targets, the message keeps its 10 dp), so the icon is 12 dp from the screen edge instead of 8 (U18) |
+| The update banner was in English for Basque users (the library had es/en only) | Basque texts (U18; native review pending, plan item 5) |
+| The update banner appeared silently for screen readers, and its close icon had no label | Polite live region; the icon reads "Cerrar el aviso de nueva versión" (U18) |
+| The closed update banner came back on every start | Closing remembers the store version; it comes back only for another version (inventory §7.6.7, spec `app-update`) |
 | The language dialog had no title, so a screen reader announced only its rows | The same untitled look, announced as "Cambiar idioma" (`paneTitle`); each row is a radio button in a selectable group (U16) |
 
 ## Capturing the legacy app

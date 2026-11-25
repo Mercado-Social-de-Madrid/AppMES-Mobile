@@ -36,6 +36,7 @@ moko-permissions = "0.20.1"
 maplibre-compose = "0.20.0"
 turbine = "1.2.1"
 konsist = "0.18.1"
+play-appUpdate = "2.1.0"
 
 [libraries]
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
@@ -104,6 +105,7 @@ maplibre-compose = { module = "org.maplibre.compose:maplibre-compose", version.r
 maplibre-compose-runtimeOpenglAndroid = { module = "org.maplibre.compose:maplibre-compose-runtime-opengl-android", version.ref = "maplibre-compose" }
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
 konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }
+play-appUpdate-ktx = { module = "com.google.android.play:app-update-ktx", version.ref = "play-appUpdate" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

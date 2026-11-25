@@ -2,6 +2,9 @@ package net.mercadosocial.moneda
 
 import io.ktor.client.HttpClient
 import kotlinx.serialization.json.Json
+import net.mercadosocial.moneda.features.appupdate.data.AppUpdateLocalDS
+import net.mercadosocial.moneda.features.appupdate.data.AppUpdateRepository
+import net.mercadosocial.moneda.features.appupdate.ui.AppUpdateViewModel
 import net.mercadosocial.moneda.features.auth.data.AuthRemoteDS
 import net.mercadosocial.moneda.features.auth.data.AuthRepository
 import net.mercadosocial.moneda.features.auth.data.SessionCacheDS
@@ -93,6 +96,10 @@ val dataModule = module {
         )
     }
 
+    // --- appupdate ---
+    singleOf(::AppUpdateLocalDS)
+    singleOf(::AppUpdateRepository)
+
     // --- auth ---
     singleOf(::AuthRemoteDS)
     singleOf(::SessionCacheDS)
@@ -152,6 +159,7 @@ val dataModule = module {
 val viewModelsModule = module {
     viewModelOf(::NavigationViewModel)
     viewModelOf(::HomeViewModel)
+    viewModelOf(::AppUpdateViewModel)
     viewModelOf(::MemberCardViewModel)
     // Two String parameters: taken by position, not by type.
     viewModel { (city: String, memberId: String) -> MemberCheckViewModel(city, memberId, get(), get()) }

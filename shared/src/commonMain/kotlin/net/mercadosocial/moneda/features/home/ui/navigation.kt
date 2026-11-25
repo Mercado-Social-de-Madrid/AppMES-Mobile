@@ -3,6 +3,7 @@ package net.mercadosocial.moneda.features.home.ui
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
+import net.mercadosocial.moneda.features.appupdate.ui.AppUpdateBanner
 import net.mercadosocial.moneda.features.nodes.domain.Node
 import net.mercadosocial.moneda.shared.navigation.Routes
 
@@ -24,6 +25,7 @@ fun EntryProviderScope<NavKey>.homeEntries(
             onMemberIdClick = { city -> backStack.add(Routes.MemberIdEntry(city)) },
             onNodeSelected = onNodeSelected,
             onLanguageSelected = onLanguageSelected,
+            updateBanner = { AppUpdateBanner() },
         )
     }
 }

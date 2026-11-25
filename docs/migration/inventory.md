@@ -49,7 +49,7 @@ U13 (invitations) and U14 (fediverse) were removed from the product and are list
 | U15 | Onboarding | `IntroActivity`, `IntroItemFragment`, `IntroLastItemFragment`, `IntroTransformer` | none | Six slides (`intro.xml`, es + eu) shown until completed once | ✅ `migrate-onboarding` (2026-11-24, Android, checked on a phone; iOS compiles, pending a Mac). A 7-page pager on the green gradient (cross-fading cards, logo on slides 2–6, next button), its last page the node choice: a tap highlights, "¡Comenzar!" confirms ("Selecciona el mercado al que quieres acceder" with none); shown until completed, the legacy `shared_intro_seen_3` migrated; intro seen but no node → the last page alone. **Deliberate differences:** back goes to the previous page and leaves the app on the first slide (the legacy intro ignored it); the stored node is highlighted (the legacy pre-selection lost a race); the node list scrolls with the page instead of clipping its last node; the message is the neutral legacy snackbar; first-launch node selection moved from `GreyInfo` to the intro's green gradient |
 | U16 | In-app language picker | `MainActivity.showChangeLanguagePicker` | — | es / eu; on change: clear content caches, move push topics, apply the locale | ✅ `migrate-language-picker` (2026-11-24, Android 11 phone and Android 15 emulator; iOS compiles, pending a Mac). The drawer's "Cambiar idioma" opens the legacy untitled single-choice dialog (measured, the same to the pixel). A new language is set through `LanguageProvider.setLanguage` and synced at once by `NavigationViewModel.onLanguageSelected` (the scope change deletes the old language's content first); the current one changes nothing. Android: `MainActivity` is an `AppCompatActivity` with `autoStoreLocales`, so AppCompat keeps the choice below 13 (the same file as the legacy app), and `LocaleManager` on 13+. Deliberate differences: the app is listed in Android 13+'s per-app language setting (`locales_config.xml`, user decision); with no choice made, a phone in Basque gives a Basque app, texts and content (the legacy app showed Basque texts with Spanish content; user decision, as on iOS); the dialog is announced as "Cambiar idioma" with radio rows; iOS stores `AppleLanguages` and rebuilds the UI on the home screen (user decision). Push topics move with the language in U17 |
 | U17 | Push notifications | `MyFirebaseMessagingService`, `BaseActivity.processNotification`, `Notification`, `App.updateFirebaseTopics*` | FCM topics | Topics `<shortname>_news_<lang>` and `<shortname>_offers_<lang>`, lang = content language; moved on node or language change. Data payload: `type` (`news`/`offers`), `id`, `title`, `message`, `proveedora` (offers), `event=notification`. Foreground → dialog with "see more"; background → system notification on channel `channel_payments_notifs` that opens the detail. The FCM token is **never sent to the server** (topics only) | ⬜ |
-| U18 | App update notice | replaces `SimpleAppUpdate` (App, `activity_main`) | Play in-app updates; iTunes lookup | Banner "new version available" on Android and iOS, ported from Festiverso with the improvements in 7.6. No periodic background check | ⬜ |
+| U18 | App update notice | replaces `SimpleAppUpdate` (App, `activity_main`) | Play in-app updates; iTunes lookup | Banner "new version available" on Android and iOS, ported from Festiverso with the improvements in 7.6. No periodic background check | ✅ `migrate-app-update` (2026-11-25, Android 11 phone; Play flows tested with `FakeAppUpdateManager`, the real ones wait for the internal testing track; iOS compiles, pending a Mac and a published app). The legacy banner's place (below the toolbar, covered by the drawer) and look, 50 dp high, from `AppUpdateBanner` in `HomeLayout`'s `updateBanner` slot; one store check per process (`AppUpdateRepository`), none in debug builds or installs not from Play. **Deliberate differences:** closing remembers the store version (the legacy banner came back on every start); Android uses the flexible flow ("Actualización descargada" / "REINICIAR") and the immediate one only for a release with priority ≥ 4 (the legacy app: immediate, else the store page); Basque texts (the library had es/en); 48 dp targets, a polite live region and a close label; an iOS banner (App Store lookup in the device's region). No background check, notification or notification permission |
 
 ### UI parity (`ui-legacy-parity`, 2026-11-23)
 
@@ -138,7 +138,7 @@ approved KMP library.
 | Open mail / web | `Intent.ACTION_SENDTO` / `ACTION_VIEW` | U1, U4, U7 | `LocalUriHandler` with `mailto:` / `https:`; the mail app's inbox through `MailAppLauncher` (U7) |
 | Web content | WebView with JavaScript | U1 | In-app browser as Compose's `UriHandler` (`rememberAppUriHandler`, 7.4) ✅ |
 | Per-app language | `AppCompatDelegate.setApplicationLocales` + `autoStoreLocales` | U16 ✅ | `LanguageProvider.setLanguage`: AppCompat below 13 (`MainActivity` is an `AppCompatActivity`), `LocaleManager` on 13+, `AppleLanguages` on iOS; see 5.3 |
-| App update | WorkManager-based periodic check | U18 | `AppUpdateChecker` (7.6) |
+| App update | WorkManager-based periodic check | U18 ✅ | `AppUpdateChecker` (`features/appupdate/domain`): `AndroidAppUpdateChecker` (Play `app-update-ktx`, the activity from `CurrentActivityHolder`), `IosAppUpdateChecker` (the App Store lookup over its own client); no periodic check |
 | Crash reporting | Crashlytics (enabled in release only) | — | 7.7 |
 
 ## 4. Dependency order
@@ -160,7 +160,7 @@ flowchart LR
     U11 --> U12[U12 Member check ✅]
     U1 --> U15[U15 Onboarding ✅]
     U1 --> U16[U16 Language picker ✅]
-    U1 --> U18[U18 App update notice]
+    U1 --> U18[U18 App update notice ✅]
     U6 --> U17[U17 Push]
 ```
 
@@ -190,10 +190,12 @@ Proposed order (each step usable on its own):
 10. ✅ **U15 Onboarding** (2026-11-24): the legacy intro pager, the choose-then-confirm node page, the
    `shared_intro_seen_3` migration.
 11. ✅ **U16 Language picker** (2026-11-24): the drawer item and the legacy dialog, the immediate resync,
-   AppCompat's storage kept (5.3), the Android 13+ locale config. Next: **U18 App update notice**.
-12. **U17 Push** last among features: it needs the news and offer detail routes and deep links, opens an
+   AppCompat's storage kept (5.3), the Android 13+ locale config.
+12. ✅ **U18 App update notice** (2026-11-25): the home banner, Play in-app updates (flexible, immediate for high
+   priority, the store page), the App Store lookup, dismissal per version. Next: **U17 Push**.
+13. **U17 Push** last among features: it needs the news and offer detail routes and deep links, opens an
    offer by id (`offers/{id}`) and asks for the notification permission (moved from U6).
-13. Crash reporting before the first release (7.7).
+14. Crash reporting before the first release (7.7).
 
 ## 5. Data compatibility
 
@@ -213,6 +215,7 @@ Prefix `P` = `net.mercadosocial.moneda.`. Every key is either migrated or delibe
 | `P` + `shared_intro_seen_3` | bool | ✅ Migrated by `LegacyDataMigration`: `true` → `onboarding_completed` (`OnboardingLocalDS`), so the onboarding is not shown again; the key is removed whatever its value (a non-boolean is dropped) | U15 |
 | `P` + `member_card_intro_seen` | bool | ✅ Migrated by `LegacyDataMigration`: `true` → the app's `member_card_intro_seen` (`MemberCardLocalDS`), so the intro is not shown again; the key is removed whatever its value | U11 |
 | `last_version_changes_seen` (no prefix) | int versionCode | ✅ Dropped (removed) by `LegacyDataMigration`; the KMP app keeps `whats_new_seen_version_code` | U1 |
+| `pref_last_version_notified` (no prefix) | int, `SimpleAppUpdate`'s last notified versionCode | ✅ Dropped (removed) by `LegacyDataMigration`; the KMP app keeps its own `app_update_dismissed_version` | U18 |
 | `P` + `shared_categories_saved` | Category list JSON | ✅ Dropped (removed) by `LegacyDataMigration`; resynced into Room | U2 |
 | `P` + `shared_entities_cache` | Entity list JSON | ✅ Dropped (removed) by `LegacyDataMigration`; resynced into Room | U3 |
 | `P` + `shared_token_firebase_sent`, `P` + `shared_force_send_token_fcm_device` | bools | Drop (the token is never sent to the server) | U17 |
@@ -270,7 +273,7 @@ recorded from the live API, as in Phase 0b) for the rules below.
 | U12 | ✅ Pinned (`MemberLinkTest`, `DeepLinksTest`, `MemberCheckRepositoryTest`, `MemberCheckViewModelTest`, `MemberCheckKoinTest`, `NavigationViewModelTest`, `HomeViewModelTest`): member links (https, the public site's host, `/socia` or `/socia/…`; missing or blank `city` / `member_id` → "invalid link"; other hosts and paths, `/qr` included, not member links; the card's own code is valid); deep link → the check over home or node selection; `member_status/` request and 404 → "member id not found"; only entities check; the two ViewModel parameters by position |
 | U16 | ✅ Pinned (`NavigationViewModelTest`, `HomeViewModelTest`, `LanguageProviderTest`; on the device `AndroidLanguageProviderTest`, `LanguageDialogUiTest`, `AppDrawerUiTest`): the current language changes nothing; another one is set and synced once in it, and the resume after Android's recreation does not sync again; no node, no sync; the dialog reads the language when it opens; set then read back at once on Android 11 and 15; with no choice, a supported phone language is followed and an unsupported per-app locale gives `es` (`resolveAppLanguage`) |
 | U17 | Topic names per node and content language; move on node/language change (legacy `updateFirebaseTopicsLang`, not done by U16); payload parsing (`type`, `id`, `title`, `message`, `proveedora`) |
-| U18 | Version comparison per numeric component; dismissal remembered per store version (7.6) |
+| U18 | ✅ Pinned (`StoreVersionsTest`, `AppUpdateBannerRulesTest`, `UpdateFlowTest`, `AppStoreLookupRemoteDSTest` with a real lookup answer, `AppUpdateLocalDSTest`, `AppUpdateRepositoryTest`, `AppUpdateViewModelTest`; on the device `AndroidAppUpdateCheckerTest` with `FakeAppUpdateManager`, `CurrentActivityHolderTest`, `AppUpdateBannerUiTest`, `HomeLayoutUiTest`): versions compared part by part (`2.0` > `1.9.9`, `2.0` == `2.0.0`); the minimum iOS; one check per process, none in debug or from another installer; the dismissed version hidden, another shown; downloaded ignores the dismissal; the flow by priority and allowed types, else the store page |
 | U9 | ✅ Pinned (`ProfileImageSizeTest`, `LegacyBase64Test`, `ProfileRepositoryTest`, `ChangeProfileImageUseCaseTest`, `ProfileViewModelTest`, `AppUriHandlerTest`; on the device `ImageProcessorAndroidTest`): upright first (90° and 270° swap the sides), then 800 px wide with the ratio rounded, never enlarged; the legacy `Base64.DEFAULT` body (76-character lines, `\n` after each, checked against Android's); `PUT profile_image/` and its path; the answer stored only for the same session; the camera permission branches; the deletion e-mail (no body without a member number) |
 
 ## 7. Decisions (2026-11-20)
@@ -368,6 +371,13 @@ behind the same `QrScanner`. Checked in U12 (2026-11-24): 0.7.2 depends on the b
 APK 23 MB larger (about 5–6 MB per device from a Play app bundle).
 
 ### 7.6 App update notice: Festiverso's logic, improved
+
+✅ Done in U18 (`migrate-app-update`, 2026-11-25). Deviations from the points below: the interface is
+`check(): StoreUpdate?` / `startUpdate(update)` plus `downloadStatus`, `completeUpdate()` and `onResumed()` (D1);
+Android starts the flows with the `Task`-returning `startUpdateFlow` and the current activity, not an
+`ActivityResultLauncher` (D5); "Restart" is the banner's "REINICIAR", not a snackbar; the banner is on the home
+screen only (the legacy place) with its state in `AppUpdateViewModel` and `AppUpdateRepository`, not in
+`AppScaffold` / `NavigationViewModel` (D3).
 
 Festiverso (`util/app_update_checker/`) shows a banner on two screens: Android asks Play in-app updates
 whether an immediate update is allowed and launches the immediate flow; iOS calls

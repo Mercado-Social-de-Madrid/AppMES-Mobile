@@ -236,7 +236,8 @@ erDiagram
    `shared_user_data` (session JSON), `current_node` (Node JSON), `shared_intro_seen_3`,
    `member_card_intro_seen`, `shared_categories_saved`, `shared_entities_cache`,
    `shared_token_firebase_sent`, `shared_force_send_token_fcm_device`, `multilang_topics_updated`, plus
-   the unprefixed `last_version_changes_seen` and `shared_valid_test_code`. The migrate/drop decision per key
+   the unprefixed `last_version_changes_seen`, `shared_valid_test_code` and `pref_last_version_notified` (the
+   legacy update library's). The migrate/drop decision per key
    is in `docs/migration/inventory.md` §5.1.
    The KMP Android app ships with the same `applicationId`, so each key must be explicitly
    **migrated or deliberately dropped** (documented in the feature's change) — never silently ignored.
@@ -245,7 +246,8 @@ erDiagram
    `enabled_langs` counts as `["es"]`); `last_version_changes_seen`, `shared_categories_saved` and
    `shared_entities_cache` → dropped (removed; the first sync refills Room); `shared_user_data` → the session
    (U7); `member_card_intro_seen` → `MemberCardLocalDS` when `true` (U11); `shared_intro_seen_3` →
-   `OnboardingLocalDS` when `true` (U15). All other keys: pending, owned by the
+   `OnboardingLocalDS` when `true` (U15); `pref_last_version_notified` → dropped (removed, U18; the update banner's own
+   key is `app_update_dismissed_version`, `AppUpdateLocalDS`). All other keys: pending, owned by the
    features not yet migrated.
 5. Room schema changes always bump the version with a commented `AutoMigration`; no destructive migration.
 6. **App language** (U16) is platform state, not a Settings key: AppCompat's `autoStoreLocales` file below Android

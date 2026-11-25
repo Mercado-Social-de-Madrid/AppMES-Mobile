@@ -193,4 +193,10 @@
     <string name="select_market">Selecciona el mercado al que quieres acceder</string>
     <string name="logo_mes">Logo del mercado social</string>
     <string name="next_intro_screen">Siguiente pantalla de introducción</string>
+    <!-- App update banner (U18). Legacy SimpleAppUpdate texts; the Basque ones are new. -->
+    <string name="new_version_available">¡Nueva versión disponible!</string>
+    <string name="update_app">Actualizar</string>
+    <string name="update_downloaded">Actualización descargada</string>
+    <string name="restart_app">Reiniciar</string>
+    <string name="close_new_version_notice">Cerrar el aviso de nueva versión</string>
 </resources>

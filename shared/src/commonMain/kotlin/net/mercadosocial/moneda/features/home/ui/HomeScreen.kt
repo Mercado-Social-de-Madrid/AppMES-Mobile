@@ -128,6 +128,8 @@ fun HomeScreen(
     onNodeSelected: (Node) -> Unit,
     /** A language chosen in the drawer's language dialog; the caller changes it in an app-wide scope (design D4). */
     onLanguageSelected: (String) -> Unit,
+    /** The store's update banner (U18), between the toolbar and the tab; empty disables it. */
+    updateBanner: @Composable () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
@@ -197,6 +199,7 @@ fun HomeScreen(
         },
         bottomBar = { HomeBottomBar(tabs = state.tabs, selected = state.selectedTab, onSelect = viewModel::onTabSelected) },
         snackbarHost = { MesSnackbarHost(snackbarHostState) },
+        updateBanner = updateBanner,
     ) {
         val tabStates = rememberSaveableStateHolder()
         tabStates.SaveableStateProvider("${state.nodeId}:${state.selectedTab.name}") {   // a new node starts fresh
@@ -256,6 +259,8 @@ fun HomeLayout(
     drawerContent: @Composable () -> Unit,
     bottomBar: @Composable () -> Unit,
     snackbarHost: @Composable () -> Unit = {},
+    /** Drawn below the toolbar above the tab, inside the drawer's content so the open drawer covers it (legacy). */
+    updateBanner: @Composable () -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -283,13 +288,17 @@ fun HomeLayout(
                 modifier = Modifier.fillMaxSize().testTag(HOME_DRAWER_AREA_TAG),
                 drawerContent = drawerContent,
             ) {
-                Scaffold(
-                    bottomBar = bottomBar,
-                    snackbarHost = snackbarHost,
-                    containerColor = MesColors.GreyInfo,
-                    contentWindowInsets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal),   // the toolbar has the top
-                ) { padding ->
-                    Box(modifier = Modifier.fillMaxSize().padding(padding), content = content)
+                Column(modifier = Modifier.fillMaxSize()) {
+                    updateBanner()
+                    Scaffold(
+                        modifier = Modifier.weight(1f),
+                        bottomBar = bottomBar,
+                        snackbarHost = snackbarHost,
+                        containerColor = MesColors.GreyInfo,
+                        contentWindowInsets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal),   // the toolbar has the top
+                    ) { padding ->
+                        Box(modifier = Modifier.fillMaxSize().padding(padding), content = content)
+                    }
                 }
             }
             tab.overlay()

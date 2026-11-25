@@ -209,6 +209,7 @@ Implementations:
 | `AppInfo` | `AndroidAppInfo(context)`: `versionName` and `PackageInfoCompat.getLongVersionCode` from the package manager | `IosAppInfo`: `CFBundleShortVersionString` / `CFBundleVersion` |
 | `MapLauncher` | `AndroidMapLauncher(context)`: `ACTION_VIEW` on a `geo:` link (every maps app is offered, the default respected); `false` on `ActivityNotFoundException`, and the caller opens `openStreetMapUrl` in the in-app browser. No `<queries>` entry: it does not resolve a handler first | `IosMapLauncher`: an action sheet with Apple Maps plus Organic Maps / OsmAnd / Google Maps when `canOpenURL` finds them (schemes in `LSApplicationQueriesSchemes`); anchored to the top view controller's view for iPad |
 | `MailAppLauncher` | `AndroidMailAppLauncher(context)`: `ACTION_MAIN` + `CATEGORY_APP_EMAIL` (the mail app's inbox, after a password reset); `false` on `ActivityNotFoundException`, and the caller shows "no app can open the link". No `<queries>` entry | `IosMailAppLauncher`: `message://` (Apple Mail) after `canOpenURL` (`message` in `LSApplicationQueriesSchemes`) |
+| `AppUpdateChecker` (`features/appupdate/domain`; implementations in its `data`, U18) | `AndroidAppUpdateChecker(appUpdateManager, activityHolder, installerSource, context)`: Play in-app updates, only for installs from Play (`InstallerSource`); one `requestAppUpdateInfo()` per check; the flow from the common `chooseUpdateFlow` started with `startUpdateFlow` on the `CurrentActivityHolder`'s activity, the `market://` page when Play allows none; `downloadStatus` from an `InstallStateUpdatedListener` registered once. `platformModule` binds `AppUpdateManagerFactory.create`, device tests pass a `FakeAppUpdateManager` | `IosAppUpdateChecker(remoteDS, appInfo)`: the App Store lookup (`AppStoreLookupRemoteDS` over `createAppStoreHttpClient`, a plain client sharing the engine, without the API client's plugins) for the bundle id in the device's region, `isUpdateAvailable` (versions part by part, the minimum iOS), `openURL(trackViewUrl)`; no download (`DownloadStatus.None`) |
 | `ImageProcessor` (`features/profile/domain`) | `AndroidImageProcessor`: EXIF orientation (`android.media.ExifInterface`), a subsampled decode (`inSampleSize`), scale, `Matrix` turn and flips, JPEG 100 | `IosImageProcessor`: `UIImage` (already oriented) drawn into a `UIGraphicsImageRenderer` at the target size, `UIImageJPEGRepresentation(…, 1.0)`. Both take the size from the common `profileImageSize` rule, so it is tested once on the JVM |
 
 The secure-storage SharedPreferences file is excluded from Android backups
@@ -229,6 +230,9 @@ actual val platformModule = module {
     single<MapLauncher> { AndroidMapLauncher(androidContext()) }
     single<MailAppLauncher> { AndroidMailAppLauncher(androidContext()) }
     single<ImageProcessor> { AndroidImageProcessor() }
+    singleOf(::CurrentActivityHolder)                               // registered by MesApp (U18)
+    single<AppUpdateManager> { AppUpdateManagerFactory.create(androidContext()) }
+    single<AppUpdateChecker> { AndroidAppUpdateChecker(get(), get(), packageManagerInstallerSource(androidContext()), androidContext()) }
 }
 
 // iosMain/di.ios.kt
@@ -243,13 +247,18 @@ actual val platformModule = module {
     single<MapLauncher> { IosMapLauncher() }
     single<MailAppLauncher> { IosMailAppLauncher() }
     single<ImageProcessor> { IosImageProcessor() }
+    single { AppStoreLookupRemoteDS(createAppStoreHttpClient(engine = get(), json = get())) }   // its own plain client
+    single<AppUpdateChecker> { IosAppUpdateChecker(remoteDS = get(), appInfo = get()) }
 }
 ```
 
 - File naming: `X.kt` in common, `X.android.kt` / `X.ios.kt` for implementations.
 - Implementation naming: `Android<X>` / `Ios<X>`.
-- Services that need the current `Activity` (in-app updates, permission dialogs) take it through
-  a holder that is set from `MainActivity`, or use a library that handles it (moko-permissions).
+- Services that need the current `Activity` (in-app updates, permission dialogs) take it from
+  `CurrentActivityHolder` (`androidMain/util`, U18): `Application.ActivityLifecycleCallbacks` registered by `MesApp`,
+  keeping a weak reference to the last resumed `ComponentActivity` (plain `Activity`s such as Play's dialog wrapper
+  are ignored) and forgetting it when destroyed. Without an activity the service does nothing and logs a warning. Or
+  they use a library that handles it (moko-permissions).
 - **Runtime permissions** (U9): moko-permissions in the screen, the decisions in the ViewModel. The screen creates
   the controller (`rememberPermissionsControllerFactory`, `BindEffect`), reads the state when the user acts and passes
   it to the ViewModel (`ProfileViewModel.onChangeImageClick(CameraPermission)`); the ViewModel answers with a
@@ -291,6 +300,7 @@ class MesApp : Application() {
             androidContext(this@MesApp)
         }.koin
         koin.get<LegacyDataMigration>().migrate()      // before any screen reads migrated values
+        koin.get<CurrentActivityHolder>().register(this)   // the Activity for Play's in-app update flows (U18)
         // optional: NotifierManager.initialize(...), Measure.init(...)
     }
 }
