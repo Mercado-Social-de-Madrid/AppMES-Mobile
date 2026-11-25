@@ -3,7 +3,7 @@
 > **Parked (user decision, 2026-11-24)**: the favourites feature is not defined at the product level yet, so this
 > change is kept as planned but not applied. It records the legacy analysis, the server's observed fields and the
 > decisions taken so far (D1–D6 and the three user answers in the proposal). Revisit the proposal with the product
-> definition before `/opsx:apply`.
+> definition before `/openspec-apply-change`.
 
 ## 0. Branch
 
@@ -100,6 +100,6 @@
 
 ## Workflow follow-up
 
-- Commit only with explicit confirmation, with no AI attribution. Then archive with `/opsx:archive`, which creates the `favourites` spec and applies the `entities-list` delta.
+- Commit only with explicit confirmation, with no AI attribution. Then archive with `/openspec-archive-change`, which creates the `favourites` spec and applies the `entities-list` delta.
 - On a Mac: the iOS tests and the Xcode run.
 - With new test credentials: a real send, the next login's `fav_entities`, and `consumer/`'s `favorites`.

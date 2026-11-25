@@ -1,6 +1,6 @@
 ---
 name: init-custom-specboot
-description: Bootstrap custom-specboot into an existing project. Detects the project type (software, or documentation/knowledge repo — which may still carry some code for automation, mockups, or build) and its real stack, then fills in docs/, agents, openspec/config.yaml and the entry-point files (CLAUDE.md, AGENTS.md, GEMINI.md, codex.md). Interactive — confirms the detection before writing. Idempotent: on re-run it updates rather than overwriting.
+description: Bootstrap custom-specboot into an existing project. Detects the project type (software, or documentation/knowledge repo — which may still carry some code for automation, mockups, or build) and its real stack, then fills in docs/, agents, openspec/config.yaml and the entry-point files (CLAUDE.md, AGENTS.md, GEMINI.md, codex.md). Interactive — confirms the detection before writing. Idempotent — on re-run it updates rather than overwriting.
 ---
 
 # init-custom-specboot Skill
@@ -101,7 +101,7 @@ Fill in the **project layer** from the confirmed model. Everything below stays *
 - **config.yaml context** — describe the knowledge domain, the kinds of documents produced, and how work is organized (not a tech stack).
 - **agents** — adapt roles to what the repo actually needs: e.g. a *researcher/analyst/writer* role in `backend-developer.md` (rename its focus, not the filename), keep `devops.md` only if there is real automation/CI, and mark unused roles as not applicable.
 - **entry points** — *Project Overview* describes the knowledge domain; *Commands* covers any build/automation tooling or states "none".
-- Note that OpenSpec's `apply`/`archive` cycle is optional for pure-docs work — `/opsx:explore`, `/enrich-us` and writing documents may be the whole flow.
+- Note that OpenSpec's `apply`/`archive` cycle is optional for pure-docs work — `/openspec-explore`, `/enrich-us` and writing documents may be the whole flow.
 
 1. **`custom-specboot/docs/backend-standards.md`** — Replace `[FILL IN]` placeholders with the real backend stack, API layer, data layer, auth pattern, testing approach and error handling. Be specific (not "uses PostgreSQL" but "SQLAlchemy declarative models, Alembic migrations, no raw SQL").
 
@@ -140,7 +140,7 @@ Fill in the **project layer** from the confirmed model. Everything below stays *
      bash custom-specboot/setup.sh   # regenerates the git-ignored integration layer (symlinks, entry points)
      openspec init                   # regenerates the OpenSpec slash commands
      ```
-     Right after the block, add a short troubleshooting note (same language as the rest of the section): if `npm install -g` fails with `EACCES`, that machine's npm points at a root-owned system prefix (`/usr/lib/node_modules`) — fix it by moving the global prefix into `$HOME` (`npm config set prefix ~/.npm-global`, then add `~/.npm-global/bin` to `PATH` in the shell rc), or by installing Node via nvm. State that `npx` is **not** a workaround, because the `/opsx:*` commands invoke the `openspec` binary (`status`, `instructions`, `store`, `list`, `archive`, `new`) and it must be on `PATH`. Point to `custom-specboot/README.md` § "Paso 2" for the full note instead of copying it in full.
+     Right after the block, add a short troubleshooting note (same language as the rest of the section): if `npm install -g` fails with `EACCES`, that machine's npm points at a root-owned system prefix (`/usr/lib/node_modules`) — fix it by moving the global prefix into `$HOME` (`npm config set prefix ~/.npm-global`, then add `~/.npm-global/bin` to `PATH` in the shell rc), or by installing Node via nvm. State that `npx` is **not** a workaround, because the `openspec-*` skills invoke the `openspec` binary (`status`, `instructions`, `store`, `list`, `archive`, `new`) and it must be on `PATH`. Point to `custom-specboot/README.md` § "Paso 2" for the full note instead of copying it in full.
    - **If you use an agentic AI tool** (Claude Code, Cursor, …): once the block above has been run, open the project in your AI tool and the standards in `custom-specboot/docs/` load automatically.
    - **If you do NOT use agentic AI**: `custom-specboot/docs/` are the team's technical standards (backend/frontend/data-model/conventions). They are the source of truth and **must be kept up to date by hand** as the project evolves — treat updating them as part of the work, since no agent will do it for you.
 
@@ -157,7 +157,7 @@ Fill in the **project layer** from the confirmed model. Everything below stays *
    ```
    Then confirm that no `_global:` key is left under `rules:`: `grep -nE '^[[:space:]]+_global:' custom-specboot/openspec/config.yaml` must print nothing.
 4. Confirm the project's readme-like file (the one targeted in Phase 3 step 9 — not `custom-specboot/README.md`) contains the SDD section, including the **getting started after cloning** block (per-machine CLI install + `setup.sh` + `openspec init`) and its `EACCES` troubleshooting note, and that no competing readme was created alongside an existing one.
-5. Report a short summary: which files were filled, any placeholders you intentionally left (with the reason), and the recommended next step (`/opsx:propose "<first feature>"`).
+5. Report a short summary: which files were filled, any placeholders you intentionally left (with the reason), and the recommended next step (`/openspec-propose "<first feature>"`).
 
 ## Idempotency and re-run
 

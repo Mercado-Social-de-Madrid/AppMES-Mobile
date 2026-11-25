@@ -3,7 +3,7 @@
 > **Parked (user decision, 2026-11-24)**: the favourites feature is not defined at the product level yet, so this
 > change is kept as planned but not applied. It records the legacy analysis, the server's observed fields and the
 > decisions taken so far (D1–D6 and the three user answers in the proposal). Revisit the proposal with the product
-> definition before `/opsx:apply`.
+> definition before `/openspec-apply-change`.
 
 ## Context
 

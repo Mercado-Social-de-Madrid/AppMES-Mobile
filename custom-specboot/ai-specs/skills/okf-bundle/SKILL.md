@@ -84,5 +84,5 @@ This skill is bookkeeping and validation for an existing bundle. It does not:
 - Decide a project's `type` taxonomy or tag vocabulary (project-layer decision)
 - Author or edit concept bodies
 - Set up a bundle from scratch on content with no frontmatter yet (that's a
-  one-time migration, closer to `/opsx:propose` + `/opsx:apply` than to routine
+  one-time migration, closer to `/openspec-propose` + `/openspec-apply-change` than to routine
   maintenance)

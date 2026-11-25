@@ -72,5 +72,5 @@ Follow these steps:
 - Use project context from `docs/` directory, `CLAUDE.md`, and repo READMEs.
 - Embed known patterns from docs/ automatically: data model conventions, auth patterns, testing requirements.
 - Do not suggest patterns from stacks not used in this project.
-- Output is in **English** — this will become input for `opsx:propose`.
+- Output is in **English** — this will become input for `/openspec-propose`.
 - Sections that don't apply to the feature (e.g., no frontend changes) can be omitted or marked "N/A".

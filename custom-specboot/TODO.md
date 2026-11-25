@@ -45,7 +45,64 @@ to adopted projects via `specboot update`.
   > business installing them, and `preflight.py` already reports them.
 
 
+- **OpenSpec 2.x has no `/opsx:*` commands: port the rename to the seed.**
+  OpenSpec 2.0 retired command delivery (`openspec config list` on 2.1.0:
+  "delivery: skills (retired in 2.0, ignored)"); it installs only the skills
+  `openspec-propose`, `openspec-apply-change`, `openspec-archive-change`,
+  `openspec-explore`, `openspec-sync-specs` and `openspec-update-change`. The
+  harness still told users and agents to type `/opsx:propose`, `/opsx:apply`,
+  `/opsx:archive`, and in Claude Code `/opsx:archive` answered "Unknown
+  command" (MES Mobile App, 2026-11-24). Fixed there in place: `README.md`,
+  `GUIA-SDD.md`, `THIRD-PARTY-NOTICES.md`, `docs/base-standards.md`,
+  `docs/openspec-tasks-mandatory-steps.md`, the skills `enrich-us`,
+  `init-custom-specboot`, `okf-bundle` and `refine-change`, and the project's
+  entry points. Those harness files must get the same change in the seed, or
+  the next `specboot update` brings `/opsx:*` back; projects installed before
+  the fix also need their `CLAUDE.md` / `AGENTS.md` OpenSpec line corrected by
+  hand (project layer). Keep one sentence saying `/opsx:*` was the 1.x syntax,
+  so readers of old notes are not lost.
+
+- **OpenCode loads the harness agents as primary agents.** The agent files
+  in `ai-specs/agents/` carry Claude Code frontmatter (`name`,
+  `description`). OpenCode accepts them through `.opencode/agents` but, with
+  no `mode` field, treats them as primary agents, while in Claude Code they
+  are subagents. Adding `mode: subagent` to the three templates would align
+  both; OpenCode accepts the field, but that Claude Code ignores it was not
+  checked. The templates are project layer, so the change reaches fresh
+  installs only and existing ones need a note.
+
+- **Two OpenCode behaviours are documented but not observed.** That OpenCode
+  loads the root `AGENTS.md` when it is a symlink into the harness, and
+  whether it expands `@path` lines inside `AGENTS.md`, can only be checked
+  in a session that calls a model. v0.15.2 was checked with OpenCode 2.0.12
+  through its debug and API commands only (skills through symlinks and agents
+  through the directory symlink load). Check both in the first project that
+  uses OpenCode and record the result here.
+
 ## Done
+
+- **v0.15.2** — OpenCode gets its entry points. OpenCode v2 reads only
+  `AGENTS.md` as project instructions (no `CLAUDE.md` fallback) and loads
+  agents from `.opencode/agents/`, not `.claude/agents/`, so in an adopted
+  project it saw the skills but neither the harness guide nor the agents.
+  `setup.sh` now links the root `AGENTS.md` the way it links `CLAUDE.md`, and
+  `.opencode/agents` the way it links `.claude/agents` (a directory symlink,
+  checked with OpenCode 2.0.12). A project's own `AGENTS.md` is never
+  overwritten: setup appends once a plain-language line telling the agent to
+  read `custom-specboot/AGENTS.md`, not an `@` import, because AGENTS.md
+  readers are not known to expand imports. The `.gitignore` block treats the
+  root `AGENTS.md` like `CLAUDE.md`: ignored while it is the generated
+  symlink, left tracked when it is the project's own file, and backfilled on
+  existing installs only in the symlink case. The `AGENTS.md` template pointed
+  at `.agent/agents/` and `.agent/skills/`, retired in 0.15.0; it now names
+  the paths setup really creates. That template is project layer, so existing
+  installs fix the two lines by hand (README, "Lo que `update` no puede
+  traerte"). `THIRD-PARTY-NOTICES.md` joins the harness layer, so `update`
+  delivers the notices the MIT licences of the derived sources require, and
+  the README acknowledges those sources and OpenSpec.
+  The `description` of `init-custom-specboot` was not valid YAML (a colon
+  followed by a space inside an unquoted value), so OpenCode did not
+  advertise the skill a new project runs first; the colon is gone.
 
 - **v0.15.1** — The three `_global` rules in `openspec/config.yaml` reach
   agents again. The OpenSpec CLI (checked on 1.12.0 and on 1.13.0, the latest
