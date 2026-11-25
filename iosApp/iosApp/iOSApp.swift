@@ -4,7 +4,8 @@ import Shared
 @main
 struct iOSApp: App {
     init() {
-        MainViewControllerKt.initKoinIos()
+        // Kotlin/Native prefixes exported functions named init* with "do" (Objective-C reserves init for initializers).
+        MainViewControllerKt.doInitKoinIos()
     }
 
     var body: some Scene {
