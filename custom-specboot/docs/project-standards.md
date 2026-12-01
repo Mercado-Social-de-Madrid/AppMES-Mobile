@@ -89,6 +89,12 @@ the `spreadsheet-format.md` defaults and record the chosen style here.
    replaced by MapLibre Compose with OpenFreeMap tiles (inventory 7.3, doc 01).
 10. **Secrets.** Base URLs, the map style URL, `google-services.json` and iOS service configs live in
     git-ignored files with committed templates. Never commit them, never copy their values into docs.
+11. **Versioning and releases.** The versionName major and the versionCode's first digit match, nothing
+    else is tied: `3.0` ↔ `3000`, a later `3.4.1` ↔ any higher `3xxx`, `4.0` ↔ `4000`. versionCode only
+    goes up (the KMP app started at `3000`, above the legacy's last `1002`). iOS uses the same pair
+    (`MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in `Config.xcconfig`). Releases are signed manually
+    (Android Studio / Xcode), no signing config in Gradle and no CI for now (2026-12-01); steps in
+    `docs/release.md`.
 
 ## Legacy app context (AppMES-Android)
 
