@@ -44,8 +44,8 @@ android {
         applicationId = "net.mercadosocial.moneda"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 3000
+        versionName = "3.0"
         manifestPlaceholders["publicHost"] = publicHost
     }
     packaging {
