@@ -16,7 +16,7 @@ import net.mercadosocial.moneda.util.preview_demo_data.offerMinimal
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import androidx.compose.ui.test.assertHasClickAction
-import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.performScrollTo
 import kotlin.test.assertTrue
 
 /** The offer detail's UI over hand-built offers (Spanish texts: the default resources). */
@@ -87,8 +87,8 @@ class OfferDetailContentUiTest {
         val opened = mutableListOf<String>()
         show(offer1, OfferDetailActions(onBannerClick = { opened += "banner:$it" }, onEntityClick = { opened += "entity:$it" }))
 
-        onNodeWithText("Jabones Mami").performClick()
-        onNodeWithContentDescription("Imagen de la oferta o noticia").performClick()
+        onNodeWithText("Jabones Mami").performScrollTo().performClick()
+        onNodeWithContentDescription("Imagen de la oferta o noticia").performScrollTo().performClick()
 
         assertEquals(listOf("entity:${offer1.providerId}", "banner:${offer1.bannerUrl}"), opened)
     }
@@ -99,10 +99,12 @@ class OfferDetailContentUiTest {
         val opened = mutableListOf<String>()
         show(offer1, OfferDetailActions(onEntityClick = { opened += it }))
 
-        val band = onNodeWithText("Descubre la cosmética natural de JABONES MAMI").getBoundsInRoot()
-        val entity = onNodeWithText("Jabones Mami").assertHasClickAction().getBoundsInRoot()
-        assertTrue(band.bottom <= entity.top, "the title band is above the content")
-        onNodeWithText("Jabones Mami").performClick()
+        // Unclipped positions, and a scroll before the tap: the iOS test window is a 1024 × 768 dp landscape one,
+        // where the full-width banner pushes the entity below the window (clipped bounds there are empty).
+        val band = onNodeWithText("Descubre la cosmética natural de JABONES MAMI").fetchSemanticsNode()
+        val entity = onNodeWithText("Jabones Mami").assertHasClickAction().fetchSemanticsNode()
+        assertTrue(band.positionInRoot.y + band.size.height <= entity.positionInRoot.y, "the title band is above the content")
+        onNodeWithText("Jabones Mami").performScrollTo().performClick()
 
         assertEquals(listOf(offer1.providerId), opened)
     }

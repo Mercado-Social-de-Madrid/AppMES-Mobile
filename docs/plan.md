@@ -143,7 +143,19 @@ When every unit is done:
 
 ## Next actions
 
-1. Verify iOS on a Mac: `./gradlew :shared:iosSimulatorArm64Test`, then build and run `iosApp` in Xcode. Include
+1. Verify iOS on a Mac. **`./gradlew :shared:iosSimulatorArm64Test`: ✅ 723 tests, 0 failures (2026-11-25, Xcode
+   26.6, iPhone simulator).** The first run had 16 failures, now fixed:
+   - 12 timeouts (`LoginViewModelTest`, 3 in `HighlightedViewModelTest`): test classes build their ViewModel in property
+     initializers, before `@BeforeTest` set the test Main dispatcher, so `viewModelScope` captured the real main
+     queue, which a blocked test never runs. `ViewModelTest` now sets it in its constructor. On the JVM the same
+     ViewModels had run on `Dispatchers.Default`, which explains the flaky `wrongPasswordShowsTheLegacyText` (item 7).
+   - The news and offer details (`…RemovedLaterBySyncIsNotFetchedAgain`): a sync removing a just-fetched item showed
+     "loading" again until the fetch coroutine ended. The fetch now ends in the same emission that shows the row.
+   - `OfferDetailContentUiTest` (2): the iOS test window is 1024 × 768 dp, where the full-width banner pushes the
+     entity off-screen, so the tap missed it. The test scrolls to it and compares unclipped positions; the same cause
+     as the phone failures in item 7.
+
+   Still to do: build and run `iosApp` in Xcode. Include
    U4's maps picker (Apple Maps, and Organic Maps / OsmAnd / Google Maps when installed: check each app's URL
    format opens the right place) and the `tel:` / `mailto:` links of the entity detail. U6: the Highlighted list,
    the offer detail (banner full screen, entity link, discount lines) and the offer tap in the entity detail.
@@ -232,12 +244,16 @@ When every unit is done:
    Compose test framework: "performMeasureAndLayout called during measure layout"; seen in U11 and U12, and in
    U9 it failed in each of three runs, twice alone, and its crash once stopped the whole suite at 71 tests), and
    `LoginViewModelTest.wrongPasswordShowsTheLegacyText` on the JVM (once in U12; `assertFalse(state.loading)` races
-   with the state update; 5/5 alone).
+   with the state update; 5/5 alone). **Fixed 2026-11-25** (item 1: the ViewModel ran on real threads), as was
+   `NavigationViewModelTest.appLanguageChangeWhileRunningResyncsInTheNewLanguage` (once on the JVM: it counted the
+   requests before the start sync ended).
    On a real phone (Redmi Note 8T, Android 11, 1080 × 2340 at 440 dpi; U5, 2026-11-24), two U6 tests fail on every
    run, before U5 too: `OfferDetailContentUiTest.entityAndBannerTapsAreForwarded` (the entity tap is not received)
    and `titleBandFirstAndTheEntityIsALink` (the band is not above the entity); they pass on the emulators. In U17
    (2026-11-25) both passed on the phone in two full runs, while `resetDialogAsksForTheEmail` crashed there too (1
-   of 2 full runs, 3 of 5 runs alone).
+   of 2 full runs, 3 of 5 runs alone). **Cause found on iOS (2026-11-25, item 1)**: on a window where the banner
+   pushes the entity off-screen, its clipped bounds are empty and the tap misses; the tests now scroll first. Still
+   to confirm on the phone.
 8. The legacy AppCompat dialogs use the system font (Roboto); `MesAlertDialog` uses SinkinSans in every migrated
    dialog. Seen in the U11 intro comparison; decide whether to switch the component to the system font. The U17
    push dialog measured on Android 8.1 adds the vertical spacing: the shared panel puts the button row about 19 dp

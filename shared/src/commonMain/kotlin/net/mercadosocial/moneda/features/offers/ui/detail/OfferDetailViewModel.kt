@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -54,18 +53,20 @@ class OfferDetailViewModel(
      * next sync) is fetched once, while loading; one removed later by a sync is not fetched again.
      */
     private fun fetchIfMissing(offer: Offer?) {
-        if (fetch.value != Fetch.NotStarted) return
+        if (fetch.value == Fetch.Done) return
         if (offer != null) {
+            // Stored at open, or the fetched row reaching the query: the fetch ends in the same emission that shows
+            // it, so a sync removing it right after shows "not available", never "loading" again.
             fetch.value = Fetch.Done
             return
         }
+        if (fetch.value == Fetch.Running) return
         fetch.value = Fetch.Running
         viewModelScope.launch {
             // A 404 or a failure leaves it missing. A stored row reaches the query a moment after the write, so
-            // loading ends once [state] shows it: ending it at once would flash the "not found" view for a frame.
+            // loading ends when it shows (above): ending it at once would flash the "not available" view for a frame.
             val stored = offersRepository.fetchOffer(id)
-            if (stored is ApiResult.Success && stored.data) state.first { it.offer != null }
-            fetch.value = Fetch.Done
+            if (stored !is ApiResult.Success || !stored.data) fetch.value = Fetch.Done
         }
     }
 
