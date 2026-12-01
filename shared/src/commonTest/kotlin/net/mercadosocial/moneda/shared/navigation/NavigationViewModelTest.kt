@@ -146,6 +146,7 @@ class NavigationViewModelTest : ViewModelTest() {
         graph.nodesRepository.selectNode(navarra)
         val viewModel = viewModel()
         graph.newsDao.rows.first { it.isNotEmpty() }
+        graph.refreshAllData.syncStateFlow.first { !it.syncing }  // the start sync's other requests are counted too
         val requestsAfterStart = graph.env.requests.size
 
         viewModel.onResumed()                                  // same language: nothing to do
