@@ -16,8 +16,9 @@ context (see `base-standards.md §2`). Written artifacts and commit messages sta
 - **Repository**: `Mercado-Social-de-Madrid/AppMES-Mobile` on GitHub (private; to become open source). `main` was
   created on 2026-12-02 from `migrate-map` and is the default branch; until then work lived on chained
   `migrate-*` branches, which do not follow the naming formula below and are not a precedent. Merged branches are
-  deleted automatically. `main` cannot be protected while the repository is private on the free plan: do not
-  push to `main` directly, always go through a PR; add protection (PRs only, no force pushes) once it is public.
+  deleted automatically. The repository is public and `main` is protected (since 2026-12-02): changes only
+  through a PR (no approvals required), no force pushes or deletion, review conversations resolved before
+  merging; admins can bypass in an emergency.
 - **Platform**: github
 - **CLI**: gh (installed and authenticated, 2026-12-02)
 - **Base branch** (PR/MR target): main
