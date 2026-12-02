@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
 import net.mercadosocial.moneda.features.entities.domain.EntitiesFilter
@@ -156,6 +157,68 @@ class EntitiesContentUiTest {
     }
 
     @Test
+    fun theSearchActionAgainClosesThePanel() = runComposeUiTest {
+        setContent {
+            AppTheme {
+                EntitiesTab(
+                    state = EntitiesViewModel.UiState(entities = previewProviders, categories = previewCategories),
+                    actions = EntitiesActions(),
+                )
+            }
+        }
+
+        onNodeWithContentDescription("Buscar").performClick()
+        waitForIdle()
+        onNodeWithText("Aplicar filtros").assertIsDisplayed()
+        onNodeWithContentDescription("Buscar").performClick()
+        waitForIdle()
+
+        onNodeWithText("Aplicar filtros").assertDoesNotExist()
+    }
+
+    @Test
+    fun aSwipeToTheRightClosesThePanelWithoutApplying() = runComposeUiTest {
+        var applied = 0
+        setContent {
+            AppTheme {
+                EntitiesTab(
+                    state = EntitiesViewModel.UiState(entities = previewProviders, categories = previewCategories),
+                    actions = EntitiesActions(onApplyFilter = { applied++ }),
+                )
+            }
+        }
+
+        onNodeWithContentDescription("Buscar").performClick()
+        waitForIdle()
+        onNodeWithTag(FILTER_PANEL_TAG).performTouchInput { swipeRight(startX = left + 10f, endX = right) }
+        waitForIdle()
+
+        onNodeWithText("Aplicar filtros").assertDoesNotExist()
+        assertEquals(0, applied)
+    }
+
+    @Test
+    fun aShortSlowDragKeepsThePanelOpen() = runComposeUiTest {
+        setContent {
+            AppTheme {
+                EntitiesTab(
+                    state = EntitiesViewModel.UiState(entities = previewProviders, categories = previewCategories),
+                    actions = EntitiesActions(),
+                )
+            }
+        }
+
+        onNodeWithContentDescription("Buscar").performClick()
+        waitForIdle()
+        onNodeWithTag(FILTER_PANEL_TAG).performTouchInput {
+            swipeRight(startX = left + 10f, endX = left + 10f + width / 10f, durationMillis = 1000)
+        }
+        waitForIdle()
+
+        onNodeWithText("Aplicar filtros").assertIsDisplayed()
+    }
+
+    @Test
     fun semanticSearchInfoIsExplained() = runComposeUiTest {
         setContent {
             AppTheme { EntitiesTab(state = EntitiesViewModel.UiState(entities = previewProviders), actions = EntitiesActions()) }
@@ -200,7 +263,7 @@ class EntitiesContentUiTest {
 private fun EntitiesTab(state: EntitiesViewModel.UiState, actions: EntitiesActions) {
     var panelOpen by remember { mutableStateOf(false) }
     Column {
-        EntitiesSearchAction(filterActive = state.filter.isActive, onClick = { panelOpen = true })
+        EntitiesSearchAction(filterActive = state.filter.isActive, onClick = { panelOpen = !panelOpen })
         Box(modifier = Modifier.weight(1f)) {
             EntitiesContent(state = state, actions = actions)
             FilterPanel(

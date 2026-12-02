@@ -91,7 +91,8 @@ The tab's top bar SHALL have a search action that opens the filter panel, a side
 the right below the toolbar, as in the legacy app. The panel SHALL offer a text search field with an
 information button explaining the semantic search, a "With benefits for members" switch, a "With badge"
 switch, the node's categories as checkboxes in the stored order, and at the bottom "Apply filters" and a
-remove-filter button.
+remove-filter button. Tapping the search action again, swiping the panel to the right, tapping the dimmed area
+or going back SHALL close the panel without applying its changes.
 
 #### Scenario: Open the panel
 
@@ -103,6 +104,12 @@ remove-filter button.
 
 - **WHEN** the user taps the information button next to the search field
 - **THEN** a dialog explains the semantic search
+
+#### Scenario: Close the panel without applying
+
+- **WHEN** the panel is open and the user taps the search action again, swipes the panel to the right, taps the
+  dimmed area or goes back
+- **THEN** the panel closes, and the applied filter and the list stay as they were
 
 ### Requirement: Apply and remove a filter
 
