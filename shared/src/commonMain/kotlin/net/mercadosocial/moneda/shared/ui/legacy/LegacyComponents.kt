@@ -369,9 +369,17 @@ fun BoxedTextField(
     }
 }
 
-/** Legacy `ProgressMES`: the MES logo (`ic_mes_v3_green`) turning, instead of a circular indicator. */
+/**
+ * Legacy `ProgressMES`: the MES logo (`ic_mes_v3_green`) turning, instead of a circular indicator. The image is padded
+ * so that the logo's circle is centred in it, and it turns around that centre; tinted with [color] (the theme's
+ * primary by default, so a dark theme only has to define its own primary).
+ */
 @Composable
-fun MesProgress(modifier: Modifier = Modifier, size: Dp = 64.dp) {
+fun MesProgress(
+    modifier: Modifier = Modifier,
+    size: Dp = 64.dp,
+    color: Color = MaterialTheme.colorScheme.primary,
+) {
     val rotation by rememberInfiniteTransition().animateFloat(
         initialValue = 0f,
         targetValue = 360f,
@@ -382,6 +390,7 @@ fun MesProgress(modifier: Modifier = Modifier, size: Dp = 64.dp) {
         Image(
             painter = painterResource(Res.drawable.img_mes_progress),
             contentDescription = null,
+            colorFilter = ColorFilter.tint(color),
             modifier = Modifier.size(size).rotate(rotation),
         )
     }
