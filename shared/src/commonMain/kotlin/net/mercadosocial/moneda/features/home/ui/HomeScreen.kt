@@ -174,7 +174,8 @@ fun HomeScreen(
     val tab = when (state.selectedTab) {
         HomeTab.Entities -> HomeTabSpec(
             title = Res.string.entities,
-            actions = { EntitiesTopBarActions(onSearchClick = { entitiesPanelOpen = true }) },
+            // The search action toggles the panel: tapping it again closes it.
+            actions = { EntitiesTopBarActions(onSearchClick = { entitiesPanelOpen = !entitiesPanelOpen }) },
             onBack = if (entitiesPanelOpen) ({ entitiesPanelOpen = false }) else null,
             overlay = { EntitiesFilterOverlay(open = entitiesPanelOpen, onOpenChange = { entitiesPanelOpen = it }) },
         )

@@ -1,6 +1,18 @@
 package net.mercadosocial.moneda.features.entities.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -97,7 +109,7 @@ private val FilterSaver = Saver<EntitiesFilter, String>(
  * The filter panel (legacy end-side drawer `FilterEntitiesFragment`, design D5 of `ui-legacy-parity`): a white panel
  * that slides in from the right, 94 dp from the left edge (the legacy 30 dp margin plus `DrawerLayout`'s 64 dp), over a
  * scrim. The home screen draws it below the toolbar
- * and over the bottom bar. Back and a scrim tap close it. It edits a draft of [applied]; nothing changes until
+ * and over the bottom bar. Back, a scrim tap, the search action again and a swipe to the right close it. It edits a draft of [applied]; nothing changes until
  * "Aplicar filtros", and a reopened panel starts again from [applied].
  */
 @Composable
@@ -111,6 +123,12 @@ fun FilterPanel(
     modifier: Modifier = Modifier,
 ) {
     AppBackHandler(enabled = visible, onBack = onDismiss)
+    // Swipe to close: the panel follows the finger to the right and closes past a third of its width or on a fling;
+    // otherwise it springs back.
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    var panelWidth by remember { mutableIntStateOf(0) }
+    val flingVelocity = with(LocalDensity.current) { SWIPE_CLOSE_VELOCITY.toPx() }
+    LaunchedEffect(visible) { if (visible) dragOffset = 0f }
     Box(modifier = modifier.fillMaxSize()) {
         AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
             val closeLabel = stringResource(Res.string.close_filter)
@@ -135,6 +153,20 @@ fun FilterPanel(
                 onApply = onApply,
                 onRemove = onRemove,
                 modifier = Modifier
+                    .onSizeChanged { panelWidth = it.width }
+                    .testTag(FILTER_PANEL_TAG)
+                    .draggable(
+                        orientation = Orientation.Horizontal,
+                        state = rememberDraggableState { delta -> dragOffset = (dragOffset + delta).coerceAtLeast(0f) },
+                        onDragStopped = { velocity ->
+                            if (dragOffset > panelWidth / 3f || velocity > flingVelocity) {
+                                onDismiss()
+                            } else {
+                                animate(dragOffset, 0f) { value, _ -> dragOffset = value }
+                            }
+                        },
+                    )
+                    .offset { IntOffset(dragOffset.roundToInt(), 0) }
                     .fillMaxSize()
                     .background(Color.White)
                     .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End))
@@ -278,6 +310,12 @@ private fun CheckboxRow(text: String, checked: Boolean, onCheckedChange: (Boolea
 
 /** The scrim behind the open filter panel (UI tests tap it). */
 const val FILTER_SCRIM_TAG = "filter_scrim"
+
+/** Test tag of the filter panel itself (the swipe-to-close area). */
+const val FILTER_PANEL_TAG = "filter_panel"
+
+/** A fling to the right faster than this closes the panel whatever the distance. */
+private val SWIPE_CLOSE_VELOCITY = 400.dp
 
 @Preview
 @Composable
