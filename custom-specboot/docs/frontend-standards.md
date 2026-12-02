@@ -57,7 +57,15 @@ There is no web frontend.
   legacy app. Every user-visible string goes in **both** files.
 - Reuse the legacy string texts (`MES_Android/app/src/main/res/values*/strings.xml`) when porting a
   screen, so translations aren't lost. Keep the legacy key name where it's still meaningful.
-- Locales are declared via `androidResources.localeFilters` in `:androidApp`.
+- Locales are declared via `androidResources.localeFilters` in `:androidApp`, and listed for Android 13+'s per-app
+  language setting in `androidApp/src/main/res/xml/locales_config.xml` (and `CFBundleLocalizations` on iOS). Keep
+  both in sync with `SUPPORTED_LANGUAGES`.
+- The app language can change while the app runs: from the drawer's dialog (`NavigationViewModel.onLanguageSelected`,
+  which syncs at once) or from the system (synced on resume). Android recreates the activity; iOS rebuilds the
+  composition under `key(language)` in `MainViewController`, which resets the back stack to its start route. So
+  resolve strings in the UI (`UiError.Resource`, `stringResource`/`getString`), never store resolved text in a
+  ViewModel or repository, and never put that `key` in common `App()`: on Android it would reset the saved back
+  stack just before the recreation saves it.
 
 ## Large screens
 
@@ -76,6 +84,12 @@ wide windows; use window size classes when a layout needs to adapt.
   stored**; stored data is always shown. A list that merges several synced contents applies this to what it lists
   (after its own filters, such as "current offers only"), and shows the failure of any of its contents
   (pattern: `HighlightedViewModel`; the merge rule is a pure domain function, `mergeHighlighted`).
+- A legacy AppCompat **single-choice list dialog** (`setSingleChoiceItems`, no title or buttons) is a `Dialog`
+  (`usePlatformDefaultWidth = false`) with a white 2 dp-corner surface 26 dp from each side and 8 dp list padding.
+  Each 48 dp row is `selectable(role = Role.RadioButton)` around a `RadioButton(onClick = null)` (24 dp in, the label
+  24 dp after it, the system font 18 sp `#212121`), inside a `selectableGroup()`. The surface gets a `paneTitle`,
+  since the legacy dialog had no title to announce. Keep the stateless panel `internal` for UI tests. Pattern:
+  `LanguageDialog`.
 - A dialog that can open over any screen (a deep link's result) is a **dialog entry** of the back stack
   (`DialogSceneStrategy`, doc 04 "Dialog entries") drawn with `MesDialogPanel`, never a `MesAlertDialog` (its scene
   already is a window). Steps that lead to it (a scanner, a form dialog) replace themselves with it, so closing it
@@ -93,6 +107,23 @@ wide windows; use window size classes when a layout needs to adapt.
   unreadable file is a `UserMessage`, never the exception's text. Give the camera a fixed `destinationFile` in the
   cache and delete it after reading (FileKit's `delete()` cannot remove the FileProvider URI it returns). Pattern:
   `ProfileScreen`.
+- **Maps** (MapLibre Compose, doc 01): the ViewModel puts the instance style URL (`MapStyle`, injected) in its state.
+  What the map places, where the camera goes and a key of the shown ids are pure domain functions tested on the host
+  (pattern: `features/entities/domain/EntitiesMap.kt`). The camera is fitted only when that key changes (the last
+  fitted key in `rememberSaveable`; `rememberMapState` saves the camera itself), so a recomposition or a return from a
+  detail keeps the user's camera. A list/map toggle lives in `SavedStateHandle`. While loading or on an error the map
+  stays composed and the indicator or error view is drawn over it: a map that leaves composition loses its camera.
+  Symbol-layer text uses a font read from the loaded style, never the library default (UI traps). Pattern:
+  `EntitiesMapView.kt`.
+- **Pagers** (legacy `ViewPager`): Foundation's `HorizontalPager`; the current page is screen state
+  (`rememberPagerState`), not ViewModel state. A legacy `PageTransformer` becomes a `graphicsLayer` on the transformed
+  view with `offset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction` (the legacy `position`
+  with the opposite sign) and the page width from the pager's `onSizeChanged`. Overlays shown on some pages (a logo, a
+  "next" button) sit over the pager in a `Box`, decided by a pure function of the page tested on the host. Pattern:
+  `OnboardingContent`.
+- A column that must be **centred while it fits and scroll past that** cannot use `verticalScroll` +
+  `Arrangement.Center` (the scroll measures its content with no maximum height): wrap it in `BoxWithConstraints` and
+  give the scrolled column `heightIn(min = maxHeight)`. Pattern: `IntroStartPage`.
 - A `UiAction` that opens something needing localized text (a `mailto:` subject and body) carries the data
   (address, member id); the screen builds the text with `getString` and opens it with `tryOpenUri`, reporting a
   failure back (`onLinkNotOpened`). Patterns: `OpenBenefitMail`, `OpenDeletionMail`.
@@ -142,7 +173,22 @@ wide windows; use window size classes when a layout needs to adapt.
   description exposes (what a QR code encodes) goes in a custom `SemanticsPropertyKey` asserted with
   `SemanticsMatcher.expectValue` (pattern: `MemberCardQrTextKey`); screen readers do not read custom keys.
 - Run one device-test class with `-Pandroid.testInstrumentationRunnerArguments.class=<fully.qualified.Class>`: a
-  comma-separated list ran only the first class (2026-11-23).
+  comma-separated list ran only the first class (2026-11-23). On a device that must keep the test package installed
+  (MIUI, UI traps): `adb install -r -t shared/build/outputs/apk/androidTest/shared-androidTest.apk`, then
+  `adb shell am instrument -w [-e class <Class>] net.mercadosocial.moneda.shared.test/androidx.test.runner.AndroidJUnitRunner`.
+- The Android back key cannot be sent from a common UI test: put the decision (which page back goes to, or null to
+  let the system leave) in a pure function tested on the host, wire it with `AppBackHandler`, and check the key by hand
+  on a device (pattern: `onboardingBackTarget`).
+- Compose Multiplatform's ui-test lacks Android's `assertTouchHeightIsAtLeast` / `assertTouchWidthIsAtLeast`: check
+  `fetchSemanticsNode().touchBoundsInRoot` against `48.dp.toPx()` instead (pattern: `AppUpdateBannerUiTest`).
+- A common UI test cannot switch the resources to Basque. For an Android-only capture, `Locale.setDefault` before
+  `setContent` (restored after) does switch Compose resources; a `LocalConfiguration` with another locale does not
+  (2026-11-25, CMP 1.12.1).
+- An intent the app sends to another app (a store page) is checked in a device test without espresso-intents:
+  `instrumentation.addMonitor(IntentFilter(…), null, true)` blocks the launch and counts `hits`.
+- A composable that wraps a native view needing the main thread (the MapLibre map) is UI-tested in inspection mode:
+  `CompositionLocalProvider(LocalInspectionMode provides true)` makes it draw its placeholder, so the test covers
+  the composables around it (pattern: `EntitiesMapUiTest`); the view itself is checked by hand on a device.
 
 ## Build and Type Checking
 
@@ -170,7 +216,14 @@ the environment it was verified against.
 
 - **Basque UI but Spanish content** (2026-11-20, Android 15 emulator) → per-app locale read through
   `AppCompatDelegate` is empty without an `AppCompatActivity` → fixed in `AndroidLanguageProvider`
-  (`LocaleManager` on 13+). To test Basque without touching the device language:
+  (`LocaleManager` on 13+).
+- **The language "does not change" on Android 13+ in a device test** (2026-11-24, Android 15 emulator; fine on
+  Android 11) → `AppCompatDelegate.setApplicationLocales` reaches `LocaleManager` only through a live
+  `AppCompatActivity`'s delegate, and does nothing without one → `AndroidLanguageProvider.setLanguage` calls
+  `LocaleManager` directly on 13+. To check the language a debug build stored: `cmd locale get-app-locales <package>`
+  (13+), or `run-as <package> cat files/androidx.appcompat.app.AppCompatDelegate.application_locales_record_file`
+  (below 13). The debug `Http` log shows each request URL but not the `Accept-Language` header, so read the
+  content language from `last_content_scope` in `mes_settings.xml`. To test Basque without touching the device language:
   `adb shell cmd locale set-app-locales net.mercadosocial.moneda --locales eu-ES` (empty `--locales ""` resets;
   restart the app before stopping the emulator, or the reset may not persist: seen 2026-11-23 on Android 15).
 - **Tapping by text hits the wrong node** (2026-11-20) → `uiautomator dump` text of an HTML description can
@@ -210,6 +263,16 @@ the environment it was verified against.
   (`includeFontPadding`); and SinkinSans' natural line is 1.0 em, not 1.2 → the theme's SinkinSans styles use
   `lineHeight = size + 5` with `Trim.None` (doc 09, "Line height"). A one-off text with its own `lineHeight`
   needs the same.
+- **A centred legacy card comes out a few dp short and off-centre** (2026-11-24, Android 11 phone, the intro's card)
+  → the theme's `size + 5` line height still leaves a single SinkinSans line about 4 dp (17 sp) and a 15 sp block about
+  3 dp shorter than Android's `includeFontPadding` → where a container's size or centring is compared, add the missing
+  vertical padding to its texts (2 dp for a 17 sp title, 1.5 dp for a 15 sp block) and re-measure.
+- **uiautomator says `selected="false"` on a selected Compose node** (2026-11-24) → the dump does not read Compose's
+  `selected` semantics → verify a selection from a screenshot or a UI test (`assertIsSelected`).
+- **A legacy screen that only shows on a clean install** (2026-11-24, the legacy intro) → instead of `pm clear`, back up
+  the legacy debug app's `shared_prefs/<package>_preferences.xml` through `run-as`, remove only the flag's line, push it
+  back with the app stopped, capture, and restore the backup (check it with `md5sum`). The same works for the new app's
+  `mes_settings.xml`. Ask the user first: it changes app data on the device.
 - **Material components are bigger than their AppCompat originals** (2026-11-23) → `TopAppBar` 64 dp (legacy
   56), `OutlinedTextField` 56 dp (legacy `EditText` about 42), `AlertDialog` wraps its content (legacy: the
   screen less 26 dp each side) → use the `shared/ui/legacy` components, which set the legacy sizes, and measure
@@ -222,8 +285,25 @@ the environment it was verified against.
   parameter (`NoDefinitionFoundException … java.lang.String`) → pass non-null values (blank for "missing"), and take
   several same-typed parameters by position: `viewModel { (a: String, b: String) -> X(a, b, get()) }`, pinned by a
   test that resolves the real module with `parametersOf`.
+- **A row's size in a UI test is a few dp short** (2026-11-25) → a `semantics { }` placed after `padding` gets the
+  padded-in bounds (48 instead of 50 dp) → put the semantics modifier before the padding when a test measures the
+  node, and compare dp on dense phones with a 0.5 dp tolerance (2.75 density rounds by 0.2 dp).
 - **A test that reads a ViewModel's first state fails on a device only** (2026-11-24) → the device answered the
   fake request before the assertion → assert the final state with Turbine, not `state.value` right after creation.
+- **A MapLibre layer's whole source is invisible** (2026-11-24, Android 11 phone, OpenFreeMap) → a `SymbolLayer`
+  without `textFont` asks the tile server for the library's default font, which it lacks (404), and the failure stops
+  every layer of that GeoJSON source from rendering, markers included → read the font from the loaded style
+  (`clusterCountFont` over `style.layers`' `text-font`, after `StyleLoadState.Ready`) and draw text layers only once
+  it is known.
+- **"Map state must be used from the main thread" in a UI test** (2026-11-24) → under `runComposeUiTest` MapLibre's
+  effects run off the main thread → test the screen in inspection mode (Testing).
+- **The map cannot run on the Android 8.1 emulators** (2026-11-24) → MapLibre ships no 32-bit x86 native library →
+  check the map on an arm device or an x86_64 emulator; device tests that start the map engine need one too.
+- **Device tests cannot install, or hang, on a MIUI phone** (2026-11-24, Redmi Note 8T, Android 11) →
+  `INSTALL_FAILED_USER_RESTRICTED` for a new package until "Install via USB" is allowed in the developer options; the
+  run then hangs with no test started until the test package may "display pop-up windows while running in the
+  background" (appop `MIUIOP(10021)`); `connectedAndroidDeviceTest` uninstalls the test package, and the grant with
+  it → the user allows both once; keep the test package installed and run it with `am instrument` (Testing).
 - **Planting legacy preferences** to test `LegacyDataMigration` on a debug build:
   `adb push file.xml /data/local/tmp/` then
   `adb shell run-as net.mercadosocial.moneda cp /data/local/tmp/file.xml shared_prefs/net.mercadosocial.moneda_preferences.xml`.

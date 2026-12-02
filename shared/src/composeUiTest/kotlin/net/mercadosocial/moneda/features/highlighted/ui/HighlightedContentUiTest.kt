@@ -15,6 +15,7 @@ import net.mercadosocial.moneda.theme.AppTheme
 import net.mercadosocial.moneda.util.preview_demo_data.news1
 import net.mercadosocial.moneda.util.preview_demo_data.offer1
 import net.mercadosocial.moneda.util.preview_demo_data.offerMinimal
+import androidx.compose.ui.test.assertIsDisplayed
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import androidx.compose.ui.graphics.Color

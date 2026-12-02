@@ -13,6 +13,7 @@ import net.mercadosocial.moneda.features.news.data.NewsRepository
 import net.mercadosocial.moneda.features.nodes.data.ContentLanguageProvider
 import net.mercadosocial.moneda.features.nodes.data.NodesRepository
 import net.mercadosocial.moneda.features.offers.data.OffersRepository
+import net.mercadosocial.moneda.features.push.domain.PushTopicsSync
 import net.mercadosocial.moneda.features.sync.data.SyncCacheDS
 
 class RefreshAllDataUseCase(
@@ -23,6 +24,7 @@ class RefreshAllDataUseCase(
     private val offersRepository: OffersRepository,
     private val syncCacheDS: SyncCacheDS,
     private val contentLanguage: ContentLanguageProvider,
+    private val pushTopicsSync: PushTopicsSync,
 ) {
 
     private val mutex = Mutex()
@@ -44,6 +46,7 @@ class RefreshAllDataUseCase(
             val results = buildMap {
                 put(SyncedContent.Nodes, nodesRepository.syncNodes())   // refreshes the node's enabled languages…
                 clearIfScopeChanged()                                   // …which can change the content language
+                pushTopicsSync.request()          // the node and language are final now; never waited for (U17, D2)
                 put(SyncedContent.News, newsRepository.syncNews())
                 put(SyncedContent.Categories, categoriesRepository.syncCategories())  // before the entities that refer to them
                 put(SyncedContent.Providers, providersRepository.syncProviders())

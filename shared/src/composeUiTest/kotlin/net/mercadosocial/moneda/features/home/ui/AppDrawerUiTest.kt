@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
@@ -70,6 +71,21 @@ class AppDrawerUiTest {
         show(model())
 
         onNodeWithTag(ACCOUNT_HEADER_TAG).assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
+    }
+
+    /** Spec `app-language`, "Item order" and "Open the language dialog". */
+    @Test
+    fun changeLanguageFollowsChangeSocialMarketAndFiresItsAction() = runComposeUiTest {
+        val calls = mutableListOf<String>()
+        show(model(), DrawerActions(onChangeLanguageClick = { calls += "language" }))
+
+        val node = onNodeWithText("Cambiar Mercado Social").getUnclippedBoundsInRoot()
+        val language = onNodeWithText("Cambiar idioma").getUnclippedBoundsInRoot()
+        assertEquals(node.bottom, language.top)                                 // the next item, right below
+        assertEquals(node.left, language.left)
+
+        onNodeWithText("Cambiar idioma").performClick()
+        assertEquals(listOf("language"), calls)
     }
 
     @Test

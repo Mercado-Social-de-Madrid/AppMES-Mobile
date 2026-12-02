@@ -6,7 +6,7 @@ Funciona junto con [OpenSpec](https://github.com/Fission-AI/OpenSpec) para un fl
 
 **¿Qué es SDD?** Spec-Driven Development es un flujo donde el agente trabaja siempre contra artefactos escritos (propuesta, especificación, diseño, tareas) en lugar de instrucciones sueltas en el chat. Cada feature empieza con una spec revisada por el humano y termina con esa spec archivada como fuente de verdad. Los artefactos los genera y mantiene el agente; el humano los revisa y aprueba.
 
-**¿Qué hace OpenSpec?** OpenSpec (desarrollado por Fission-AI) es el motor de workflow: proporciona los comandos `/opsx:propose`, `/opsx:apply`, `/opsx:archive` y el formato estándar de los artefactos. **custom-specboot** es el harness que va encima: define el contexto técnico del proyecto, los agentes especializados y las skills del equipo.
+**¿Qué hace OpenSpec?** OpenSpec (desarrollado por Fission-AI) es el motor de workflow: proporciona las skills `/openspec-propose`, `/openspec-apply-change`, `/openspec-archive-change` (y `/openspec-explore`, `/openspec-sync-specs`, `/openspec-update-change`) y el formato estándar de los artefactos. Desde OpenSpec 2.0 solo hay skills: los antiguos comandos `/opsx:*` de la 1.x ya no se generan. **custom-specboot** es el harness que va encima: define el contexto técnico del proyecto, los agentes especializados y las skills del equipo.
 
 → Para la guía completa del sistema: [GUIA-SDD.md](GUIA-SDD.md)
 
@@ -14,13 +14,14 @@ Funciona junto con [OpenSpec](https://github.com/Fission-AI/OpenSpec) para un fl
 
 ## Estructura
 
-**¿Qué es un symlink?** Un symlink es un acceso directo del sistema de ficheros: apunta a un fichero o directorio real en otro lugar, sin duplicar contenido. Se usan para que Claude Code, Cursor y el CLI de OpenSpec encuentren los artefactos en las rutas que esperan. La fuente real de todo está en `custom-specboot/`; los symlinks en el workspace (`CLAUDE.md`, `openspec/`, `.claude/agents`, `.claude/skills/*`) son solo punteros a ella.
+**¿Qué es un symlink?** Un symlink es un acceso directo del sistema de ficheros: apunta a un fichero o directorio real en otro lugar, sin duplicar contenido. Se usan para que Claude Code, Cursor y el CLI de OpenSpec encuentren los artefactos en las rutas que esperan. La fuente real de todo está en `custom-specboot/`; los symlinks en el workspace (`CLAUDE.md`, `AGENTS.md`, `openspec/`, `.claude/agents`, `.claude/skills/*`) son solo punteros a ella.
 
 ```
 custom-specboot/                     ← este repo [genérico — personalizable]
 ├── CLAUDE.md                        ← punto de entrada del agente [editable]
 │                                      (referenciado desde [workspace]/CLAUDE.md → symlink)
-├── AGENTS.md                        ← punto de entrada para Codex/agentes genéricos
+├── AGENTS.md                        ← punto de entrada para OpenCode, Codex y agentes genéricos
+│                                      (referenciado desde [workspace]/AGENTS.md → symlink)
 ├── GEMINI.md                        ← punto de entrada para Gemini
 ├── codex.md                         ← punto de entrada para GitHub Copilot
 ├── docs/                            ← estándares técnicos [editable — personalizar]
@@ -33,7 +34,8 @@ custom-specboot/                     ← este repo [genérico — personalizable
 │   └── openspec-tasks-mandatory-steps.md  ← pasos obligatorios en tasks.md
 ├── ai-specs/
 │   ├── agents/                      ← roles especializados [editable — personalizar]
-│   │   ├── backend-developer.md       (referenciados desde .claude/agents/ → symlink de dir)
+│   │   ├── backend-developer.md       (referenciados desde .claude/agents/, .cursor/agents/
+│   │   │                               y .opencode/agents/ → symlinks de dir)
 │   │   ├── frontend-developer.md
 │   │   └── devops.md
 │   └── skills/                      ← skills invocables con /nombre [editable]
@@ -70,15 +72,15 @@ custom-specboot/                     ← este repo [genérico — personalizable
 ├── agents/                          ← symlink → ../custom-specboot/ai-specs/agents/
 ├── skills/
 │   ├── commit/ → ...                ← symlinks → ../../custom-specboot/ai-specs/skills/<nombre>/
-│   └── openspec-*/                  ← skills de OpenSpec (instalados por openspec init)
-└── commands/opsx/                   ← slash commands de OpenSpec
+│   └── openspec-*/                  ← skills de OpenSpec (openspec init; o en ~/.claude/skills/ con --scope global)
 
 .cursor/      (Cursor)
 ├── agents/                          ← symlink → ../custom-specboot/ai-specs/agents/
 └── skills/commit/ → ...
 
 .opencode/    (OpenCode)
-└── skills/commit/ → ...
+├── agents/                          ← symlink → ../custom-specboot/ai-specs/agents/
+└── skills/commit/ → ...            (+ las skills openspec-* si openspec init eligió OpenCode)
 
 .kilocode/    (Kilocode)
 └── skills/commit/ → ...
@@ -104,6 +106,15 @@ custom-specboot/                     ← este repo [genérico — personalizable
 > Antigravity en todos los proyectos por un directorio creado por el propio
 > harness. Desde la v0.15.0, `setup.sh` retira sus symlinks de `.agent/` y borra
 > el directorio si queda vacío; si guardas ahí algo más, lo conserva y te avisa.
+
+> **Sobre OpenCode.** OpenCode (v2) solo lee `AGENTS.md` como instrucciones del
+> proyecto: no usa `CLAUDE.md`. Por eso, desde la v0.15.2, `setup.sh` enlaza
+> también `AGENTS.md` en la raíz del proyecto. Los agentes los carga de
+> `.opencode/agents/` (no lee `.claude/agents/`), y `setup.sh` enlaza ahí
+> `ai-specs/agents/`. Las skills las encuentra en `.opencode/skills/`. Las
+> skills de OpenSpec (`openspec-propose`, `openspec-apply-change`,
+> `openspec-archive-change`…) las instala `openspec init` cuando eliges OpenCode.
+> OpenSpec 2.x ya no genera los comandos `/opsx-*` de la 1.x.
 
 ---
 
@@ -171,8 +182,8 @@ bash ~/tools/custom-specboot/specboot init .
 En un solo comando: copia el harness a `./custom-specboot/` (aditivo, no pisa
 nada tuyo), guarda el origen en `.specboot.source` (para futuros `specboot update`),
 y ejecuta `setup.sh`, que crea los symlinks de integración —
-`CLAUDE.md`, `openspec`, y los directorios por herramienta `.claude/`,
-`.cursor/`, `.opencode/`, `.kilocode/` y `.agents/`.
+`CLAUDE.md`, `AGENTS.md`, `openspec`, y los directorios por herramienta
+`.claude/`, `.cursor/`, `.opencode/`, `.kilocode/` y `.agents/`.
 
 > **Manual equivalente:** copia el harness a `tu-proyecto/custom-specboot/`
 > (`git clone <url> custom-specboot` desde la raíz del proyecto) y ejecuta
@@ -185,6 +196,13 @@ Claude Code) al final, para cargar la guía del harness junto a la tuya. Puedes
 mover esa línea a donde prefieras dentro del fichero; mientras exista, no se
 vuelve a añadir. Un `.claude/` existente convive sin problema: `setup.sh` añade
 `agents/` y `skills/*` junto a lo que ya haya.
+
+Con un `AGENTS.md` propio pasa lo mismo: `setup.sh` no lo pisa y le añade al
+final, una sola vez, una frase que pide al agente leer
+`custom-specboot/AGENTS.md` antes de cualquier tarea. No es una línea de import
+con `@` porque no consta que OpenCode ni los demás lectores de `AGENTS.md` la
+expandan. Puedes moverla dentro del fichero o redactarla a tu manera: mientras
+el fichero mencione `custom-specboot/AGENTS.md`, no se vuelve a añadir.
 
 ### Paso 2 — Instalar OpenSpec · `openspec init`
 
@@ -217,8 +235,8 @@ symlink del Paso 1 e instala **solo los comandos, sin tocar tu configuración**.
 > que ya deja el prefijo global dentro de tu `$HOME` y evita el problema para
 > siempre.
 >
-> Lo que **no** funciona como atajo: `npx @fission-ai/openspec …`. Los comandos
-> `/opsx:*` invocan el binario `openspec` (`status`, `instructions`, `store`,
+> Lo que **no** funciona como atajo: `npx @fission-ai/openspec …`. Las skills
+> `openspec-*` invocan el binario `openspec` (`status`, `instructions`, `store`,
 > `list`, `archive`, `new`), así que tiene que estar en el `PATH`. Y `sudo npm
 > install -g` deja el paquete bajo root: cada `npm update -g` volverá a pedirlo.
 
@@ -359,9 +377,10 @@ Tras los 3 pasos, `bash custom-specboot/setup.sh` debe terminar sin el aviso de
   `CLAUDE.md` si ya tenías uno).
 - **NO versionar** — la capa de integración que regeneran `setup.sh` y
   `openspec init`: `openspec` (symlink), `.claude/ .cursor/ .opencode/
-  .kilocode/ .agents/`, y el symlink `CLAUDE.md` **solo si es el generado**
-  (greenfield). En brownfield, tu `CLAUDE.md` es tuyo y **sí** se versiona
-  (`specboot init` lo detecta y deja esa línea comentada en el `.gitignore`).
+  .kilocode/ .agents/`, y los symlinks `CLAUDE.md` y `AGENTS.md` **solo si son
+  los generados** (greenfield). En brownfield, tu `CLAUDE.md` o tu `AGENTS.md`
+  es tuyo y **sí** se versiona (`specboot init` lo detecta y deja esa línea
+  comentada en el `.gitignore`).
 
 Tras un `clone`, se recrea todo con `bash custom-specboot/setup.sh && openspec init`
 — receta completa en [Clonar un proyecto que ya usa custom-specboot](#clonar-un-proyecto-que-ya-usa-custom-specboot).
@@ -386,7 +405,10 @@ cat >> .git/info/exclude <<'EOF'
 /.kilocode/
 /.agent/
 /.agents/
-/CLAUDE.md          # solo greenfield: si tu CLAUDE.md es tuyo (brownfield), NO lo excluyas
+# solo greenfield: si tu CLAUDE.md es tuyo (brownfield), NO lo excluyas
+/CLAUDE.md
+# solo greenfield: si tu AGENTS.md es tuyo (brownfield), NO lo excluyas
+/AGENTS.md
 EOF
 ```
 
@@ -416,8 +438,8 @@ ni `openspec/` y nada del flujo SDD funciona hasta que la regeneras.
 npm install -g @fission-ai/openspec@latest
 
 # Desde la raíz del proyecto recién clonado
-bash custom-specboot/setup.sh   # symlinks: CLAUDE.md, openspec, .claude/ .cursor/ .opencode/ …
-openspec init                   # slash commands /opsx:*
+bash custom-specboot/setup.sh   # symlinks: CLAUDE.md, AGENTS.md, openspec, .claude/ .cursor/ .opencode/ …
+openspec init                   # skills openspec-* (/openspec-propose…)
 ```
 
 Si el `npm install -g` falla con `EACCES`, no es cosa del harness: es el prefijo
@@ -452,8 +474,8 @@ proyecto versionada, así que no tienes que rellenarlo tú.
 
 | Síntoma | Causa | Arreglo |
 |---------|-------|---------|
-| No hay `CLAUDE.md` ni `openspec/` en el clon | Son symlinks git-ignorados (capa de integración) | `bash custom-specboot/setup.sh` |
-| Los `/opsx:*` no existen en el IDE | Falta la capa de OpenSpec | `openspec init` — requiere el binario `openspec` en el `PATH`; si el `npm install -g` dio `EACCES`, ver [la nota del Paso 2](#eacces) |
+| No hay `CLAUDE.md`, `AGENTS.md` ni `openspec/` en el clon | Son symlinks git-ignorados (capa de integración) | `bash custom-specboot/setup.sh` |
+| Las skills `/openspec-propose`, `/openspec-apply-change`… no existen en el IDE, o `/opsx:*` da "Unknown command" | Falta la capa de OpenSpec, o es la sintaxis de OpenSpec 1.x (la 2.x solo instala skills) | `openspec init` — requiere el binario `openspec` en el `PATH`; si el `npm install -g` dio `EACCES`, ver [la nota del Paso 2](#eacces) |
 | `/ui-verify` no autentica contra la app | `playwright/.env` lleva secretos: está git-ignorado y **no viaja** | Copia `custom-specboot/playwright/.env.template` a `custom-specboot/playwright/.env` y rellena `BASE_URL` y credenciales |
 | Git quiere versionar `.claude/`, `openspec`… | El proyecto puso las exclusiones en `.git/info/exclude`, que es **local a cada clon** | Repite el bloque de exclusiones en este clon, o pásalo al `.gitignore` versionado (ver [Alternativa: exclusiones locales](#alternativa-exclusiones-locales-en-gitinfoexclude)) |
 | Falta la sección `Git & Platform` en `project-standards.md` | Proyecto adoptado antes de la v0.8.0 | Ninguno: el primer `/commit` la detecta y ofrece persistirla |
@@ -478,14 +500,14 @@ Para cada feature, el ciclo habitual es:
 
 ```
 /enrich-us <descripción>          ← Opcional: enriquece la idea antes de proponer
-/opsx:propose <descripción>       ← Genera proposal + specs + design + tasks
+/openspec-propose <descripción>       ← Genera proposal + specs + design + tasks
                                   ← 👤 REVISAR artefactos generados
-/opsx:apply <change-name>         ← Implementa las tareas
+/openspec-apply-change <change-name>         ← Implementa las tareas
                                   ← 👤 PROBAR resultado. Si hay gaps: /refine-change
 /adversarial-review <change-name> ← Revisión crítica antes de archivar
 /commit                           ← Propuesta de commit → 👤 CONFIRMAR → commit + PR/MR
                                   ← 👤 CODE REVIEW del equipo
-/opsx:archive <change-name>       ← Fusiona delta specs → openspec/specs/
+/openspec-archive-change <change-name>       ← Fusiona delta specs → openspec/specs/
 ```
 
 → Ver [GUIA-SDD.md](GUIA-SDD.md) para el detalle de cada fase.
@@ -598,6 +620,31 @@ cosas**, y ninguna se arregla sola:
 Nada de esto rompe el resto del harness si lo dejas sin hacer: la skill
 sencillamente falla nombrando lo que falta en vez de entregar un libro sin
 verificar. Pero hasta entonces `/xlsx-workbook` no es utilizable en ese proyecto.
+
+**v0.15.2 — `AGENTS.md` y OpenCode.** Al actualizar, el `setup.sh` que `update`
+re-ejecuta crea el symlink `AGENTS.md` en la raíz del proyecto (o, si ya tienes
+un `AGENTS.md` propio, le añade la frase que apunta a la guía del harness) y el
+symlink `.opencode/agents`. Quedan **dos cosas** a mano:
+
+1. **Las rutas antiguas dentro de tu `custom-specboot/AGENTS.md`.** Es capa
+   proyecto, así que `update` no lo reescribe. La plantilla anterior decía que
+   los agentes y las skills se enlazaban en `.agent/agents/` y `.agent/skills/`,
+   y el harness ya no crea `.agent/` desde la v0.15.0. Busca esas dos líneas (si
+   pasaste `/init-custom-specboot`, el texto puede haber cambiado: busca
+   `.agent/`) y déjalas así:
+
+   ```markdown
+   - **Agents**: `custom-specboot/ai-specs/agents/` (→ `.opencode/agents/`, read by OpenCode)
+   - **Skills**: `custom-specboot/ai-specs/skills/` (→ `.agents/skills/` and `.opencode/skills/`)
+   ```
+
+2. **`/AGENTS.md` en el `.gitignore`.** La pasada de `update` que trae la
+   v0.15.2 corre todavía con la lógica del `specboot` anterior (ver
+   [Estrenar `update` en un proyecto con un harness antiguo](#estrenar-update-en-un-proyecto-con-un-harness-antiguo)),
+   así que el symlink nuevo aparece en `git status` como fichero sin seguimiento.
+   El siguiente `specboot update` añade `/AGENTS.md` al bloque si es el symlink
+   generado; también puedes añadir la línea tú. Si tu `AGENTS.md` es propio, no
+   hay nada que hacer: nunca se añade al `.gitignore` y sigue versionado.
 
 Ambas acciones se activan solo si existe el marcador de instalación
 `.specboot.source`. Ejecutar `update` contra un checkout de la propia semilla
@@ -766,7 +813,7 @@ openspec init   # desde el workspace raíz
 ```
 
 Qué cambia y qué no:
-- **Cambia**: los slash commands en `.claude/commands/opsx/` se actualizan con la nueva versión
+- **Cambia**: las skills `openspec-*` (en `.claude/skills/`, o en `~/.claude/skills/` con `--scope global`) se actualizan con la nueva versión
 - **No cambia**: `openspec/specs/`, `openspec/changes/`, `openspec/config.yaml` — son del equipo
 
 ---
@@ -779,3 +826,26 @@ Qué cambia y qué no:
 - **Ningún commit ni descripción de PR/MR lleva autoría de IA** (Co-Authored-By, Generated by, etc.) — esta regla prevalece sobre cualquier default del sistema
 - **`docs/`** es documentación técnica para todo el equipo, no solo contexto de IA — cualquier desarrollador puede consultarla como referencia de los patrones del proyecto
 - No es necesario que todos los miembros del equipo usen IA: quien no la use puede revisar los artefactos del change (proposal.md, design.md) en los PRs/MRs para entender el contexto
+
+---
+
+## Origen y avisos de terceros
+
+Parte de custom-specboot procede de otros proyectos, los tres con licencia MIT:
+
+- **lidr-specboot**, de LIDR.co: varias skills (algunas copiadas casi tal cual,
+  otras adaptadas) y la base de `docs/base-standards.md`.
+- **superpowers**, de Jesse Vincent: la skill `using-git-worktrees`, que llega
+  a través de lidr-specboot.
+- **somepulp-agents**, de Some Pulp LLC: la estructura y algunas frases de la
+  skill `code-auditing`, que llegan también a través de lidr-specboot.
+
+La licencia MIT pide que el aviso de copyright y el texto de la licencia
+acompañen a las copias. Están en [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md),
+junto con la lista de ficheros que deriva de cada proyecto. `specboot update`
+lo entrega también a los proyectos ya instalados.
+
+El harness está construido alrededor de
+[OpenSpec](https://github.com/Fission-AI/OpenSpec) (`@fission-ai/openspec`), que
+es una dependencia: no se incluye en este repositorio. Cada máquina lo instala
+con `npm` y cada proyecto genera sus comandos con `openspec init`.

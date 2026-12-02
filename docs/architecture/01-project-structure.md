@@ -133,10 +133,10 @@ satisfy; `lifecycle-viewmodel-navigation3` 2.11.0 matches the project's lifecycl
 | Share sheet | Calf (`calf-share`) |
 | QR generation | QRose (`io.github.alexzhirkevich:qrose`, in use since U11); it draws no quiet zone, so give the code a white margin (doc 09) |
 | QR scanning | EasyQRScan (`io.github.kalinjul.easyqrscan:scanner`) behind a `QrScanner` composable (in use since U12; the bundled ML Kit model, no Play Services) |
-| Maps | MapLibre Compose (`org.maplibre.compose:maplibre-compose`) with OpenFreeMap tiles (pre-1.0: pin the version, read release notes on each bump) |
+| Maps | MapLibre Compose (`org.maplibre.compose:maplibre-compose`) with OpenFreeMap tiles (pre-1.0: pin the version, read release notes on each bump). In use since U5, 0.20.0, with `maplibre-compose-runtime-opengl-android` as `runtimeOnly` in `androidMain` (since 0.20 Android needs a renderer artifact; without one the map fails at runtime). The style URL is the instance setting `mapStyleUrl` (doc 05). It ships no 32-bit x86 native library |
 | HTML → AnnotatedString | `be.digitalia.compose.htmlconverter` |
 | In-app browser (Android) | `androidx.browser` |
-| In-app updates (Android) | Play `app-update` / `app-update-ktx` |
+| In-app updates (Android) | Play `app-update-ktx` (in use since U18, 2.1.0, `androidMain` only; its `FakeAppUpdateManager` drives the device tests) |
 | Sticky list headers | `me.gingerninja.lazy:sticky-headers` |
 
 Not used: `koin-compose-navigation3` (experimental API; plain `koinViewModel()` inside Navigation 3

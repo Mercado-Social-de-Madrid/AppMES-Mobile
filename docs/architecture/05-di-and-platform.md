@@ -8,6 +8,7 @@ data class AppConfig(val isDebug: Boolean)
 fun appModule(appConfig: AppConfig) = module {
     single { appConfig }
     single { ApiEndpoint(baseUrl = InstanceConfig.BASE_URL, publicUrl = InstanceConfig.PUBLIC_URL) }   // doc 08, row 14
+    single { MapStyle(InstanceConfig.MAP_STYLE_URL) }
     single<Clock> { Clock.System }       // kotlin.time.Clock: "today" for date rules; tests pass a fixed clock
 }
 
@@ -93,17 +94,22 @@ module { includes(appModule(AppConfig(isDebug = true)), dataModule, viewModelsMo
 ### Instance configuration
 
 The instance's URLs live in the git-ignored `instance.properties` at the repository root (committed template
-`instance.properties.template`): `baseUrl` (the server the app talks to, http(s)) and `publicUrl` (the instance's
+`instance.properties.template`): `baseUrl` (the server the app talks to, http(s)), `publicUrl` (the instance's
 public site: an https site root with no path, since member links are `<publicUrl>socia/…`, the path the App Link
-filter and the scanner expect). Nothing versioned holds a URL, so a fork configures its own.
+filter and the scanner expect) and `mapStyleUrl` (U5: an https URL of the entities map's MapLibre style JSON; it
+needs no key). Nothing versioned holds a URL, so a fork configures its own.
 
 - `:shared:generateInstanceConfig` reads the file (`providers.fileContents`, configuration-cache safe), checks both
-  values and writes `object InstanceConfig { BASE_URL; PUBLIC_URL }` into `build/generated/instanceConfig`, a
+  values and writes `object InstanceConfig { BASE_URL; PUBLIC_URL; MAP_STYLE_URL }` into `build/generated/instanceConfig`, a
   `commonMain` source directory, so Android and iOS compile the same values. A missing file or key, or a malformed
   value, fails the build with a message naming the key, never the value.
 - `androidApp/build.gradle.kts` reads the same file and sets `manifestPlaceholders["publicHost"]`, the host of
   `MainActivity`'s `/socia` App Link filter.
-- `ApiEndpoint` checks both values again at startup (doc 02).
+- `ApiEndpoint` checks both values again at startup (doc 02), and `MapStyle` (`features/entities/domain`, bound in
+  `appModule`) checks the map style (https, a host); the entities ViewModel reads the style from it, never from
+  `InstanceConfig`.
+- The map library needs nothing in `iosApp`: MapLibre Compose's iOS klibs bundle its static library and link system
+  frameworks only (U5; linking is checked on a Mac).
 - In a build script, `java.util…` resolves to the `java` extension: import `java.util.Properties` and friends.
 
 ### `SessionHolder`
@@ -188,6 +194,8 @@ interface ConnectivityChecker {
 interface LanguageProvider {
     /** The app's current language code: "es" or "eu". `ContentLanguageProvider` (doc 02) applies the node's fallback. */
     fun currentLanguage(): String
+    /** Makes it the app language and stores it (U16); read back at once. Main thread. */
+    fun setLanguage(language: String)
 }
 ```
 
@@ -197,10 +205,11 @@ Implementations:
 |---|---|---|
 | `SecureStorage` | `AndroidSecureStorage(context)`: AES-GCM key in the Android Keystore, ciphertext in a dedicated SharedPreferences file. If a value cannot be decrypted (e.g. after a restore to another device), it is deleted and `null` is returned, which simply means "log in again". | `IosSecureStorage`: wraps `KeychainSettings` from multiplatform-settings. |
 | `ConnectivityChecker` | `AndroidConnectivityChecker(context)`: `callbackFlow` over `ConnectivityManager.registerDefaultNetworkCallback` | `IosConnectivityChecker`: `callbackFlow` over `NWPathMonitor` |
-| `LanguageProvider` | `AndroidLanguageProvider(context)`: per-app locale, else `es` (legacy `LangUtils`). Android 13+: `LocaleManager.applicationLocales` (`AppCompatDelegate.getApplicationLocales()` is empty there without an `AppCompatActivity`); below 13: AppCompat's value | `IosLanguageProvider`: first `NSLocale.preferredLanguages` entry |
+| `LanguageProvider` | `AndroidLanguageProvider(context)`: per-app locale, else the system's (`Resources.getSystem()`), through the common `resolveAppLanguage` (unsupported → `es`; the legacy `LangUtils` gave `es` with no per-app locale). Android 13+: read and set through `LocaleManager` (AppCompat's getter is empty and its setter does nothing without a live `AppCompatActivity`); below 13: AppCompat, whose `autoStoreLocales` file (the legacy app's too) `MainActivity`, an `AppCompatActivity`, reads back | `IosLanguageProvider`: first entry of the `AppleLanguages` user default (read back at once after a write; `NSLocale.preferredLanguages` as the fallback); `setLanguage` writes the app's `AppleLanguages` (as iOS Settings' per-app language) and updates its iOS-only `language` flow, which `MainViewController` observes |
 | `AppInfo` | `AndroidAppInfo(context)`: `versionName` and `PackageInfoCompat.getLongVersionCode` from the package manager | `IosAppInfo`: `CFBundleShortVersionString` / `CFBundleVersion` |
 | `MapLauncher` | `AndroidMapLauncher(context)`: `ACTION_VIEW` on a `geo:` link (every maps app is offered, the default respected); `false` on `ActivityNotFoundException`, and the caller opens `openStreetMapUrl` in the in-app browser. No `<queries>` entry: it does not resolve a handler first | `IosMapLauncher`: an action sheet with Apple Maps plus Organic Maps / OsmAnd / Google Maps when `canOpenURL` finds them (schemes in `LSApplicationQueriesSchemes`); anchored to the top view controller's view for iPad |
 | `MailAppLauncher` | `AndroidMailAppLauncher(context)`: `ACTION_MAIN` + `CATEGORY_APP_EMAIL` (the mail app's inbox, after a password reset); `false` on `ActivityNotFoundException`, and the caller shows "no app can open the link". No `<queries>` entry | `IosMailAppLauncher`: `message://` (Apple Mail) after `canOpenURL` (`message` in `LSApplicationQueriesSchemes`) |
+| `AppUpdateChecker` (`features/appupdate/domain`; implementations in its `data`, U18) | `AndroidAppUpdateChecker(appUpdateManager, activityHolder, installerSource, context)`: Play in-app updates, only for installs from Play (`InstallerSource`); one `requestAppUpdateInfo()` per check; the flow from the common `chooseUpdateFlow` started with `startUpdateFlow` on the `CurrentActivityHolder`'s activity, the `market://` page when Play allows none; `downloadStatus` from an `InstallStateUpdatedListener` registered once. `platformModule` binds `AppUpdateManagerFactory.create`, device tests pass a `FakeAppUpdateManager` | `IosAppUpdateChecker(remoteDS, appInfo)`: the App Store lookup (`AppStoreLookupRemoteDS` over `createAppStoreHttpClient`, a plain client sharing the engine, without the API client's plugins) for the bundle id in the device's region, `isUpdateAvailable` (versions part by part, the minimum iOS), `openURL(trackViewUrl)`; no download (`DownloadStatus.None`) |
 | `ImageProcessor` (`features/profile/domain`) | `AndroidImageProcessor`: EXIF orientation (`android.media.ExifInterface`), a subsampled decode (`inSampleSize`), scale, `Matrix` turn and flips, JPEG 100 | `IosImageProcessor`: `UIImage` (already oriented) drawn into a `UIGraphicsImageRenderer` at the target size, `UIImageJPEGRepresentation(…, 1.0)`. Both take the size from the common `profileImageSize` rule, so it is tested once on the JVM |
 
 The secure-storage SharedPreferences file is excluded from Android backups
@@ -221,6 +230,9 @@ actual val platformModule = module {
     single<MapLauncher> { AndroidMapLauncher(androidContext()) }
     single<MailAppLauncher> { AndroidMailAppLauncher(androidContext()) }
     single<ImageProcessor> { AndroidImageProcessor() }
+    singleOf(::CurrentActivityHolder)                               // registered by MesApp (U18)
+    single<AppUpdateManager> { AppUpdateManagerFactory.create(androidContext()) }
+    single<AppUpdateChecker> { AndroidAppUpdateChecker(get(), get(), packageManagerInstallerSource(androidContext()), androidContext()) }
 }
 
 // iosMain/di.ios.kt
@@ -230,18 +242,23 @@ actual val platformModule = module {
     single<ObservableSettings> { NSUserDefaultsSettings(NSUserDefaults.standardUserDefaults) }
     single<SecureStorage> { IosSecureStorage() }
     single<ConnectivityChecker> { IosConnectivityChecker() }
-    single<LanguageProvider> { IosLanguageProvider() }
+    single { IosLanguageProvider() } bind LanguageProvider::class     // MainViewController observes its language
     single<AppInfo> { IosAppInfo() }
     single<MapLauncher> { IosMapLauncher() }
     single<MailAppLauncher> { IosMailAppLauncher() }
     single<ImageProcessor> { IosImageProcessor() }
+    single { AppStoreLookupRemoteDS(createAppStoreHttpClient(engine = get(), json = get())) }   // its own plain client
+    single<AppUpdateChecker> { IosAppUpdateChecker(remoteDS = get(), appInfo = get()) }
 }
 ```
 
 - File naming: `X.kt` in common, `X.android.kt` / `X.ios.kt` for implementations.
 - Implementation naming: `Android<X>` / `Ios<X>`.
-- Services that need the current `Activity` (in-app updates, permission dialogs) take it through
-  a holder that is set from `MainActivity`, or use a library that handles it (moko-permissions).
+- Services that need the current `Activity` (in-app updates, permission dialogs) take it from
+  `CurrentActivityHolder` (`androidMain/util`, U18): `Application.ActivityLifecycleCallbacks` registered by `MesApp`,
+  keeping a weak reference to the last resumed `ComponentActivity` (plain `Activity`s such as Play's dialog wrapper
+  are ignored) and forgetting it when destroyed. Without an activity the service does nothing and logs a warning. Or
+  they use a library that handles it (moko-permissions).
 - **Runtime permissions** (U9): moko-permissions in the screen, the decisions in the ViewModel. The screen creates
   the controller (`rememberPermissionsControllerFactory`, `BindEffect`), reads the state when the user acts and passes
   it to the ViewModel (`ProfileViewModel.onChangeImageClick(CameraPermission)`); the ViewModel answers with a
@@ -251,6 +268,19 @@ actual val platformModule = module {
   ViewModel test.
 - A feature's own platform service lives in its feature (`features/profile/domain/ImageProcessor.kt`,
   `ImageProcessor.android.kt` / `.ios.kt`), bound in both `platformModule`s like the app-wide ones.
+
+### A library with a common API: push notifications (U17)
+
+When a platform library already exposes a common Kotlin API (KMPNotifier), the domain interface (`PushService`) is
+implemented once in `commonMain` (`features/push/data/KmpNotifierPushService`), bound in `dataModule`, and only the
+library's **initialisation** is per platform, run by the entry points: `AndroidPushSetup` (androidMain, bound in the
+Android `platformModule`, started by `MesApp`: the notification channel, then `KMPNotifier.initialize`, then the
+service's listeners) and `initPush()` (iosMain, called from the Swift `AppDelegate`). The implementation must fail
+softly before initialisation (tests and iOS run without it). Its events go to a holder (`PushEventsHolder`, like
+`DeepLinkHolder`) consumed by `NavigationViewModel` with compare-and-clear. Work that must never block a sync and may
+wait a long time offline (Firebase topic calls) runs in an injected app-wide `CoroutineScope`
+(`SupervisorJob() + Dispatchers.Default`, a lambda definition exempted in `KoinGraphTest` with
+`definition<PushTopicsSync>(CoroutineScope::class)`), one call at a time behind a `Mutex`.
 
 ### When `expect`/`actual` is still used
 
@@ -283,24 +313,30 @@ class MesApp : Application() {
             androidContext(this@MesApp)
         }.koin
         koin.get<LegacyDataMigration>().migrate()      // before any screen reads migrated values
-        // optional: NotifierManager.initialize(...), Measure.init(...)
+        koin.get<CurrentActivityHolder>().register(this)   // the Activity for Play's in-app update flows (U18)
+        koin.get<AndroidPushSetup>().start(R.drawable.ic_notification, R.color.notification_color)   // push (U17)
+        // optional: Measure.init(...)
     }
 }
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {               // AppCompat applies the per-app language below 13 (U16)
 
     private val deepLinkHolder: DeepLinkHolder by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) intent?.dataString?.let(deepLinkHolder::onDeepLink)   // not again on rotation
+        if (savedInstanceState == null) {                                       // not again on rotation
+            intent?.dataString?.let(deepLinkHolder::onDeepLink)
+            KMPNotifier.onCreateOrOnNewIntent(intent)                          // a tapped notification (U17)
+        }
         setContent { App() }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent.dataString?.let(deepLinkHolder::onDeepLink)
+        KMPNotifier.onCreateOrOnNewIntent(intent)
     }
 }
 ```
@@ -317,7 +353,13 @@ once from `MesApp`, before the UI starts, and removes each migrated key. It curr
 ### iOS (`iosMain/MainViewController.kt`)
 
 ```kotlin
-fun MainViewController() = ComposeUIViewController { App() }
+fun MainViewController() = ComposeUIViewController {
+    // An in-app language change rebuilds the composition, so the resources are read in the new language (U16).
+    // ViewModels live in the view controller's store, outside `key`, so NavigationViewModel's sync survives.
+    val languageProvider = remember { KoinPlatform.getKoin().get<IosLanguageProvider>() }
+    val language by languageProvider.language.collectAsState()
+    key(language) { App() }
+}
 
 @OptIn(ExperimentalNativeApi::class)
 fun initKoinIos() {                                   // called once from iOSApp.swift init()

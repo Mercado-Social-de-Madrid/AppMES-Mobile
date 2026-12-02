@@ -41,7 +41,7 @@ This workspace uses **custom-specboot** for spec-driven development with OpenSpe
   - `/xlsx-workbook` — spreadsheet deliverables: recalculate, edit structure safely, ingest CSV/TSV, assert key values
   - `/okf-bundle` — maintain an OKF knowledge bundle: index, log, conformance checks
   - `/web-capture` — capture public web pages (screenshot + aria snapshot) as dated evidence
-- **OpenSpec workflow**: `openspec/` (→ `custom-specboot/openspec/`) — `/opsx:propose`, `/opsx:apply`, `/opsx:archive`
+- **OpenSpec workflow**: `openspec/` (→ `custom-specboot/openspec/`) — skills `/openspec-propose`, `/openspec-apply-change`, `/openspec-archive-change` (also `/openspec-explore`, `/openspec-sync-specs`, `/openspec-update-change`; OpenSpec 2.x has no `/opsx:*` commands, that was the 1.x syntax)
 
 ## Project Overview
 
@@ -52,7 +52,7 @@ badge), read news and offers, show their digital member card (QR) to get discoun
 profile and send invitations — all scoped to a territorial node (Madrid, Euskadi…), in Spanish and Basque.
 
 It is an **incremental migration** of the legacy Java Android app
-(`/home/julio/AndroidstudioProjects/MES_Android`, GitHub `Mercado-Social-de-Madrid/Etics-Android`,
+(`/home/julio/AndroidstudioProjects/MES_Android`, GitHub `Mercado-Social-de-Madrid/AppMES-Android`,
 read-only reference). The architecture spec in `docs/architecture/` (normalized from the Festiverso
 KMP project) is **binding**; the migration phases and status are in `docs/plan.md`.
 

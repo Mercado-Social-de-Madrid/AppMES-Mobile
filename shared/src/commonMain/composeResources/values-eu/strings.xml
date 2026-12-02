@@ -10,6 +10,10 @@
     <!-- Nodes -->
     <string name="select_mes">Merkatu Soziala Hautatu</string>
     <string name="change_social_market">Merkatu Soziala Aldatu</string>
+    <string name="change_language">Hizkuntza aldatu</string>
+    <!-- The language dialog's names, the same in both languages (legacy langs.xml, U16) -->
+    <string name="language_name_es">Castellano</string>
+    <string name="language_name_eu">Euskara</string>
     <string name="nodes_empty">Ez dago Merkatu Sozialik eskuragarri.</string>
     <!-- News -->
     <string name="news_mes">MESen albistea</string>
@@ -40,6 +44,7 @@
 
     <!-- entities (legacy texts) -->
     <string name="search">Bilatu</string>
+    <string name="map_list">Mapa - Zerrenda</string>
     <string name="with_benefits">Bazkideentzako abantailekin</string>
     <string name="with_badge">Ikurrarekin</string>
     <string name="categories">Kategoriak</string>
@@ -169,4 +174,41 @@
     <!-- Profile (U9), written for the app (the legacy system chooser had no texts): Basque review -->
     <string name="take_photo">Argazkia atera</string>
     <string name="choose_from_gallery">Galeriatik aukeratu</string>
+
+    <!-- Onboarding (U15, legacy intro.xml and strings.xml) -->
+    <string name="title_intro_0">Kaixo!</string>
+    <string name="title_intro_1">Gara</string>
+    <string name="title_intro_2">Hemen ahal izango duzu</string>
+    <string name="title_intro_3">Sarbidea izango duzu</string>
+    <string name="title_intro_4">Izango duzu</string>
+    <string name="title_intro_5">Baliatzeko</string>
+    <string name="text_intro_0">Ongi etorri Gizarte Merkatuaren aplikaziora</string>
+    <string name="text_intro_1">ekonomia soziala eta solidarioa sustatzen duen sarea</string>
+    <string name="text_intro_2">Gizarte Merkatuaren erakundeak eta haien eskaintzak aurkitzea</string>
+    <string name="text_intro_3">Gizarte Merkatuaren azken berriak eta deialdietara</string>
+    <string name="text_intro_4">zure bazkide txartel digitalera sarbidea</string>
+    <string name="text_intro_5">GEMeko erakundeen abantailak eta deskontuak</string>
+    <string name="intro_start">Hasten gara?</string>
+    <string name="go_to_entities_list">Hasi!</string>
+    <string name="select_market">Aukeratu zein merkatutara sartu nahi duzun</string>
+    <string name="logo_mes">Merkatu sozialaren logotipoa</string>
+    <string name="next_intro_screen">Hurrengo sarrerako pantaila</string>
+    <!-- App update banner (U18). New texts (the legacy library had none in Basque): native review pending. -->
+    <string name="new_version_available">Bertsio berria eskuragarri!</string>
+    <string name="update_app">Eguneratu</string>
+    <string name="update_downloaded">Eguneraketa deskargatuta</string>
+    <string name="restart_app">Berrabiarazi</string>
+    <string name="close_new_version_notice">Bertsio berriaren abisua itxi</string>
+
+    <!-- Push notifications (U17): the legacy dialog, the permission rationale and the notification channel. -->
+    <string name="mes_news">MESen albistea</string>
+    <string name="new_offer">Eskaintza berria</string>
+    <string name="new_offer_by">Eskaintza berria %1$s(e)tik</string>
+    <string name="see_full_news">Albiste osoa ikusi</string>
+    <string name="see_full_offer">Eskaintza osoa ikusi</string>
+    <string name="close">Itxi</string>
+    <string name="notifications_permission">Jakinarazpenen baimena</string>
+    <string name="notifications_permission_rationale_msg">Android bertsio 13tik aurrera, erabiltzaileak jasotako jakinarazpenak aukeratzeko aukera du. Merkatu Sozialeko albisteen berri izan nahi baduzu, onartu baimena ;)</string>
+    <string name="channel_news_offers_name">Albisteak eta eskaintzak</string>
+    <string name="channel_news_offers_description">Merkatu Sozialeko albiste eta eskaintza berrien abisuak</string>
 </resources>

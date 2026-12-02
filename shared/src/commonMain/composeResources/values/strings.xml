@@ -10,6 +10,10 @@
     <!-- Nodes -->
     <string name="select_mes">Selecciona Mercado Social</string>
     <string name="change_social_market">Cambiar Mercado Social</string>
+    <string name="change_language">Cambiar idioma</string>
+    <!-- The language dialog's names, the same in both languages (legacy langs.xml, U16) -->
+    <string name="language_name_es">Castellano</string>
+    <string name="language_name_eu">Euskara</string>
     <string name="nodes_empty">No hay ningún Mercado Social disponible.</string>
     <!-- News -->
     <string name="news_mes">Noticia del MES</string>
@@ -40,6 +44,7 @@
 
     <!-- entities (legacy texts) -->
     <string name="search">Buscar</string>
+    <string name="map_list">Mapa - Lista</string>
     <string name="with_benefits">Con ventajas para socias</string>
     <string name="with_badge">Con distintivo</string>
     <string name="categories">Categorías</string>
@@ -169,4 +174,41 @@
     <!-- Profile (U9), written for the app (the legacy system chooser had no texts): Basque review -->
     <string name="take_photo">Hacer una foto</string>
     <string name="choose_from_gallery">Elegir de la galería</string>
+
+    <!-- Onboarding (U15, legacy intro.xml and strings.xml) -->
+    <string name="title_intro_0">¡Hola!</string>
+    <string name="title_intro_1">Somos</string>
+    <string name="title_intro_2">Aquí podrás</string>
+    <string name="title_intro_3">Accederás</string>
+    <string name="title_intro_4">Tendrás</string>
+    <string name="title_intro_5">Para beneficiarte</string>
+    <string name="text_intro_0">Bienvenida a la app del Mercado Social</string>
+    <string name="text_intro_1">una red que promueve la economía social y solidaria</string>
+    <string name="text_intro_2">encontrar las entidades del Mercado Social y sus ofertas</string>
+    <string name="text_intro_3">a las últimas novedades y convocatorias del Mercado Social</string>
+    <string name="text_intro_4">acceso a tu carné de socia digital</string>
+    <string name="text_intro_5">de las ventajas y descuentos de entidades del MES</string>
+    <string name="intro_start">¿Comenzamos?</string>
+    <string name="go_to_entities_list">¡Comenzar!</string>
+    <string name="select_market">Selecciona el mercado al que quieres acceder</string>
+    <string name="logo_mes">Logo del mercado social</string>
+    <string name="next_intro_screen">Siguiente pantalla de introducción</string>
+    <!-- App update banner (U18). Legacy SimpleAppUpdate texts; the Basque ones are new. -->
+    <string name="new_version_available">¡Nueva versión disponible!</string>
+    <string name="update_app">Actualizar</string>
+    <string name="update_downloaded">Actualización descargada</string>
+    <string name="restart_app">Reiniciar</string>
+    <string name="close_new_version_notice">Cerrar el aviso de nueva versión</string>
+
+    <!-- Push notifications (U17): the legacy dialog, the permission rationale and the notification channel. -->
+    <string name="mes_news">Noticia del MES</string>
+    <string name="new_offer">Nueva oferta</string>
+    <string name="new_offer_by">Nueva oferta de %1$s</string>
+    <string name="see_full_news">Ver noticia completa</string>
+    <string name="see_full_offer">Ver oferta completa</string>
+    <string name="close">Cerrar</string>
+    <string name="notifications_permission">Permiso de notificaciones</string>
+    <string name="notifications_permission_rationale_msg">A partir de la versión 13 de Android, el usuario tiene la opción de elegir qué notificaciones quiere recibir. Si quieres estar al día de las noticias del Mercado Social, acepta el permiso ;)</string>
+    <string name="channel_news_offers_name">Noticias y ofertas</string>
+    <string name="channel_news_offers_description">Avisos de nuevas noticias y ofertas del Mercado Social</string>
 </resources>

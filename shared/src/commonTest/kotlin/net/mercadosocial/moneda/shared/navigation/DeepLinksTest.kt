@@ -15,7 +15,7 @@ class DeepLinksTest {
     fun memberLinkWithANodeOpensTheCheckOverTheHome() {
         assertEquals(
             listOf(Routes.Home, Routes.MemberCheck(city = "mad", memberId = "1234")),
-            parseDeepLink(card, TEST_PUBLIC_URL, hasNode = true),
+            parseDeepLink(card, TEST_PUBLIC_URL, base = Routes.Home),
         )
     }
 
@@ -23,7 +23,16 @@ class DeepLinksTest {
     fun memberLinkWithoutANodeOpensTheCheckOverNodeSelection() {
         assertEquals(
             listOf(Routes.NodeSelection, Routes.MemberCheck(city = "mad", memberId = "1234")),
-            parseDeepLink(card, TEST_PUBLIC_URL, hasNode = false),
+            parseDeepLink(card, TEST_PUBLIC_URL, base = Routes.NodeSelection),
+        )
+    }
+
+    /** U15: a link on a fresh install opens the check over the onboarding. */
+    @Test
+    fun memberLinkOnAFreshInstallOpensTheCheckOverTheOnboarding() {
+        assertEquals(
+            listOf(Routes.Onboarding, Routes.MemberCheck(city = "mad", memberId = "1234")),
+            parseDeepLink(card, TEST_PUBLIC_URL, base = Routes.Onboarding),
         )
     }
 
@@ -31,13 +40,13 @@ class DeepLinksTest {
     fun invalidMemberLinkStillOpensTheDialog() {
         assertEquals(
             listOf(Routes.Home, Routes.MemberCheck(city = null, memberId = null)),
-            parseDeepLink("https://$TEST_HOST/socia/?city=mad", TEST_PUBLIC_URL, hasNode = true),
+            parseDeepLink("https://$TEST_HOST/socia/?city=mad", TEST_PUBLIC_URL, base = Routes.Home),
         )
     }
 
     @Test
     fun otherUrlsAreNotMapped() {
-        assertNull(parseDeepLink("https://$TEST_HOST/qr/abc", TEST_PUBLIC_URL, hasNode = true))
-        assertNull(parseDeepLink("https://other.example.org/socia/?city=mad&member_id=1", TEST_PUBLIC_URL, hasNode = true))
+        assertNull(parseDeepLink("https://$TEST_HOST/qr/abc", TEST_PUBLIC_URL, base = Routes.Home))
+        assertNull(parseDeepLink("https://other.example.org/socia/?city=mad&member_id=1", TEST_PUBLIC_URL, base = Routes.Home))
     }
 }

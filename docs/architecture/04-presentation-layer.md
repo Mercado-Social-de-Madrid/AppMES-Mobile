@@ -420,8 +420,9 @@ fun Navigation(viewModel: NavigationViewModel = koinViewModel()) {
             rememberViewModelStoreNavEntryDecorator(),      // ViewModels are scoped to their entry
         ),
         entryProvider = entryProvider {
+            onboardingEntries(backStack, onCompleted = viewModel::onIntroDone)
             nodesEntries(backStack, onNodeSelected = viewModel::onNodeSelected)
-            homeEntries(backStack)
+            homeEntries(backStack, onNodeSelected = viewModel::onNodeSelected, onLanguageSelected = viewModel::onLanguageSelected)
             newsEntries(backStack)
             authEntries(backStack)
         },
@@ -431,18 +432,24 @@ fun Navigation(viewModel: NavigationViewModel = koinViewModel()) {
 
 Work that must outlive a screen (the node change and its sync) runs in `NavigationViewModel`, whose
 `viewModelScope` lives as long as the navigation: an entry's ViewModel is cleared as soon as the entry
-leaves the back stack. The entries receive it as a callback (`onNodeSelected`).
+leaves the back stack. The entries receive it as a callback (`onNodeSelected`, `onLanguageSelected`).
 
 `NavigationViewModel`:
 
-- `startRoute`: `Routes.NodeSelection` while no node is selected (first launch), otherwise `Routes.Home`.
-  When it starts with a node, it also runs `RefreshAllDataUseCase`.
+- `startRoute`: `Routes.Onboarding` until the onboarding is completed once (`OnboardingLocalDS`, U15), then
+  `Routes.NodeSelection` while no node is selected, otherwise `Routes.Home`. When it starts on `Home`, it also runs
+  `RefreshAllDataUseCase`. `onIntroDone(node)` marks the onboarding completed, then changes the node as
+  `onNodeSelected` does.
   It is computed synchronously from `NodesRepository` (Settings reads are synchronous), so there is no
   loading state. The node can be changed later from the menu (`ChangeNodeUseCase`, doc 03).
-- `onResumed()`: called on every resume. Changing the app language recreates the activity but keeps this
-  ViewModel, so the start sync does not run again; when the app language differs from the last one seen and
-  a node is selected, it runs `RefreshAllDataUseCase`, which clears and resyncs the content (doc 02,
-  "Content scope").
+- `onResumed()`: called on every resume. Changing the app language outside the app (Android 13+'s per-app
+  language setting) recreates the activity but keeps this ViewModel, so the start sync does not run again; when
+  the app language differs from the last one seen and a node is selected, it runs `RefreshAllDataUseCase`, which
+  clears and resyncs the content (doc 02, "Content scope").
+- `onLanguageSelected(language)` (U16, the drawer's language dialog): the current language changes nothing;
+  another one goes to `LanguageProvider.setLanguage`, becomes the last one seen (so the resume after Android's
+  recreation does not sync twice) and, with a node selected, runs `RefreshAllDataUseCase` at once. Android then
+  recreates the activity; iOS rebuilds the UI (`MainViewController`, doc 05).
 - Observes `SessionHolder.sessionExpired` (doc 05): clears the stored account (`AuthRepository.clearAccount()`;
   the client already removed the token) and emits `UiAction.SessionExpired`, which replaces the back stack with
   `Routes.Login`. Back from that login leaves the app; a login from there replaces the stack with `Routes.Home`
@@ -487,9 +494,10 @@ screen needs it.
 
 Navigation 3 has no built-in deep-link handling: the app turns a URL into a back stack.
 
-- `shared/navigation/DeepLinks.kt`: `fun parseDeepLink(url: String, publicUrl: String, hasNode: Boolean): List<Routes>?`
+- `shared/navigation/DeepLinks.kt`: `fun parseDeepLink(url: String, publicUrl: String, base: Routes): List<Routes>?`
   maps each supported URL to the back stack to show, e.g. `[Home, MemberCheck(city, memberId)]` for a member card
-  link of the instance's public site (U12; `[NodeSelection, …]` when no node is chosen yet). News and offer links
+  link of the instance's public site (U12). `base` is the route the start would choose now (`Onboarding`,
+  `NodeSelection` or `Home`), so a link on a fresh install opens over the onboarding. News and offer links
   come with their units. Unknown URLs return `null` and are ignored.
 - `DeepLinkHolder` (`single`, no dependencies) holds the pending URL. Entry points feed it: Android from
   `MainActivity` (`onCreate` and `onNewIntent`, App Links with `autoVerify`), iOS from `onOpenURL` via a

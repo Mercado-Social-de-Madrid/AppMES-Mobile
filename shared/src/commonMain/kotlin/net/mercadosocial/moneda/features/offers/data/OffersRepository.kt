@@ -39,5 +39,22 @@ class OffersRepository(
             .map { }
     }
 
+    /**
+     * Fetches and stores one offer of the selected node, which [observeOffer] then shows (spec `offers`, "Offer
+     * announced by a push and not stored yet"). The next sync keeps it, as the server lists it. Success carries
+     * whether it was stored: not when no node is selected or the node changed while it was in flight.
+     */
+    suspend fun fetchOffer(id: String): ApiResult<Boolean> {
+        val nodeId = nodesRepository.getSelectedNodeId() ?: return ApiResult.Success(false) // no node: nothing to fetch
+        return offersRemoteDS.getOffer(nodeId, id)
+            .onFailure { Logger.w { "fetchOffer($id) failed: $it" } }
+            .map { response ->
+                // Discarded if the user switched node while it was in flight.
+                val stored = nodesRepository.getSelectedNodeId() == nodeId
+                if (stored) offersDao.upsert(response.toDbOffer())
+                stored
+            }
+    }
+
     suspend fun deleteAll() = offersDao.deleteAll()
 }

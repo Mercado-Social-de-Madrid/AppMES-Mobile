@@ -1,0 +1,154 @@
+# Tasks
+
+## 0. Branch
+
+- [x] 0.1 Create the feature branch `migrate-map` from `migrate-favourites`, which holds U9, its archive and the parked U10 plan. The project formula is `<issue>-<slug>`, but no GitHub issue exists yet: rename the branch when it does. Verify with `git branch --show-current`.
+  - Created during planning (2026-11-24); `git branch --show-current` → `migrate-map`. The user's uncommitted harness update (`custom-specboot/` 0.15.2, `.gitignore`, `README.md`, `project-standards.md`) is still in the working tree and is not part of this change.
+
+## 1. Read, legacy analysis and library
+
+- [x] 1.1 Read the documents below. Note in this task any rule the design breaks (none expected).
+  - `docs/architecture/README.md` and docs 01 (catalog), 04, 05 (instance config), 06, 07 and 09.
+  - `custom-specboot/docs/{base,frontend,backend}-standards.md` and `project-mandatory-steps.md`.
+  - Read-only, in the legacy app (`/home/julio/AndroidstudioProjects/MES_Android/app/src/main/`): `java/.../ui/entities/map/EntitiesMapFragment`, `EntitiesFragment` (`showScreenType`, the menu), `EntitiesPresenter` (`onMapListButtonClick`, `loadCacheData`), `res/menu` (the entities menu), `fragment_entities_map.xml`, `dimens.xml` (`padding_map`).
+  - Already read during planning (2026-11-24): all the legacy files above; the KMP `EntitiesViewModel`, `EntitiesScreen`, `Provider`, `shared/build.gradle.kts` (instance config), `instance.properties.template`; inventory 7.3; doc 01's catalog row.
+  - Targets: `features/entities/{domain,ui}`; `shared/build.gradle.kts`; `instance.properties.template`; `di.kt`; `composeResources`.
+  - Done (2026-11-24): read the architecture README and docs 01, 04, 05 (instance config), 09, the standards and the legacy files again. The design breaks no rule. **Test device:** on the user's instruction (2026-11-24) every emulator check in this change (1.2, 1.3, 4.2, 4.3, 5.3–5.5) runs on the user's phone instead (Redmi Note 8T, Android 11, arm64, Wi-Fi adb, `ANDROID_SERIAL`), for install and test only; the legacy debug build (`net.mercadosocial.moneda.debug`) is already installed there next to the new app. Android 8.1 and 15 are therefore not covered by this change's device runs.
+- [x] 1.2 Legacy UI analysis (doc 09). Read the menu icons `ic_map` and `ic_list` (densities and px), `ic_marker_mes` (xxhdpi 102 px), the `items_over_toolbar` tint and the strings `map_list` (es and eu). Capture the legacy map on the Android 8.1 emulator: the toolbar with both icons, the map fitted to the stored entities, and a marker's info window. The legacy app needs its Google Maps key; if its debug build cannot show the map, capture what it shows and use the code as the reference. Then map the result to doc 09's tokens: the cluster circle's colour and text, and the bubble's card and text style. List the legacy problems found (the crash on an entity without coordinates, the maximum zoom on a single marker, the search ignored on the map), and bring any important new one to the user before section 4. Verify by listing the captures, measures and findings here.
+  - Done (2026-11-24) on the phone (legacy 4.7.5 debug, its Google Maps key works; Android 11, 440 dpi). Captures in the session scratchpad `u5/`: `legacy-start.png` (list, toolbar with `ic_map` left of `ic_search`), `legacy-map.png` (map fitted to the node's stored entities, toolbar with `ic_list`), `legacy-infowindow.png` (+ `-crop`: a marker's info window).
+  - Measures: `ic_map` only in `mipmap-xhdpi`, 57 px (28.5 dp, a white map pin over a folded map, like `ic_search`); `ic_list` only in `mipmap-xhdpi`, 48 px (24 dp), drawn in `#5A366C` and tinted by `items_over_toolbar` (= white) as every toolbar icon; `ic_marker_mes` only in `mipmap-xxhdpi`, 102 × 102 px (34 dp; the pin is 70 × 102 px centred, solid `#8600AC` with a transparent hole), anchored at its bottom centre by `BitmapDescriptorFactory.fromResource` + Google's default anchor. `map_list`: "Mapa - Lista" (es), "Mapa - Zerrenda" (eu). `padding_map` 20 dp.
+  - Info window (Google's default, title only): a white card with barely rounded corners, a soft shadow and a centred tail pointing at the marker; the name in the system font, bold, black, about 15 sp on one line (measured in 5.5); about 23 dp high plus a 5 dp tail, as wide as the name. On a marker tap Google also centres the camera on it and shows its map toolbar (directions, open in Google Maps).
+  - Mapping to doc 09: the bubble is a `WhiteCard`-like white surface with a 2 dp corner, 2 dp elevation and a tail, the name in `FontFamily.Default` bold 15 sp black (16 sp at first; measured in 5.5) (the legacy info window, not the list's Comfortaa: D5 adjusted). Clusters: a `Purple` (`#5A366C`, primary) circle with a 2 dp white ring and a white bold count (white on `Purple` 10.6:1), 36 / 44 / 52 dp for < 10 / < 50 / ≥ 50 entities.
+  - Legacy problems: (1) crash on an entity without coordinates (`new LatLng(entity.getLatitude(), …)` unboxes a null `Double`); (2) a single marker is fitted at the maximum zoom (`newLatLngBounds` of one point); (3) the map reloads the stored list (`loadCacheData`, shuffled) and ignores the search text and categories; (4) new, minor: a marker tap pans the camera to it (Google default), not kept, recorded in doc 09; (5) new: Google's map toolbar offered directions from the map; the new map drops it, and directions stay one tap away in the detail's map button (`MapLauncher`, every maps app). Reported to the user with the 1.3 results; not a layout or navigation change.
+- [x] 1.3 Spike (D1). Add MapLibre Compose (the newest version matching Compose 1.12.1 and Kotlin 2.4.20) to `libs.versions.toml` and `commonMain`. Put a throwaway map with OpenFreeMap's style (from the developer's `instance.properties`, never a versioned file) and two GeoJSON markers behind a debug-only button, and remove it afterwards. On the **Android 15** emulator, then **Android 8.1**, one at a time (`ANDROID_SERIAL`), check:
+  - tiles render; pan and zoom work; the attribution shows;
+  - a layer click is received; the camera fits bounds with padding;
+  - a screen position can be read for a coordinate (for the bubble);
+  - whether clustering and the cluster expansion zoom exist.
+
+  Also record:
+  - the APK size change per ABI;
+  - whether `compileKotlinIosSimulatorArm64` succeeds;
+  - what iOS needs (a Swift Package in Xcode or nothing), from the library's docs.
+
+  If the map does not render on either emulator, or the library needs newer Compose or Kotlin, stop and ask the user. Verify by recording each finding here and adjusting D5 to the actual API.
+  - Done (2026-11-24) on the phone (Android 11, Adreno 610), not on the emulators (see 1.1). Version: **MapLibre Compose 0.20.0**, the newest; its metadata requires exactly Compose 1.12.1, Kotlin 2.4.20, lifecycle 2.11.0, coroutines 1.11.0 and htmlconverter 1.1.1, as the project. Since 0.20 the native engine comes through `maplibre-native-ffi`, and Android needs a renderer artifact at runtime: `maplibre-compose-runtime-opengl-android` (`runtimeOnly` in `androidMain`; OpenGL ES works on every Android ≥ 7, Vulkan does not). Both in `libs.versions.toml`; the spike screen is removed.
+  - Tiles render (OpenFreeMap "liberty", from the git-ignored `instance.properties`); pan, zoom and double tap work; the default overlay shows the MapLibre logo and the attribution ("OpenFreeMap © OpenMapTiles Data from OpenStreetMap", links + an (i) toggle) and a scale bar while zooming.
+  - Layer clicks: `onClick` on `SymbolLayer` / `CircleLayer` gets the features with their properties (`{"id","name"}`; clusters `{"cluster","cluster_id","point_count","point_count_abbreviated"}`); a click on nothing reaches `MapInteractions { callbacks { click { onUnhandled { … } } } }` with its position.
+  - Camera: `MapState.fitCameraToBounds(BoundingBox, CameraFit(fitPadding = DpPadding(20.dp…)))` put the westmost point exactly 20 dp from the edge. `rememberMapState` is itself `rememberSaveable` and saves the camera (D6 is simpler: no saver of our own).
+  - Bubble: `MapState.screenLocationFromPosition(Position)` returns a `DpOffset` once a viewport exists.
+  - Clustering: `rememberGeoJsonSource(data) { cluster = true; clusterRadius = … }`, and `mapState.style.sources[source]?.getClusterExpansionZoom(feature)` answered 4.0 for a cluster at zoom 3. **Trap:** a symbol layer whose font the style's server does not have (the library default "Open Sans Regular") stops the whole GeoJSON tile from rendering, clusters and markers included, with only a 404 in the log. The cluster count must use a font of the loaded style: read `text-font` from the style's own symbol layers (`mapState.style.layers`, `LayerHandle.getProperty("text-font")`; OpenFreeMap: Noto Sans Regular/Italic/Bold), prefer a bold one, and draw no count until one is known.
+  - Marker image: `image(painterResource(…), size = DpSize(…))`; without a size a raster painter is drawn at its pixel size; anchor with `iconAnchor = SymbolAnchor.Bottom`.
+  - APK (debug, universal): 47.97 → 88.96 MB (+41.0 MB). Native libraries per ABI, uncompressed: arm64-v8a +14.4 MB (`libmaplibre-native-c.so` 13.4 MB + JNI 1.0 MB), armeabi-v7a +9.8 MB, x86_64 +15.0 MB, **x86 none**: MapLibre ships no 32-bit x86 build, so the map cannot run on x86 devices, including the project's Android 8.1 emulators (`Pixel_4_API_27`, `Small_Phone_API_27` are x86). Reported to the user. An App Bundle per ABI adds about 5–7 MB of download to a phone.
+  - iOS: `compileKotlinIosSimulatorArm64` succeeds. Nothing to add in Xcode: the `maplibre-native-ffi-runtime-metal` klib bundles `libmaplibre-native-c.a` and links only system frameworks (Metal, CoreText, QuartzCore…), so task 4.4 has nothing to do. Linking, rendering and gestures need a Mac.
+
+## 2. Configuration and rules (D2, D4)
+
+- [x] 2.1 `mapStyleUrl` (D2). Add it to `instance.properties.template` (empty, documented), to the Gradle generator (https required; the build error names the key), as `InstanceConfig.MAP_STYLE_URL`, and as Koin's `MapStyle` (init check as `ApiEndpoint`). Verify:
+  - a build without the key fails with its name, then succeeds once it is set in the developer's `instance.properties`;
+  - `MapStyleTest` covers an https URL accepted, and http, blank and non-URL rejected;
+  - `KoinGraphTest` passes;
+  - `git grep -n openfreemap` prints no versioned URL.
+  - Done (2026-11-24). The style URL names a file, so it has its own check (https, a host, no spaces), not the trailing-"/" rule of the other keys. With the key commented out, `generateInstanceConfig` fails with "instance.properties: mapStyleUrl must be an https URL of a MapLibre style JSON (see instance.properties.template)"; with it set it generates `InstanceConfig.MAP_STYLE_URL`. `MapStyle` (`features/entities/domain`) is bound with `single { MapStyle(InstanceConfig.MAP_STYLE_URL) }` in `appModule`. `MapStyleTest` 4/4 and `KoinGraphTest` 1/1 pass. `git grep openfreemap` finds only the library's name in docs 01 and the inventory; `git grep "openfreemap.org"` finds nothing. The developer's `instance.properties` has the "liberty" style.
+- [x] 2.2 `mapPlaces`, `cameraTarget` and `placesKey` (D4). Write `MapRulesTest` first, then implement. Verify that it passes with these cases:
+  - places in the list's order;
+  - null latitude, null longitude, NaN, latitude 91 and longitude 181 skipped;
+  - no places → `None`;
+  - one place, and several places at one point → `Point` at zoom 16;
+  - two or more → the bounds of all of them;
+  - entities across the antimeridian are not needed (a node is one region): state this in the KDoc;
+  - `placesKey` is the same for a reordered list and differs when an id is added or removed.
+  - Done (2026-11-24): `features/entities/domain/EntitiesMap.kt` (`MapPlace`, `CameraTarget`, `mapPlaces`, `cameraTarget`, `placesKey`, plus `clusterCountFont` for the 1.3 font trap). `MapRulesTest` 12/12 passes: order, the eight unusable coordinates (null, NaN, ±91, ±181) skipped and the ±90/±180 edges kept, `None`, `Point` at 16 for one place and for several at one point, `Bounds` for three places and for two on one meridian, `placesKey` order-free and changing on add/remove, and the count font (first bold stack, else first, else null). The antimeridian limit is in `cameraTarget`'s KDoc.
+
+## 3. Presentation logic (D3)
+
+- [x] 3.1 `EntitiesViewModel`: `UiState.view`, `onToggleView()` and `UiState.mapStyleUrl`. Write the `EntitiesViewModelTest` cases first. Verify that they pass:
+  - it starts on `List`;
+  - a toggle goes to `Map` and back;
+  - the view is restored from the `SavedStateHandle`;
+  - it is kept after applying and removing a filter and after a node change;
+  - `mapStyleUrl` comes from `MapStyle`.
+  - Done (2026-11-24): `EntitiesView { List, Map }`, `UiState.view` / `mapStyleUrl` (both already in the initial state, so the toolbar never shows a wrong icon first), `onToggleView()`; the view is the `"view"` key of the `SavedStateHandle` and an unknown value reads as the list. `EntitiesViewModelTest` 21/21 (5 new: starts on the list, toggle to the map and back with the same entities, restored from the saved state, kept across apply/remove filter and a node change, `mapStyleUrl` from `MapStyle`); `KoinGraphTest` passes with the new constructor parameter.
+
+## 4. Screen (D5–D8)
+
+- [x] 4.1 Strings and drawables. Copy `map_list` (es and eu) from the legacy `strings.xml` files as it is. Copy `ic_map`, `ic_list` and `ic_marker_mes` from the legacy mipmaps at the densities found in 1.2. Verify that `StringResourcesTest` passes and that `:androidApp:assembleDebug` succeeds.
+- [x] 4.2 The toolbar action (D7), and the map view in `EntitiesContent` (D5, D6, D8):
+  - the GeoJSON source with clustering, the cluster and marker layers, cluster and marker clicks, and the bubble overlay;
+  - the saved camera with its refit only on a new `placesKey`;
+  - the empty map;
+  - previews of the toolbar on both views and of the bubble card.
+
+  Tune the cluster radius on the emulator with the Madrid-sized stored list. Verify that `:androidApp:assembleDebug` and `compileKotlinIosSimulatorArm64` succeed.
+  - 4.1 done (2026-11-24): `map_list` "Mapa - Lista" / "Mapa - Zerrenda"; `ic_map` → `drawable-xhdpi/ic_toolbar_map.png`, `ic_list` → `drawable-xhdpi/ic_toolbar_list.png`, `ic_marker_mes` → `drawable-xxhdpi/ic_map_marker.png` (the only densities the legacy app has). `StringResourcesTest` passes; `assembleDebug` succeeds.
+  - 4.2 done (2026-11-24): `EntitiesMapListAction` (before the search action, 28.5 / 24 dp, the toolbar's white tint: both legacy PNGs are purple in the file) and `features/entities/ui/EntitiesMapView.kt` (`EntitiesMap`, `MarkerBubble`). The bubble is a child of the map's overlay placed with the library's `Modifier.placedAt(position, Alignment.BottomCenter)` above the 34 dp marker, so it follows the camera with no projection code. The cluster count font is read once the style is `Ready`. The map keeps `MapOverlay.Default` (attribution, MapLibre logo, a compass while rotated, a scale bar while zooming). Cluster radius tuned on the phone with Madrid's 211 stored entities: 50 (at 40 the 52 dp circles touched). Previews: the toolbar on both views, the bubble. On the phone: the map fits Madrid's entities (-4.2° to 2.14°, the outer markers 20 dp from the edges), the 208 cluster splits into 187 / 14 / 7 and markers on a tap, a marker shows its bubble, a tap elsewhere closes it, the bubble opens the detail and back shows the same camera and bubble (captures differ only in the clock). `assembleDebug` and `compileKotlinIosSimulatorArm64` succeed.
+- [x] 4.3 UI tests (`composeUiTest`) on Android 15, then 8.1, one emulator at a time. Verify by pasting each total here.
+  - The toolbar action is announced as "Mapa - Lista", is a button, swaps its icon and calls `onToggleView`.
+  - With the view on `Map`, the list is not shown.
+  - The bubble card shows the name, is announced as a button and calls `onEntityClick`.
+  - Map gestures and tiles are checked by hand (5.4).
+  - Done (2026-11-24) on the phone (see 1.1): `EntitiesMapUiTest` **3/3**. Running there needed the user to allow MIUI's "Install via USB" and, for the test package `net.mercadosocial.moneda.shared.test`, "display pop-up windows while running in background" (without it the test activity never starts and the run hangs). The test package is therefore kept installed and run with `adb shell am instrument -w … net.mercadosocial.moneda.shared.test/androidx.test.runner.AndroidJUnitRunner` (Gradle's `connectedAndroidDeviceTest` uninstalls it, and the grant with it). `onTheMapTheListIsNotShown` composes the map in inspection mode: under `runComposeUiTest` the map's effects run off the main thread and MapLibre's style callback then fails its main-thread guard (a harness interaction; in the app they run on the main thread).
+- [x] 4.4 If MapLibre's iOS framework must be added in Xcode (1.3), add it to `iosApp`, describe it in doc 05 or the README, and state that it is unchecked without a Mac. Verify that `compileKotlinIosSimulatorArm64` succeeds.
+  - Done (2026-11-24): nothing to add. MapLibre Compose 0.20's iOS klibs bundle `libmaplibre-native-c.a` and link only system frameworks (1.3), so `iosApp` is unchanged; doc 05 says so (6.1). Linking and running need a Mac (unchecked). `compileKotlinIosSimulatorArm64` succeeds.
+- [x] 4.5 Doc 09: the map screen note (toggle, markers, clusters, bubble, camera), the components (bubble card, cluster style), and the fixes table rows (no-coordinates skip, single-marker zoom, attribution, the map following the search: user decision; clustering: user decision). Verify by listing the rows here.
+  - Done (2026-11-24) in doc 09: icons row (`ic_map`, `ic_list`, `ic_marker_mes` → `ic_toolbar_map`, `ic_toolbar_list`, `ic_map_marker`); components row (Google's info window → `MarkerBubble`); the "Entities map" screen note (toggle, markers, clusters and their style, bubble, camera, overlay controls); fixes rows: no-coordinates skip, single marker at zoom 16, OSM attribution, no camera pan on a marker tap, Google's map toolbar dropped (directions via the detail's map button), the map following the search (user decision), clustering (user decision).
+
+## 5. Verification
+
+- [x] 5.1 Run `./gradlew :shared:testAndroidHostTest` and paste the summary. Run `./gradlew :androidApp:assembleDebug`. Run the architecture grep (`grep -rnE "^import (android|java|platform)\." shared/src/commonMain` prints nothing).
+  - Done (2026-11-24): `testAndroidHostTest` 479 tests in 62 classes, 0 failures, 0 errors, 0 skipped. `assembleDebug` succeeds. The architecture grep prints nothing.
+- [x] 5.2 iOS: compile `iosSimulatorArm64` main and test. State that the iOS tests, the Xcode run and the map on iOS were not run (they need a Mac).
+  - Done (2026-11-24): `compileKotlinIosSimulatorArm64` and `compileTestKotlinIosSimulatorArm64` succeed (only the existing `runComposeUiTest` deprecation warnings). Not run: the iOS tests, the Xcode build and run (linking MapLibre's static library), the map on iOS: they need a Mac.
+- [x] 5.3 Device tests on **one emulator at a time** (`ANDROID_SERIAL`; since 2026-11-24 the user's phone instead, see 1.1): `./gradlew :shared:connectedAndroidDeviceTest` on Android 8.1, then Android 15. Paste each total. Name any known flaky test (plan, item 7) that fails.
+  - Done (2026-11-24) on the phone instead (see 1.1 and 4.3), the whole suite with `am instrument`: **565 tests, 2 failures**, both in `OfferDetailContentUiTest` (`entityAndBannerTapsAreForwarded`: the entity tap is not received; `titleBandFirstAndTheEntityIsALink`: "the title band is above the content"). They fail on every run on this phone, and also with the test APK built from `HEAD` without this change (a worktree, same phone), so they are not caused by U5: a device-specific failure of the U6 test on a 1080 × 2340, 440 dpi screen, recorded in the plan. Not run on the Android 8.1 and 15 emulators (the 8.1 ones are x86 and cannot run the map).
+- [x] 5.4 Manual checks on the Android 8.1 and 15 emulators, online and with the stored node's entities. Record the results here.
+  - Toggle to the map: the markers are fitted with a margin and the dense centre is clustered. A cluster tap zooms in; a marker tap shows the bubble; a tap elsewhere closes it; a bubble tap opens the detail; back returns to the same camera.
+  - Toggle back: the list keeps its position.
+  - A search and a category filter on the map update the markers. A single result is centred at street level. "With badge" works. A filter with no result shows an empty map.
+  - Tab switches keep the map. A node change shows the new node's markers.
+  - Offline: the stored markers show over the cached tiles, with no error.
+  - The attribution is shown and opens.
+  - TalkBack reads the toggle and the bubble. Check Basque, Android 15 insets, and the system dark mode (the app stays light).
+  - Done (2026-11-24) on the phone instead (see 1.1), online, Madrid's 211 stored entities:
+    - Toggle to the map: markers fitted with the 20 dp margin (outer markers at the edges, as the legacy map), the dense centre is one 208 cluster; a cluster tap zooms in (187 / 14 / 7 and markers); a marker tap shows the bubble; a tap elsewhere closes it; the bubble opens the detail; back shows the same camera and bubble. ✅
+    - Toggle back: the list keeps its scroll position (captures differ only in the clock). ✅ A new session (force stop, launch) starts on the list. ✅
+    - Search "pan" on the map: the markers change and are refitted, the search icon shows its dot. ✅ A single result could not be produced with the real data (the semantic search always returns neighbours); covered by `MapRulesTest`. "Con distintivo" over a search: applied; with no result, the map shows no markers. **Bug found and fixed:** the loading state replaced the map, so the map was rebuilt with a world camera and an empty result stayed there; the map now stays composed and the loading indicator and the error are drawn over it (`EntitiesContent`), and the camera stays where it was. ✅
+    - Tab switch (Destacados and back) keeps the map and its camera. ✅
+    - Attribution: shown expanded at first; the (i) button collapses it to the icon and the MapLibre logo and expands it again. ✅
+    - Not checked on the phone, because each needs a change to the phone the user did not allow (install and test only): a node change (it logs the account out), offline (turning Wi-Fi off also drops Wi-Fi adb), TalkBack, the system dark mode, Basque (Android 11 has no per-app locale command; the system language would have to change; `StringResourcesTest` covers the `eu` string). Android 15 insets are not applicable to an Android 11 phone; the map sits inside the tab's existing area.
+- [x] 5.5 Visual comparison (doc 09) on Android 8.1: the new toolbar and map against the legacy captures of 1.2, side by side. Every difference must be a recorded fix or a user decision. The tiles themselves differ (OpenFreeMap vs Google); record that as the library decision of 7.3.
+  - Done (2026-11-24) on the phone (both apps there, same node data; captures in the session scratchpad `u5/`: `tb-compare.png`, `compare-map.png`, `compare-bubble.png`). Toolbar: the list icon at the same place and size as the legacy one; the map icon 8 px (3 dp) further right, the spacing of the existing search action from U3; both white. Map: the same fit (outer markers about 20 dp from the edges) and marker (same PNG, size and bottom anchor); differences, each recorded in doc 09: the tiles and labels (OpenFreeMap vs Google, library decision 7.3), the attribution bar with the MapLibre logo (fix), clusters instead of every marker (user decision), no Google map toolbar and no pan on a marker tap (fixes). Bubble: white card with a tail over the marker and the bold black name, as the legacy info window; it is slightly more rounded (2 dp). Measured: the legacy name's cap height is 29 px, the bubble's was 31 px at 16 sp, so the bubble's text is now 15 sp.
+
+## 6. Docs, inventory and review
+
+- [x] 6.1 Update the docs, and verify each change by listing it here.
+  - `docs/migration/inventory.md`: the U5 row (behaviour, ✅, its deliberate differences); §3 "Map with markers" (U5 ✅); §4 graph and order (next unit); §6 U5 pinned with its test classes; 7.3 (the version used, the instance setting, what is left for the release).
+  - `docs/plan.md`: phase 3 status and next actions, including the Mac list (the map on iOS and the framework setup) and the size review (MapLibre's native size, measured in 1.3).
+  - Doc 01: MapLibre Compose in use with its version. Doc 05: the `mapStyleUrl` instance setting and `MapStyle`.
+  - `README.md`: the `mapStyleUrl` line in the setup. The user's own README section is uncommitted, so add the line next to the `instance.properties` lines and leave it uncommitted with that section, as U12 did. Say so in the commit summary.
+  - Done (2026-11-24):
+    - `docs/migration/inventory.md`: U5 row ✅ with behaviour and deliberate differences; §3 "Map with markers" U5 ✅ (OpenGL runtime, `mapStyleUrl`); §4 graph `U5 Map ✅`, order item 9 ✅ U5 and next U15 (later items renumbered); §6 U5 pinned (`MapRulesTest`, `MapStyleTest`, `EntitiesViewModelTest`, `EntitiesMapUiTest`); 7.3 "In use since U5": 0.20.0, the runtime artifact, nothing in Xcode, `mapStyleUrl`, the measured size, no x86, the font trap, what is left for the release.
+    - `docs/plan.md`: phase 3 row (U5 done, next U15); next action 1 (Mac list: link with no Xcode change, the map on iOS); 3 (continue with U15); 10 (size review: MapLibre's native size, an App Bundle per ABI); new 12 (U5 device checks still to do and the x86 emulators).
+    - Doc 01: the Maps row says 0.20.0 in use, the `runtimeOnly` OpenGL runtime, `mapStyleUrl`, no x86 build. Doc 05: `mapStyleUrl` in the instance configuration, `MAP_STYLE_URL`, `MapStyle` and its binding, nothing in `iosApp`.
+    - `README.md`: the `instance.properties` row and the `cp` line mention `mapStyleUrl`. The user's README section is uncommitted; this line stays uncommitted with it.
+    - Also changed earlier in this change: `instance.properties.template` (`mapStyleUrl`), doc 09 (4.5).
+- [x] 6.2 Run `/update-docs` and record what else it changed.
+  - Done (2026-11-24), in `custom-specboot/docs/`:
+    - `frontend-standards.md`: a "Maps" pattern (the style URL in the state, the pure rules on the host, the camera fitted only when the places key changes, the map kept composed under loading and errors, the font read from the style); two testing notes (`am instrument` for a device that must keep the test package; inspection mode for a native view needing the main thread); four UI traps (the missing font hides the whole source, the main-thread failure in UI tests, no x86 build, MIUI install and pop-up permission).
+    - `project-standards.md`: invariant 9 no longer lists Google Maps as needing a decision (replaced by MapLibre Compose, inventory 7.3); invariant 10 names the map style URL instead of a Maps API key.
+    - `project-mandatory-steps.md`: the secrets step names the map style URL and the three parts of a new instance setting; the visual check notes that the map needs an arm or x86_64 device.
+    - `backend-standards.md`: the instance setting pattern (template key, generator check, `InstanceConfig` const, a validating domain class such as `MapStyle`).
+    - OpenSpec specs: none. `entities-list` only requires the search action, which still holds; `entities-map` is created at archive.
+- [x] 6.3 Run `/adversarial-review` on this change and record the verdict. Fix Blocker and Major findings before archiving.
+  - Review (2026-11-24, same session as the implementation): **PASS WITH GAPS**, 0 Blockers, 2 Majors, 6 Minors.
+    - Major M1 (tests), fixed: no test covered the map's "Map states" (loading and error over the map, the fix found in 5.4). Two `EntitiesMapUiTest` tests added (indicator on the map; error and retry on the map); on the phone `EntitiesMapUiTest` gives `OK (5 tests)` (2026-11-24, `am instrument`).
+    - Major M2 (verification), accepted by the user as follow-ups (2026-11-24): the five checks are plan item 12, with the offline risk. Original finding: 5.4 is checked, but five of its checks were not done (node change, offline, TalkBack, dark mode, Basque). The riskiest is offline: if the map style was never downloaded (the entities were synced, but the map was never opened online), MapLibre has no style to draw the markers on, so the map would show no markers and no error, against "Map offline". Either the user runs the checks on the phone, or accepts them as follow-ups (plan item 12) before archiving.
+    - Minors, fixed (2026-11-24) at the user's request, except the last one, which is fixed by rewording 5.3: the cluster count uses `point_count_abbreviated` ("1.2k" from 1000 up, the spec says plain numbers); a cluster tap zooms on the tap point, not the cluster's centre; a bubble whose entity left the map reappears when it comes back; a bubble stays shown when its marker joins a cluster on a zoom-out; a search's loading empties the places, so the same results after a re-applied filter refit the camera; task 5.3's text still says "never the phone".
+    - The fixes: counts from `point_count`; a cluster tap zooms on the cluster's own point; new pure rules `shouldFitCamera` (no fit while loading) and `keptSelection` (a bubble whose entity a loaded result left out is closed), with 8 `MapRulesTest` tests (20 in all); `EntitiesMap` takes `loading`; once the camera stops, a bubble whose on-screen marker is no longer drawn (inside a cluster) is closed (`queryRenderedFeatures` on the markers layer).
+    - Verified: host tests 487, 0 failures (one run had the known flaky `LoginViewModelTest.wrongPasswordShowsTheLegacyText`, plan item 7; it passed 3 reruns); `assembleDebug` and `compileKotlinIosSimulatorArm64` succeed; on the phone `EntitiesMapUiTest` `OK (5 tests)`. By hand on the phone: plain counts; a tap on the edge of the "3" cluster zoomed in with its 3 markers in the middle; the bubble shows and stays while its marker is drawn; a search for "aviva", a pan, then "AVIVA" (a new request, the same 3 results) left the camera where it was panned. A zoom out that puts the bubble's marker in a cluster could not be done over adb (no pinch); checked by the user on the phone (2026-11-24): the bubble closes when its marker joins a cluster.
+
+## Workflow follow-up
+
+- Commit only with explicit confirmation, with no AI attribution. Then archive with `/opsx:archive`, which creates the `entities-map` spec.
+- On a Mac: the iOS tests, the Xcode run, the map's rendering, gestures, clusters and bubble on iOS.
+- Before the release: confirm OpenFreeMap's terms or self-host the tiles (inventory 7.3).

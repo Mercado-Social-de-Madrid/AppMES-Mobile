@@ -60,7 +60,7 @@ deliverable omit this step.
 
 ## Step N+5 — Update docs (BEFORE archiving)
 
-Before running `/opsx:archive`, run `/update-docs` to update any `docs/` file that
+Before running `/openspec-archive-change`, run `/update-docs` to update any `docs/` file that
 describes behavior changed by this feature.
 
 ## Step N+6 — Adversarial review (BEFORE archiving)

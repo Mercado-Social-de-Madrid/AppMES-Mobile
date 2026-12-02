@@ -1,5 +1,9 @@
 package net.mercadosocial.moneda.features.sync.domain
 
+import kotlinx.coroutines.CoroutineScope
+import net.mercadosocial.moneda.features.push.data.FakePushService
+import net.mercadosocial.moneda.features.push.data.PushTopicsLocalDS
+import net.mercadosocial.moneda.features.push.domain.PushTopicsSync
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
@@ -60,6 +64,12 @@ class RefreshAllDataUseCaseTest {
     private val nodesRepository = NodesRepository(NodesRemoteDS(env.client), env.nodeCacheDS, testApiEndpoint)
     private val newsRepository = NewsRepository(newsDao, NewsRemoteDS(env.client), nodesRepository, testApiEndpoint)
     private val categoriesRepository = CategoriesRepository(categoriesDao, CategoriesRemoteDS(env.client), nodesRepository)
+    private val pushService = FakePushService()
+    /** Unconfined: the reconcile runs inline, so its topic calls show where in the sync it was requested. */
+    private val pushTopicsSync = PushTopicsSync(
+        env.nodeCacheDS, env.contentLanguage, PushTopicsLocalDS(env.settings, testJson), pushService,
+        CoroutineScope(Dispatchers.Unconfined),
+    )
     private val useCase = RefreshAllDataUseCase(
         nodesRepository = nodesRepository,
         newsRepository = newsRepository,
@@ -70,6 +80,7 @@ class RefreshAllDataUseCaseTest {
         offersRepository = OffersRepository(offersDao, OffersRemoteDS(env.client), nodesRepository, testApiEndpoint),
         syncCacheDS = SyncCacheDS(env.settings, testJson),
         contentLanguage = env.contentLanguage,
+        pushTopicsSync = pushTopicsSync,
     )
 
     private val authRepository = AuthRepository(AuthRemoteDS(env.client), SessionCacheDS(env.settings, testJson), env.sessionHolder, testApiEndpoint)
@@ -151,7 +162,7 @@ class RefreshAllDataUseCaseTest {
     fun languageChangeClearsStoredContentBeforeSyncing() = runTest {
         nodesRepository.selectNode(navarra)
         useCase()
-        env.languageProvider.language = "eu"
+        env.languageProvider.current = "eu"
         env.handler = { request ->
             if (request.url.encodedPath.endsWith("/nodes/")) respondJson(NODES_JSON)
             else respondJson("{}", HttpStatusCode.NotFound)
@@ -188,7 +199,7 @@ class RefreshAllDataUseCaseTest {
     fun appLanguageNotEnabledByTheNodeKeepsTheScope() = runTest {
         nodesRepository.selectNode(madrid)
         useCase()
-        env.languageProvider.language = "eu"                       // Madrid only enables "es" → content stays "es"
+        env.languageProvider.current = "eu"                       // Madrid only enables "es" → content stays "es"
         env.handler = { respondJson("{}", HttpStatusCode.NotFound) }
 
         useCase()
@@ -301,5 +312,42 @@ class RefreshAllDataUseCaseTest {
 
         assertEquals(3, nodesRepository.getSelectedNodeId())
         assertEquals("/api/v2/nodes/3/news/", newsRequests().last().url.encodedPath)
+    }
+
+    @Test
+    fun theTopicsAreReconciledRightAfterTheNodesStepBeforeTheNews() = runTest {
+        nodesRepository.selectNode(navarra)
+        val requestsAtEachTopicCall = mutableListOf<List<String>>()
+        pushService.onCall = { requestsAtEachTopicCall += env.requests.map { it.url.encodedPath } }
+
+        useCase()
+
+        assertEquals(listOf("+nav_news_es", "+nav_offers_es"), pushService.calls.filter { it.startsWith("+") })
+        assertTrue(requestsAtEachTopicCall.all { it == listOf("/api/v2/nodes/") }, "after the nodes, before the news")
+    }
+
+    @Test
+    fun theTopicsAreReconciledEvenWhenTheNodesStepFails() = runTest {
+        nodesRepository.selectNode(madrid)
+        env.handler = { request ->
+            if (request.url.encodedPath == "/api/v2/nodes/") respondJson("{}", HttpStatusCode.InternalServerError)
+            else respondFixture(request)
+        }
+
+        assertIs<ApiResult.Error>(useCase().first())
+
+        assertEquals(listOf("+mad_news_es", "+mad_offers_es"), pushService.calls.filter { it.startsWith("+") })
+    }
+
+    @Test
+    fun eachSyncRequestsOneReconcile() = runTest {
+        nodesRepository.selectNode(madrid)
+        pushService.failing = setOf("mad_news_es")      // never stored, so every reconcile retries it exactly once
+
+        useCase()
+        useCase()
+        useCase()
+
+        assertEquals(3, pushService.calls.count { it == "+mad_news_es" })
     }
 }

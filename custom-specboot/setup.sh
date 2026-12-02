@@ -20,7 +20,8 @@ CLAUDE_DIR="$WORKSPACE_ROOT/.claude"
 CLAUDE_SKILLS_DIR="$CLAUDE_DIR/skills"
 CURSOR_DIR="$WORKSPACE_ROOT/.cursor"
 CURSOR_SKILLS_DIR="$CURSOR_DIR/skills"
-OPENCODE_SKILLS_DIR="$WORKSPACE_ROOT/.opencode/skills"
+OPENCODE_DIR="$WORKSPACE_ROOT/.opencode"
+OPENCODE_SKILLS_DIR="$OPENCODE_DIR/skills"
 KILOCODE_SKILLS_DIR="$WORKSPACE_ROOT/.kilocode/skills"
 LEGACY_AGENT_DIR="$WORKSPACE_ROOT/.agent"
 SHARED_AGENTS_SKILLS_DIR="$WORKSPACE_ROOT/.agents/skills"
@@ -58,23 +59,33 @@ make_symlink() {
 # already exists (project's own CLAUDE.md), never overwrite it — instead append
 # the @import line (idempotent) so the harness guide loads alongside the
 # project's. A warning alone proved easy to miss during init/update.
+#
+# Optional third argument: a plain-language line to append instead of the
+# @import. AGENTS.md readers (OpenCode, Codex, …) are not known to expand
+# @imports, so for AGENTS.md the line itself tells the agent where the harness
+# guide is. Either way, the file counts as already wired when it mentions the
+# harness entry point anywhere — so a line the user moved is respected.
 link_entrypoint() {
     local link="$1"        # e.g. <workspace>/CLAUDE.md
     local rel_target="$2"  # e.g. custom-specboot/CLAUDE.md
-    local import="@$rel_target"
+    local line="${3:-@$rel_target}"
+    local kind="import" verb="imports" detect="@$rel_target"
+    if [ -n "${3:-}" ]; then
+        kind="pointer"; verb="points to"; detect="$rel_target"
+    fi
 
     if [ -L "$link" ] || [ ! -e "$link" ]; then
         make_symlink "$link" "$rel_target"
         return
     fi
 
-    # A real (non-symlink) file exists → keep it, but ensure it imports the harness.
-    if grep -qF "$import" "$link" 2>/dev/null; then
-        echo "  ✓  $(basename "$link") already imports the harness ($import)"
+    # A real (non-symlink) file exists → keep it, but ensure it references the harness.
+    if grep -qF "$detect" "$link" 2>/dev/null; then
+        echo "  ✓  $(basename "$link") already $verb the harness ($detect)"
         ((SKIP++)) || true
     else
-        printf '\n<!-- custom-specboot SDD harness (line appended by setup.sh; safe to move, do not remove) -->\n%s\n' "$import" >> "$link"
-        echo "  +  $(basename "$link") kept; appended harness import ($import)"
+        printf '\n<!-- custom-specboot SDD harness (line appended by setup.sh; safe to move, do not remove) -->\n%s\n' "$line" >> "$link"
+        echo "  +  $(basename "$link") kept; appended harness $kind ($detect)"
         ((PASS++)) || true
     fi
 }
@@ -120,6 +131,20 @@ link_entrypoint \
     "$WORKSPACE_ROOT/CLAUDE.md" \
     "${HARNESS_NAME}/CLAUDE.md"
 
+# ── 1b. AGENTS.md at workspace root ──────────────────────────────────────────
+#
+# OpenCode reads only AGENTS.md as project instructions (no CLAUDE.md
+# fallback), and Codex and other agents read it too. In a brownfield project
+# the appended line is a plain-language pointer, not an @import (see
+# link_entrypoint).
+
+echo ""
+echo "── AGENTS.md"
+link_entrypoint \
+    "$WORKSPACE_ROOT/AGENTS.md" \
+    "${HARNESS_NAME}/AGENTS.md" \
+    "Before any task, read \`${HARNESS_NAME}/AGENTS.md\`: it carries the guide to the spec-driven development (SDD) harness this workspace uses."
+
 # ── 2. openspec/ at workspace root ───────────────────────────────────────────
 
 echo ""
@@ -159,6 +184,18 @@ echo ""
 echo "── .cursor/skills"
 cleanup_stale_symlinks "$CURSOR_SKILLS_DIR"
 sync_skills "$CURSOR_SKILLS_DIR" "../../${HARNESS_NAME}"
+
+# ── 6b. .opencode/agents directory symlink ───────────────────────────────────
+#
+# OpenCode loads Markdown agents from .opencode/agents/ and does not read
+# .claude/agents. A directory symlink works (checked with OpenCode 2.0.12).
+
+echo ""
+echo "── .opencode/agents"
+mkdir -p "$OPENCODE_DIR"
+make_symlink \
+    "$OPENCODE_DIR/agents" \
+    "../${HARNESS_NAME}/ai-specs/agents"
 
 # ── 7. .opencode/skills/* — one symlink per skill ────────────────────────────
 

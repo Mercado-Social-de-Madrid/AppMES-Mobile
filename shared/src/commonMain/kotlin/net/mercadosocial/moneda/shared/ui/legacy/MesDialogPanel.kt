@@ -25,7 +25,8 @@ import androidx.compose.ui.unit.dp
  * [MesAlertDialog]'s look without a window of its own, for back-stack entries shown as dialogs (Navigation 3's
  * `DialogSceneStrategy`, whose scene already is a dialog window): white, 2 dp corners, the screen width less 26 dp each
  * side, Material 3's alert-dialog spacing (24 dp padding, 16 dp under the title, 24 dp above the buttons). An optional
- * [icon] sits before the title, as an AppCompat dialog's `setIcon`.
+ * [icon] sits before the title, as an AppCompat dialog's `setIcon`. An optional [neutralButton] sits at the start of
+ * the button row, the other [buttons] at its end, as an AppCompat dialog's `setNeutralButton` (U17's push dialog).
  */
 @Composable
 fun MesDialogPanel(
@@ -33,6 +34,8 @@ fun MesDialogPanel(
     buttons: @Composable RowScope.() -> Unit,
     modifier: Modifier = Modifier,
     icon: (@Composable () -> Unit)? = null,
+    neutralButton: (@Composable () -> Unit)? = null,
+    // Last, so callers keep passing the text as a trailing lambda.
     text: @Composable () -> Unit = {},
 ) {
     Surface(
@@ -54,11 +57,24 @@ fun MesDialogPanel(
             }
             CompositionLocalProvider(LocalContentColor provides Color.Black) { text() }
             Spacer(Modifier.height(24.dp))
-            Row(
-                modifier = Modifier.align(Alignment.End),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                content = buttons,
-            )
+            if (neutralButton == null) {
+                Row(
+                    modifier = Modifier.align(Alignment.End),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    content = buttons,
+                )
+            } else {
+                // SpaceBetween, no spacer: the end buttons get all the width the neutral one leaves, so a long label
+                // ("VER NOTICIA COMPLETA" in the app font, on a 360 dp wide phone) stays on one line, as in AppCompat.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    neutralButton()
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = buttons)
+                }
+            }
         }
     }
 }

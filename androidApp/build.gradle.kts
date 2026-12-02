@@ -6,6 +6,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.googleServices)      // google-services.json: git-ignored, per instance; debug builds use src/debug/ (README, U17)
 }
 
 kotlin {
@@ -17,6 +18,7 @@ dependencies {
     implementation(project(":shared"))
 
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.appcompat)              // MainActivity: per-app language below Android 13
     implementation(project.dependencies.platform(libs.koin.bom))
     implementation(libs.koin.android)
     implementation(libs.kermit)
@@ -42,8 +44,8 @@ android {
         applicationId = "net.mercadosocial.moneda"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 3000
+        versionName = "3.0"
         manifestPlaceholders["publicHost"] = publicHost
     }
     packaging {
@@ -52,6 +54,11 @@ android {
         }
     }
     buildTypes {
+        // Debug builds are a separate app on the dev Firebase project (androidApp/src/debug/google-services.json,
+        // README), so test pushes can never reach store installs. App Links do not verify for it.
+        debug {
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(

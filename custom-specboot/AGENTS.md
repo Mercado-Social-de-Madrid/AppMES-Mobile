@@ -41,7 +41,7 @@ This workspace uses **custom-specboot** for spec-driven development with OpenSpe
   - `/xlsx-workbook` — spreadsheet deliverables: recalculate, edit structure safely, ingest CSV/TSV, assert key values
   - `/okf-bundle` — maintain an OKF knowledge bundle: index, log, conformance checks
   - `/web-capture` — capture public web pages (screenshot + aria snapshot) as dated evidence
-- **OpenSpec workflow**: `openspec/` (→ `custom-specboot/openspec/`) — `/opsx:propose`, `/opsx:apply`, `/opsx:archive`
+- **OpenSpec workflow**: `openspec/` (→ `custom-specboot/openspec/`) — skills `/openspec-propose`, `/openspec-apply-change`, `/openspec-archive-change` (also `/openspec-explore`, `/openspec-sync-specs`, `/openspec-update-change`; OpenSpec 2.x has no `/opsx:*` commands, that was the 1.x syntax)
 
 ## Project Overview
 

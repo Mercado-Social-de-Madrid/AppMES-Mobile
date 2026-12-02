@@ -33,6 +33,10 @@ Shared infrastructure: `api/` (`ApiEndpoint`, `HttpClientFactory`, `ApiWrapper`)
 - Remote API: Mercado Social REST, base URL + `api/v2/`, built only by `ApiEndpoint`. Base URLs
   (production/debug) and the user-guide URL come from a git-ignored instance config
   (doc 08 #14) — the legacy equivalent is `ApiConfig.java`. Never hardcode or commit them.
+- Each instance setting (`instance.properties`, doc 05) has a documented empty key in `instance.properties.template`,
+  a check in the `generateInstanceConfig` Gradle task (the build fails with a message naming the key) and a const in
+  the generated `InstanceConfig`. A setting the app needs as a typed value gets a small domain class that validates it
+  in `init`, bound in `appModule` and injected, so tests pass their own value (pattern: `MapStyle`).
 - Almost every content endpoint is **node-scoped**: `nodes/{idNode}/providers/`, `.../categories/`,
   `.../news/`, `.../offers/`. RemoteDS methods take `nodeId` and build the path with `nodePath()`;
   repositories read it from `NodesRepository` (selected by the user on first launch and from the menu;
@@ -110,11 +114,21 @@ feature (`features/<f>/domain/`, e.g. `ImageProcessor`), with `Android<X>` / `Io
 `X.android.kt` / `X.ios.kt`, bound in both `platformModule`s. Keep the rule a platform service applies (a size, a
 format) in a pure common function both implementations call, so it is tested once on the JVM
 (`profileImageSize`), and test the platform part with a device test.
-Before relying on an AndroidX helper inside a platform service, check it works without an
-`AppCompatActivity` (`MainActivity` is a `ComponentActivity`): e.g. `AppCompatDelegate.getApplicationLocales()`
-is empty on Android 13+ in that case, so `AndroidLanguageProvider` reads `LocaleManager` directly.
+Before relying on an AndroidX helper inside a platform service, check it works without a live activity: a service
+runs from any scope, and tests run with no activity. For example, on Android 13+ `AppCompatDelegate`'s locale getter
+is empty and its setter does nothing until an `AppCompatActivity` exists (AppCompat 1.8). So `AndroidLanguageProvider`
+reads and sets `LocaleManager` directly there, and keeps AppCompat only below 13, where `MainActivity` (an
+`AppCompatActivity` since U16) applies and stores its value. Give the platform service's setter a device test that
+sets the value and reads it back on both API ranges (pattern: `AndroidLanguageProviderTest`).
+A platform service whose implementation calls a non-MES HTTP API (Apple's App Store lookup) gets its own plain client
+from a common factory that takes the engine single (`createAppStoreHttpClient(engine, json)`): none of the API
+client's plugins (base URL, session, language, retries), the factory reused by the RemoteDS tests over `MockEngine`.
+Register the JSON converter for the content type the server really answers (Apple: `text/javascript`). A platform
+event that must be seen beyond a screen's lifetime (Play's install state) is a `StateFlow` fed by a listener the
+single registers once, not a `callbackFlow` that listens only while collected (pattern: `AndroidAppUpdateChecker`).
+An Android service that needs an `Activity` takes `CurrentActivityHolder` (doc 05).
 Expected for MES: `SecureStorage`, `ConnectivityChecker` (`isOnline: Flow`, UI only), `LanguageProvider`,
-`AppInfo` (done), the in-app browser (done: `rememberAppUriHandler`, provided as `LocalUriHandler`, doc 05), push
+`AppInfo` (done), `AppUpdateChecker` (done, U18), the in-app browser (done: `rememberAppUriHandler`, provided as `LocalUriHandler`, doc 05), push
 topics (FCM), QR scanning, maps, image picking. `expect/actual` only for Room's constructor,
 `platformModule`, `getPlatform()` and composables. No `android.*`/`java.*`/`platform.*` in `commonMain`.
 
@@ -155,6 +169,10 @@ topics (FCM), QR scanning, maps, image picking. `expect/actual` only for Room's 
   with exponential back-off, which makes tests slow.
 - Platform code that host tests cannot run (Keystore, Keychain, `LocaleManager`) is verified on the
   emulator/simulator and recorded in the change's verification task.
+- A fake's `var` property must not be named after an interface setter: `var language` and
+  `fun setLanguage(String)` clash on the JVM (`CONFLICTING_JVM_DECLARATIONS`). Name the state differently
+  (`FakeLanguageProvider.current`, which stands for a change made outside the app) and record the calls
+  (`setCalls`).
 - Room migrations: `SchemaHistoryTest` (host) pins the committed schemas; `AppDatabaseMigrationTest` (device,
   `MigrationTestHelper`) migrates every old version to the latest and reads the result through a DAO. Data
   tests there insert rows with raw SQL in the old version's columns (doc 02).

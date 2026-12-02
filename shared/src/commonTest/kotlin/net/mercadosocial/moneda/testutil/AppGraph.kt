@@ -1,5 +1,10 @@
 package net.mercadosocial.moneda.testutil
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import net.mercadosocial.moneda.features.push.data.FakePushService
+import net.mercadosocial.moneda.features.push.data.PushTopicsLocalDS
+import net.mercadosocial.moneda.features.push.domain.PushTopicsSync
 import net.mercadosocial.moneda.features.categories.data.CategoriesRemoteDS
 import net.mercadosocial.moneda.features.categories.data.CategoriesRepository
 import net.mercadosocial.moneda.features.categories.data.FakeCategoriesDao
@@ -36,6 +41,12 @@ class AppGraph {
     val offersRepository = OffersRepository(offersDao, OffersRemoteDS(env.client), nodesRepository, testApiEndpoint)
     val sessionCacheDS = SessionCacheDS(env.settings, testJson)
     val authRepository = AuthRepository(AuthRemoteDS(env.client), sessionCacheDS, env.sessionHolder, testApiEndpoint)
+    val pushService = FakePushService()
+    /** Unconfined: a reconcile runs inline, so a test sees its topic calls as soon as the sync's nodes step ends. */
+    val pushTopicsSync = PushTopicsSync(
+        env.nodeCacheDS, env.contentLanguage, PushTopicsLocalDS(env.settings, testJson), pushService,
+        CoroutineScope(Dispatchers.Unconfined),
+    )
     val refreshAllData = RefreshAllDataUseCase(
         nodesRepository = nodesRepository,
         newsRepository = newsRepository,
@@ -44,6 +55,7 @@ class AppGraph {
         offersRepository = offersRepository,
         syncCacheDS = SyncCacheDS(env.settings, testJson),
         contentLanguage = env.contentLanguage,
+        pushTopicsSync = pushTopicsSync,
     )
     val changeNode = ChangeNodeUseCase(nodesRepository, refreshAllData, authRepository)
 }

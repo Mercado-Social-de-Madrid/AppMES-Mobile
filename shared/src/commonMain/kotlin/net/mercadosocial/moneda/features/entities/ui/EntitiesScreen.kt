@@ -1,5 +1,6 @@
 package net.mercadosocial.moneda.features.entities.ui
 
+import net.mercadosocial.moneda.features.push.ui.NotificationPermissionPrompt
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,9 +15,11 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +67,9 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import androidx.compose.foundation.layout.Box
 import mes_mobile_app.shared.generated.resources.ic_toolbar_search
+import mes_mobile_app.shared.generated.resources.ic_toolbar_list
+import mes_mobile_app.shared.generated.resources.ic_toolbar_map
+import mes_mobile_app.shared.generated.resources.map_list
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -101,6 +107,8 @@ fun EntitiesScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // The first screen after the intro: the notification permission is asked here (spec `push-notifications`).
+    NotificationPermissionPrompt()
     EntitiesContent(
         state = state,
         actions = EntitiesActions(
@@ -137,13 +145,40 @@ fun EntitiesFilterOverlay(open: Boolean, onOpenChange: (Boolean) -> Unit, viewMo
 }
 
 /**
- * The tab's actions in the home toolbar (design D3): the search icon that opens the filter panel, with a badge while
- * a filter is applied. It reads the same [EntitiesViewModel] as the tab (same navigation entry).
+ * The tab's actions in the home toolbar (design D3): the map/list toggle (U5) and the search icon that opens the
+ * filter panel, with a badge while a filter is applied. It reads the same [EntitiesViewModel] as the tab (same
+ * navigation entry).
  */
 @Composable
 fun EntitiesTopBarActions(onSearchClick: () -> Unit, viewModel: EntitiesViewModel = koinViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    EntitiesMapListAction(view = state.view, onClick = viewModel::onToggleView)
     EntitiesSearchAction(filterActive = state.filter.isActive, onClick = onSearchClick)
+}
+
+/**
+ * Stateless map/list toggle of [EntitiesTopBarActions] (legacy `menuItem_show_map_list`, before the search action):
+ * the map icon on the list, the list icon on the map, both white, announced as "Mapa - Lista".
+ */
+@Composable
+fun EntitiesMapListAction(view: EntitiesViewModel.EntitiesView, onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        when (view) {
+            // Legacy `mipmap-xhdpi/ic_map` (57 px, 28.5 dp). Both icons are purple in the file and tinted by the
+            // toolbar (`items_over_toolbar`, white), as `ic_search`.
+            EntitiesViewModel.EntitiesView.List -> Icon(
+                painterResource(Res.drawable.ic_toolbar_map),
+                contentDescription = stringResource(Res.string.map_list),
+                modifier = Modifier.size(28.5.dp),
+            )
+            // Legacy `mipmap-xhdpi/ic_list` (48 px, 24 dp).
+            EntitiesViewModel.EntitiesView.Map -> Icon(
+                painterResource(Res.drawable.ic_toolbar_list),
+                contentDescription = stringResource(Res.string.map_list),
+                modifier = Modifier.size(24.dp),
+            )
+        }
+    }
 }
 
 /** Stateless search icon of [EntitiesTopBarActions]. */
@@ -161,7 +196,10 @@ fun EntitiesSearchAction(filterActive: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Stateless except for screen-local UI state: the search-match dialog. The filter panel is [EntitiesFilterOverlay]. */
+/**
+ * Stateless except for screen-local UI state: the search-match dialog (and, on the map, the tapped marker and the
+ * camera). The filter panel is [EntitiesFilterOverlay].
+ */
 @Composable
 fun EntitiesContent(
     state: EntitiesViewModel.UiState,
@@ -176,6 +214,27 @@ fun EntitiesContent(
     Box(modifier = modifier) {
         val error = state.error
         val contentModifier = Modifier.fillMaxSize()
+        if (state.view == EntitiesViewModel.EntitiesView.Map) {
+            // The map stays composed through a search's loading and error, so its camera stays where it was (spec
+            // "Camera fitted to the markers"); they are drawn over it. No entity with coordinates is a map with no
+            // markers (spec "Map states").
+            EntitiesMap(
+                entities = state.entities,
+                mapStyleUrl = state.mapStyleUrl,
+                onEntityClick = actions.onEntityClick,
+                modifier = contentModifier,
+                loading = state.loading,
+            )
+            when {
+                state.loading -> LoadingIndicator(enabled = true, modifier = contentModifier)
+                error != null -> UnknownErrorView(
+                    message = error.asString(),
+                    modifier = contentModifier.background(MaterialTheme.colorScheme.background),
+                    onRetry = actions.onRetry,
+                )
+            }
+            return@Box
+        }
         when {
             state.loading -> LoadingIndicator(enabled = true, modifier = contentModifier)
             error != null -> UnknownErrorView(message = error.asString(), modifier = contentModifier, onRetry = actions.onRetry)
@@ -326,6 +385,32 @@ private fun EntitiesSearchResultPreview() {
             state = EntitiesViewModel.UiState(entities = previewSearchResults, filter = EntitiesFilter(text = "pan"), categories = previewCategories),
             actions = EntitiesActions(),
         )
+    }
+}
+
+@Preview
+@Composable
+private fun EntitiesTopBarActionsOnTheListPreview() {
+    AppTheme {
+        Row(Modifier.background(MesColors.Purple)) {
+            CompositionLocalProvider(LocalContentColor provides Color.White) {
+                EntitiesMapListAction(view = EntitiesViewModel.EntitiesView.List, onClick = {})
+                EntitiesSearchAction(filterActive = false, onClick = {})
+            }
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun EntitiesTopBarActionsOnTheMapPreview() {
+    AppTheme {
+        Row(Modifier.background(MesColors.Purple)) {
+            CompositionLocalProvider(LocalContentColor provides Color.White) {
+                EntitiesMapListAction(view = EntitiesViewModel.EntitiesView.Map, onClick = {})
+                EntitiesSearchAction(filterActive = true, onClick = {})
+            }
+        }
     }
 }
 

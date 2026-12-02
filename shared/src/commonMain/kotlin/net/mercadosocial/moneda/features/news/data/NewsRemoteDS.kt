@@ -16,6 +16,10 @@ class NewsRemoteDS(private val client: HttpClient) {
         safeRequest {
             client.get(nodePath(nodeId, "news/")) { parameter("limit", 100) }
         }
+
+    /** One item, for a detail opened before the next sync stored it (a push, U17). The server wants the slash. */
+    suspend fun getNewsItem(nodeId: Long, id: String): ApiResult<NewsResponse> =
+        safeRequest { client.get(nodePath(nodeId, "news/$id/")) }
 }
 
 @Serializable

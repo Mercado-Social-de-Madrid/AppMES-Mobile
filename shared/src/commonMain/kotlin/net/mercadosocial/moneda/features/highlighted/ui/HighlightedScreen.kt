@@ -63,6 +63,7 @@ fun HighlightedScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
     // The toolbar is the home screen's (design D3).
     HighlightedContent(
         state = state,

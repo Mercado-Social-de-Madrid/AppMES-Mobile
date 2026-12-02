@@ -86,11 +86,13 @@ Fonts are in `composeResources/font/`; their licences (Apache 2.0, SIL OFL 1.1) 
 | `SwitchCompat` | `LegacySwitch` (display only; the row is the toggle) |
 | `ProgressMES` (turning `ic_mes_v3_green`) | `MesProgress` (`LoadingIndicator` uses it) |
 | AppCompat `AlertDialog` (upper-case purple buttons; the screen width less 26 dp each side) | `MesAlertDialog` (same width; not capped in landscape, which was not checked), `MesDialogButton` |
-| The same dialog, as a back-stack entry (Navigation 3 `DialogSceneStrategy`, whose scene already is a dialog window) | `MesDialogPanel` (same look, no window of its own; an optional icon before the title, as `setIcon`) |
+| The same dialog, as a back-stack entry (Navigation 3 `DialogSceneStrategy`, whose scene already is a dialog window) | `MesDialogPanel` (same look, no window of its own; an optional icon before the title, as `setIcon`; an optional `neutralButton` at the start of the row, as `setNeutralButton`, laid out `SpaceBetween` so a long end label stays on one line in the wider app font, U17) |
 | `toolbar.xml` | `MesTopBar` (`TopBarNavigation`); `AppScaffold` uses the same colours and title style. Both 56 dp high (`LegacyToolbarHeight`, not Material's 64), the title 16 dp further in after a navigation icon (72 dp, `contentInsetStartWithNavigation`) |
 | `colorPrimaryDark` status bar | `StatusBarStrip` (drawn above every toolbar and on toolbar-less screens; `MainActivity` sets white status-bar icons and a black navigation bar) |
 | `row_mes_item` (`bg_logo_mes_green` blob: the text plus 10 dp, at least the nine-patch's 145 × 48 dp) | `NodeButton` |
 | Toasty | `UserMessage.kind` + `MesSnackbarHost` |
+| `SimpleAppUpdateView` (`view_update_app` of `com.triskelapps:simpleappupdate`: `TextBase.Purple` message on `green_light`, bold caps black action, black `ic_close`) | `AppUpdateBannerContent` (`features/appupdate/ui`): the 50 dp legacy row with 48 dp targets (a `TextButton` with 5 dp padding, an `IconButton`), a polite live region (U18) |
+| Google Maps' default info window (title only) | `MarkerBubble` (`features/entities/ui/EntitiesMapView.kt`): white, 2 dp corners and elevation, a 12 × 6 dp tail, the name in the system font bold 15 sp black, a button |
 
 ### Icons
 
@@ -104,7 +106,8 @@ role:
 |---|---|
 | `ic_entities`, `ic_novelties`, `ic_member_card` | `ic_tab_entities`, `ic_tab_highlighted`, `ic_tab_member_card` |
 | `ic_search` | `ic_toolbar_search` |
-| `ic_drawer_user`, `ic_swap`, `ic_nav_email`, `ic_nav_web`, `ic_whats_new` | `ic_drawer_social_market`, `ic_legacy_swap`, `ic_drawer_email`, `ic_drawer_web`, `ic_legacy_whats_new` |
+| `ic_map`, `ic_list`, `ic_marker_mes` | `ic_toolbar_map`, `ic_toolbar_list`, `ic_map_marker` |
+| `ic_drawer_user`, `ic_swap`, `ic_language`, `ic_nav_email`, `ic_nav_web`, `ic_whats_new` | `ic_drawer_social_market`, `ic_legacy_swap`, `ic_legacy_language`, `ic_drawer_email`, `ic_drawer_web`, `ic_legacy_whats_new` |
 | `ic_avatar_2` | `img_drawer_avatar` |
 | `ic_web`, `ic_phone`, `ic_map_marker2` | `ic_contact_web`, `ic_legacy_phone`, `ic_contact_map` |
 | `ic_green_check`, `ic_red_cross` | `ic_benefit_yes`, `ic_benefit_no` |
@@ -112,6 +115,8 @@ role:
 | `ic_info`, `ic_remove_filters_thin` | `ic_legacy_info`, `ic_remove_filter` |
 | `ic_entity_not_found`, `ic_offer_solid`, `ic_mes_v3_green`, `img_logo`, `ic_persons` | `ic_entity_not_found`, `img_offer_solid`, `img_mes_progress`, `img_logo_mes`, `ic_register_person` |
 | `bg_logo_mes_green.9.png` | `bg_node_blob` (nine-patch border removed) |
+| `ic_arrow_right` (the intro's next button) | `ic_intro_next` |
+| `ic_intro_0…5` (hdpi only) | `ic_intro_0…5` |
 
 ## Screens
 
@@ -125,18 +130,54 @@ white avatar; logged out, "Ya tengo cuenta" / Entrar and "No tengo cuenta" / Reg
 name, "Mercado: X", the guest notice and an arrow, and the whole header opens the profile (logout is there since U9). The menu on `#FAFAFA` with 54 % black icons and system-font labels, grey section
 titles under dividers; the social profiles; the bare version pinned at the bottom, outside the scrolling part.
 
+**Language dialog** (`MainActivity.showChangeLanguagePicker`, AppCompat `select_dialog_singlechoice_material`, U16).
+`LanguageDialog` (`features/home/ui`): a `Dialog` with a white 2 dp-corner surface, the screen width less 26 dp each side, no
+title and no buttons, 8 dp above and below the list. Each row is 48 dp: a Material 3 radio (`Purple` checked or not) 24 dp
+in, then 24 dp, then the name in the system font 18 sp `#212121`. "Castellano" and "Euskara" are the same in both
+languages. Measured on the Android 11 phone, the edges match to the pixel. The drawer item "Cambiar idioma" follows
+"Cambiar Mercado Social". After a change, Android recreates the activity: the screen, the tab and the session are kept.
+iOS rebuilds the UI on the home screen and returns to "Entidades" (`migrate-language-picker` design D5).
+
+**Update banner** (`activity_main`'s `SimpleAppUpdateView`, U18). Inside the drawer's content, above the tab and the
+bottom bar, so the open drawer covers it: `HomeLayout`'s `updateBanner` slot. `GreenLight`, 5 dp in from the start; the
+message (`bodyMedium` `Purple`, 10 dp from the top and bottom as the legacy padding) takes the free width and wraps; then
+"ACTUALIZAR" (system font 14 sp bold black, 5 dp padding) and, 23 dp after the text, the 24 dp black close icon. 50 dp
+high, as the legacy row (10 + 30 + 10). Downloaded (Android flexible update): "Actualización descargada" / "REINICIAR".
+Measured on the Android 11 phone: the row is 50 dp, the Basque texts fit on one line.
+
 **Bottom bar** (`BottomNavigationView`). A plain 56 dp row on `GreenLight`, no indicator: purple selected (14 sp
 bold), `TabUnselectedReadable` unselected (12 sp); the member-card icon always purple.
 
+**Onboarding** (`activity_intro`, `fragment_intro_item`, `IntroTransformer`, U15). On the green gradient, below the
+`StatusBarStrip`: a 7-page `HorizontalPager`. Six slides: centred, 10 dp lower, a white 200 dp card (150 dp corners, 30
+dp padding) with the purple title (`titleMedium`) and, 30 dp below, the text (`bodyLarge`), then the slide image
+(137 × 160 dp, the hdpi PNG fitted) drawn 40 dp up over the card's bottom. While swiping, only the card is transformed:
+it stays in place and cross-fades (`graphicsLayer`, the legacy formula). Over the pager: the logo (`img_logo_mes`, 60 dp
+high, 60 dp from the top) on every slide but the first, and the round next button (40 dp `Green`, `GreenDark` pressed,
+the purple `ic_intro_next`, 60 dp from the bottom), not on the last page. The last page is the node page below.
+
 **Node selection** (`fragment_intro_last_item`, `view_select_mes`, `view_dialog_change_social_market`). First
-launch: "Selecciona Mercado Social" and the `NodeButton`s centred on `GreyInfo`, no toolbar. From the drawer: a
-`MesAlertDialog` with the scrolling selector, the purple logout warning and "ATRÁS".
+launch, as the onboarding's last page or alone (`IntroStartPage`): on the green gradient, no toolbar, centred 40 dp from
+the sides, "¿Comenzamos?" (`titleMedium`, purple), "Selecciona Mercado Social" and the `NodeButton`s, then the
+"¡Comenzar!" `MesButton` 10 dp below; a tap highlights a node and "¡Comenzar!" confirms it. From the drawer: a
+`MesAlertDialog` with the scrolling selector, the purple logout warning and "ATRÁS"; a tap selects at once.
 
 **Entities** (`row_entity`, `fragment_entities_list`, `fragment_filter_entities`). Rows 230 dp, edge to edge:
 the photo, and a `TransBlackEntities` band with the name (Comfortaa Bold 20 sp) and the categories. Empty state:
 `ic_entity_not_found` and grey text 200 dp wide. Filter: a white panel from the right, 94 dp from the left edge
 (the layout's 30 dp plus `DrawerLayout`'s 64 dp), over a 60 % black scrim, below the toolbar and over the bottom
 bar; search field, switches, categories, the green "Aplicar filtros" pill and the remove icon.
+
+**Entities map** (`EntitiesMapFragment`, `menu/fragment_entities.xml`, U5). The toolbar's map/list action sits left of
+the search action: `ic_map` (28.5 dp) on the list, `ic_list` (24 dp) on the map, both tinted white as every toolbar
+icon, "Mapa - Lista". The map (MapLibre, the instance's style; OpenFreeMap in development) fills the tab: one
+`ic_map_marker` (34 dp, anchored at its bottom tip) per shown entity with coordinates; markers closer than 50 dp
+are clustered into a `Purple` circle with a 2 dp white ring and a white bold count in the style's own font (36 / 44 /
+52 dp for < 10 / < 50 / ≥ 50), and a cluster tap zooms to where it splits. A marker tap shows `MarkerBubble` above
+it; the bubble opens the detail; a tap elsewhere closes it. The camera fits every marker with the legacy 20 dp
+`padding_map` whenever the shown entities change, and keeps the user's pans and zooms otherwise (back from a detail
+shows the same camera). The map shows its attribution, the MapLibre logo, a compass while rotated and a scale bar
+while zooming.
 
 **Entity detail** (`activity_entity_info`, `row_entity_offer`). One column on `GreyInfo`: title band, gallery
 200 dp, logo (100 dp, orange ring) and categories, divider, short description, description, services, "Contacto"
@@ -180,6 +221,13 @@ foto" / "Elegir de la galería" and "CANCELAR", and the modal "Subiendo imagen..
 single-line legacy `TextBase` view is 2 dp taller (its `lineSpacingExtra` is added to the last line before Android
 9), so the right column is up to 5 dp shorter; the band's height, the avatar and the buttons match.
 
+**Push dialog** (`BaseActivity.showNoveltyDialog`, U17). A `MesDialogPanel` over the current screen: the title
+("Noticia del MES", "Nueva oferta de <entidad>" / "Nueva oferta"), the push title in bold, a paragraph break and the
+message (`bodyMedium`), "CERRAR" as the neutral button at the start and "VER NOTICIA/OFERTA COMPLETA" at the end.
+Measured on Android 8.1: the same width and height (213 dp) and title as AppCompat's; the shared panel's spacing
+puts the buttons about 19 dp higher (plan item 8). The notification permission's explanation ("Permiso de
+notificaciones", "CANCELAR" / "ACEPTAR") is a `MesAlertDialog` on the Highlighted tab.
+
 **Other states.** Loading is `MesProgress`; errors are grey `TextBase` text and a retry pill; dialogs are
 `MesAlertDialog`.
 
@@ -212,6 +260,24 @@ Made without asking because they keep the look (contrast computed with the WCAG 
 | A picker failure showed the raw exception message in a toast | The legacy "Ha habido un error al subir la imagen" (U9) |
 | "Subiendo imagen..." could be dismissed with back while the upload went on | Modal until the upload ends (U9) |
 | `MesButton` drew no shadow, while every legacy `ButtonMes` has AppCompat's 2 dp elevation (seen in the U9 comparison) | 2 dp elevation, 6 dp pressed, 0 disabled, in every filled `MesButton`; the outlined one stays flat, as the legacy one |
+| The map crashed on an entity without coordinates (a null `Double` unboxed into `LatLng`) | Entities without a usable latitude and longitude are left off the map (U5) |
+| A single marker (one search result) was fitted at the maximum zoom | Centred at street level, zoom 16 (U5) |
+| The Google tiles showed only the Google logo | OpenStreetMap tiles require their attribution: the map shows it, with the MapLibre logo (U5) |
+| A marker tap also panned the camera to it (Google's default) | The camera stays; only the bubble appears (U5) |
+| Google's map toolbar (directions, open in Google Maps) appeared on a marker tap | Not on the map; the detail's map button opens any maps app (U5) |
+| The map ignored the search text and categories: it reloaded the stored list | The map shows the list's entities: search results, categories and local filters (user decision, U5) |
+| Every marker was drawn, a dense blob in the city centre | Nearby markers are clustered into a count; a tap zooms in (user decision, U5) |
+| The intro ignored the back key (`onBackPressed` empty) | Back goes to the previous page; on the first slide it leaves the app, and the onboarding is shown again on the next launch (U15) |
+| The intro's last page meant to highlight the current node, but did it before the list had loaded, so nothing was highlighted | The stored node is highlighted (U15) |
+| The intro's node list showed a bare error text, with no retry and no empty state | The app's selector: `UnknownErrorView` with retry, and the empty text (U15) |
+| The intro's node list scrolled inside a 350 dp box and clipped its last node above "¡Comenzar!" | The whole page scrolls; every node is visible (U15) |
+| "Select a market" as a plain toast | The neutral legacy message (`MesSnackbarHost`, U15) |
+| The first-launch node page was drawn on `GreyInfo` (U1 / `ui-legacy-parity`) | The green gradient of `activity_intro` (U15) |
+| The update banner's action (29 dp) and close icon (30 dp) were below the 48 dp touch target | Both 48 dp; the row keeps its legacy 50 dp (1 dp around the targets, the message keeps its 10 dp), so the icon is 12 dp from the screen edge instead of 8 (U18) |
+| The update banner was in English for Basque users (the library had es/en only) | Basque texts (U18; native review pending, plan item 5) |
+| The update banner appeared silently for screen readers, and its close icon had no label | Polite live region; the icon reads "Cerrar el aviso de nueva versión" (U18) |
+| The closed update banner came back on every start | Closing remembers the store version; it comes back only for another version (inventory §7.6.7, spec `app-update`) |
+| The language dialog had no title, so a screen reader announced only its rows | The same untitled look, announced as "Cambiar idioma" (`paneTitle`); each row is a radio button in a selectable group (U16) |
 
 ## Capturing the legacy app
 

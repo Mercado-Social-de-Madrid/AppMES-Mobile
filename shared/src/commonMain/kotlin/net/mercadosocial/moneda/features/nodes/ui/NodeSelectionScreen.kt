@@ -1,6 +1,17 @@
 package net.mercadosocial.moneda.features.nodes.ui
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import mes_mobile_app.shared.generated.resources.go_to_entities_list
+import mes_mobile_app.shared.generated.resources.intro_start
+import net.mercadosocial.moneda.shared.ui.UserMessage
+import net.mercadosocial.moneda.shared.ui.legacy.MesButton
+import net.mercadosocial.moneda.shared.ui.legacy.MesSnackbarHost
+import net.mercadosocial.moneda.shared.ui.legacy.greenGradientBackground
+import net.mercadosocial.moneda.shared.ui.legacy.showMesSnackbar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,30 +57,119 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import net.mercadosocial.moneda.shared.ui.legacy.StatusBarStrip
 
 /**
- * First launch (design D4 of `ui-legacy-parity`): the legacy intro's last page (`fragment_intro_last_item`), with
- * the node selector of `view_select_mes` centred on `grey_info`. Tapping a node selects it and opens the home
- * screen, as before.
+ * The onboarding's last page alone (U15 design D4): shown when the onboarding was completed but no node is stored.
+ * The same page as the onboarding's (`IntroStartPage`), on the legacy green gradient of `activity_intro`.
  */
 @Composable
 fun NodeSelectionScreen(
     viewModel: NodeSelectionViewModel = koinViewModel(),
-    onNodeSelected: (Node) -> Unit,
+    onNodeConfirmed: (Node) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    Column(modifier = Modifier.fillMaxSize().background(MesColors.GreyInfo)) {
-        StatusBarStrip()        // the legacy status bar, and room for its white icons
+    NodeConfirmedEffect(viewModel, onNodeConfirmed)
+    NodeSelectionContent(
+        state = state,
+        onNodeTapped = viewModel::onNodeTapped,
+        onStartClick = viewModel::onStartClick,
+        onRetry = viewModel::onRetry,
+        onMessageShown = viewModel::onMessageShown,
+    )
+}
+
+/** Stateless [NodeSelectionScreen]: the status bar strip, [IntroStartPage] and the legacy messages. */
+@Composable
+fun NodeSelectionContent(
+    state: NodeSelectionViewModel.UiState,
+    onNodeTapped: (Node) -> Unit,
+    onStartClick: () -> Unit,
+    onRetry: () -> Unit,
+    onMessageShown: (Long) -> Unit,
+) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    NodeChoiceMessages(state.messages, snackbarHostState, onMessageShown)
+    Box(modifier = Modifier.fillMaxSize().greenGradientBackground()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            StatusBarStrip()        // the legacy status bar, and room for its white icons
+            IntroStartPage(
+                state = state,
+                onNodeTapped = onNodeTapped,
+                onStartClick = onStartClick,
+                onRetry = onRetry,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
+            )
+        }
+        MesSnackbarHost(
+            snackbarHostState,
+            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
+        )
+    }
+}
+
+/**
+ * The legacy intro's last page (`fragment_intro_last_item`): "¿Comenzamos?", the node selector and "¡Comenzar!",
+ * centred, 40 dp from the sides; the page scrolls when the nodes do not fit (the legacy list scrolled inside a
+ * 350 dp box and clipped its last node). A tap only highlights a node; "¡Comenzar!" confirms it (design D3).
+ */
+@Composable
+fun IntroStartPage(
+    state: NodeSelectionViewModel.UiState,
+    onNodeTapped: (Node) -> Unit,
+    onStartClick: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier = modifier) {
         Column(
             modifier = Modifier
-                .weight(1f)
                 .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 40.dp, vertical = 24.dp),
+                .heightIn(min = maxHeight)          // centred while it fits, scrolling past that
+                .padding(horizontal = 40.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            SelectMesView(state = state, onNodeClick = onNodeSelected, onRetry = viewModel::onRetry)
+            Text(
+                stringResource(Res.string.intro_start),
+                style = MaterialTheme.typography.titleMedium,
+                color = MesColors.Purple,
+                textAlign = TextAlign.Center,
+            )
+            SelectMesView(state = state, onNodeClick = onNodeTapped, onRetry = onRetry)
+            MesButton(
+                text = stringResource(Res.string.go_to_entities_list),
+                onClick = onStartClick,
+                modifier = Modifier.padding(top = 10.dp),
+            )
         }
+    }
+}
+
+/** Shows the first queued message as the legacy toast and reports it shown (doc 04). */
+@Composable
+internal fun NodeChoiceMessages(messages: List<UserMessage>, snackbarHostState: SnackbarHostState, onMessageShown: (Long) -> Unit) {
+    messages.firstOrNull()?.let { message ->
+        val text = message.text.asString()
+        LaunchedEffect(message.id) {
+            snackbarHostState.showMesSnackbar(text, message.kind)
+            onMessageShown(message.id)
+        }
+    }
+}
+
+/** Hands a confirmed node ("¡Comenzar!") to the caller and clears the action (doc 04). */
+@Composable
+internal fun NodeConfirmedEffect(viewModel: NodeSelectionViewModel, onNodeConfirmed: (Node) -> Unit) {
+    val action by viewModel.action.collectAsStateWithLifecycle()
+    LaunchedEffect(action) {
+        val handled = action
+        when (handled) {
+            is NodeSelectionViewModel.UiAction.Confirmed -> onNodeConfirmed(handled.node)
+            NodeSelectionViewModel.UiAction.None -> return@LaunchedEffect
+        }
+        viewModel.onActionDone(handled)
     }
 }
 
@@ -170,6 +270,20 @@ private fun SelectMesPreview() {
             onNodeClick = {},
             onRetry = {},
             modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun NodeSelectionContentPreview() {
+    AppTheme {
+        NodeSelectionContent(
+            state = NodeSelectionViewModel.UiState(nodes = listOf(node1, node2), selectedNodeId = node2.id),
+            onNodeTapped = {},
+            onStartClick = {},
+            onRetry = {},
+            onMessageShown = {},
         )
     }
 }
