@@ -63,7 +63,8 @@ fun EntityGalleryPager(photoUrls: List<String>, onPhotoClick: (page: Int) -> Uni
     val banner = painterResource(Res.drawable.img_default_banner)
     val description = stringResource(Res.string.entity_image)
     if (photoUrls.isEmpty()) {
-        Image(banner, contentDescription = description, contentScale = ContentScale.Crop, modifier = modifier.fillMaxWidth().height(GALLERY_HEIGHT))
+        // A placeholder without photos, opening nothing: decorative.
+        Image(banner, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier.fillMaxWidth().height(GALLERY_HEIGHT))
         return
     }
     val pagerState = rememberPagerState { photoUrls.size }

@@ -43,6 +43,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -285,12 +287,13 @@ private fun IntroNextButton(onClick: () -> Unit, modifier: Modifier = Modifier) 
             .size(40.dp)
             .clip(CircleShape)
             .background(if (pressed) MesColors.GreenDark else MesColors.Green)
-            .clickable(interactionSource = interactionSource, indication = null, role = Role.Button, onClickLabel = label, onClick = onClick),
+            .clickable(interactionSource = interactionSource, indication = null, role = Role.Button, onClickLabel = label, onClick = onClick)
+            .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         Image(
             painter = painterResource(Res.drawable.ic_intro_next),
-            contentDescription = label,
+            contentDescription = null, // the button carries the label
             colorFilter = ColorFilter.tint(MesColors.Purple),
             modifier = Modifier.padding(8.dp).size(24.dp),
         )

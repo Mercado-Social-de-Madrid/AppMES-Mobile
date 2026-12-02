@@ -18,7 +18,6 @@
     <!-- News -->
     <string name="news_mes">Noticia del MES</string>
     <string name="news_not_found">No se ha encontrado la noticia</string>
-    <string name="news_image">Imagen de la noticia</string>
     <string name="invalid_link">El enlace no es válido</string>
     <!-- Shared UI -->
     <string name="no_app_to_open_link">No hay ninguna aplicación que pueda abrir este enlace</string>
@@ -65,7 +64,6 @@
 
     <!-- Entity detail (U4) -->
     <string name="entity_information">Información de entidad</string>
-    <string name="entity_logo">Logotipo de entidad</string>
     <string name="products_and_services">Productos y servicios</string>
     <string name="visit_website">Visitar página web</string>
     <string name="send_email_to_entity">Enviar email a la entidad</string>
@@ -120,7 +118,6 @@
     <string name="entity">Entidad</string>
     <!-- New (U7): native Basque review pending -->
     <string name="field_required">Campo obligatorio</string>
-    <string name="user_avatar">Imagen de perfil</string>
     <!-- Legacy UI parity (new: native Basque review pending) -->
     <string name="show_password">Mostrar contraseña</string>
     <string name="hide_password">Ocultar contraseña</string>

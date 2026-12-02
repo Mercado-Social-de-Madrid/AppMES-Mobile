@@ -292,7 +292,7 @@ private fun ProfileHeader(profile: Profile, onChangeImageClick: () -> Unit) {
             // Legacy `img_profile`: 110 dp, `CircleTransform`, `ic_avatar_2` (untinted) as placeholder and error.
             AsyncImage(
                 model = profile.avatarUrl,
-                contentDescription = stringResource(Res.string.profile_image),
+                contentDescription = null, // the name is below
                 placeholder = avatar,
                 error = avatar,
                 fallback = avatar,

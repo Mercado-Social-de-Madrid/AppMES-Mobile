@@ -297,7 +297,7 @@ fun EntityItem(entity: Provider, onClick: () -> Unit, onMarkerClick: () -> Unit,
     Box(modifier = modifier.fillMaxWidth().height(230.dp).background(Color.White).clickable(role = Role.Button, onClick = onClick)) {
         AsyncImage(
             model = entity.coverImageUrl,
-            contentDescription = stringResource(Res.string.entity_image),
+            contentDescription = null,
             placeholder = banner,
             error = banner,
             fallback = banner,

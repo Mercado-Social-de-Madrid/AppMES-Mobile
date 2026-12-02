@@ -24,7 +24,6 @@ import coil3.compose.AsyncImage
 import mes_mobile_app.shared.generated.resources.Res
 import mes_mobile_app.shared.generated.resources.highlighted
 import mes_mobile_app.shared.generated.resources.no_novelties
-import mes_mobile_app.shared.generated.resources.novelty_image
 import mes_mobile_app.shared.generated.resources.offer
 import mes_mobile_app.shared.generated.resources.valid_until
 import net.mercadosocial.moneda.features.highlighted.domain.HighlightedItem
@@ -170,7 +169,7 @@ private fun NoveltyRow(
     ) {
         AsyncImage(
             model = imageUrl,
-            contentDescription = stringResource(Res.string.novelty_image),
+            contentDescription = null, // the row reads the title
             placeholder = defaultImage,
             error = defaultImage,
             fallback = defaultImage,

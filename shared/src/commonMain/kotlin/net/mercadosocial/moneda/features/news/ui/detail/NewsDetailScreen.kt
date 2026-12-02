@@ -22,7 +22,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import be.digitalia.compose.htmlconverter.htmlToAnnotatedString
 import coil3.compose.AsyncImage
 import mes_mobile_app.shared.generated.resources.Res
-import mes_mobile_app.shared.generated.resources.news_image
 import mes_mobile_app.shared.generated.resources.news_mes
 import mes_mobile_app.shared.generated.resources.news_not_found
 import net.mercadosocial.moneda.features.news.domain.News
@@ -103,7 +102,7 @@ fun NewsDetailContent(news: News, onMoreInfoClick: () -> Unit, modifier: Modifie
         if (news.bannerUrl != null) {
             AsyncImage(
                 model = news.bannerUrl,
-                contentDescription = stringResource(Res.string.news_image),
+                contentDescription = null, // decorative: the title band is right above
                 contentScale = ContentScale.FillWidth,
                 modifier = Modifier.fillMaxWidth(),
             )
