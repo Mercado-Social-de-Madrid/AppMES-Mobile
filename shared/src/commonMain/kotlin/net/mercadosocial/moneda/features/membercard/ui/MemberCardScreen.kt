@@ -30,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyKey
@@ -38,7 +37,6 @@ import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -76,8 +74,6 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-import kotlin.math.max
-import kotlin.math.roundToInt
 
 /** The member card tab (legacy `MemberCardFragment`, `fragment_member_card.xml`; spec `member-card`). */
 @Composable
@@ -110,8 +106,12 @@ data class MemberCardActions(
 
 /** Stateless: the green frame with the logged-out view or the card, and the intro dialog. */
 @Composable
-fun MemberCardContent(state: MemberCardViewModel.UiState, actions: MemberCardActions, modifier: Modifier = Modifier) {
-    // Legacy root: 15 dp margin, `bg_frame_green` (white, 2 dp green stroke), 20 dp padding, content centred.
+fun MemberCardContent(
+    state: MemberCardViewModel.UiState,
+    actions: MemberCardActions,
+    modifier: Modifier = Modifier
+) {
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -125,7 +125,7 @@ fun MemberCardContent(state: MemberCardViewModel.UiState, actions: MemberCardAct
         when (val content = state.content) {
             Content.Loading -> LoadingIndicator(enabled = true)
             Content.LoggedOut -> LoggedOutView(actions, viewport)
-            is Content.Card -> CardView(content.card, actions, viewport)
+            is Content.Card -> CardView(content.card, actions)
         }
     }
     if (state.showIntro) {
@@ -135,12 +135,14 @@ fun MemberCardContent(state: MemberCardViewModel.UiState, actions: MemberCardAct
             confirmText = stringResource(Res.string.accept),
             onConfirm = actions.onIntroDismissed,
         ) {
-            Text(stringResource(Res.string.member_card_intro_message), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                stringResource(Res.string.member_card_intro_message),
+                style = MaterialTheme.typography.bodyMedium
+            )
         }
     }
 }
 
-/** Legacy `view_member_logout`; it scrolls only when it does not fit (large fonts, landscape). */
 @Composable
 private fun LoggedOutView(actions: MemberCardActions, viewport: Dp) {
     Column(
@@ -156,113 +158,80 @@ private fun LoggedOutView(actions: MemberCardActions, viewport: Dp) {
             modifier = Modifier.padding(10.dp),
         )
         Spacer(Modifier.height(10.dp))
-        Text(stringResource(Res.string.already_have_account), style = MaterialTheme.typography.bodyMedium, color = Color.Black)
+        Text(
+            stringResource(Res.string.already_have_account),
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color.Black
+        )
         Spacer(Modifier.height(5.dp))
         MesButton(stringResource(Res.string.enter), onClick = actions.onLoginClick)
         Spacer(Modifier.height(20.dp))
-        Text(stringResource(Res.string.dont_have_account), style = MaterialTheme.typography.bodyMedium, color = Color.Black)
+        Text(
+            stringResource(Res.string.dont_have_account),
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color.Black
+        )
         Spacer(Modifier.height(5.dp))
         MesButton(stringResource(Res.string.register), onClick = actions.onRegisterClick)
         Spacer(Modifier.height(20.dp))
     }
 }
 
-/** Legacy `view_member_login`. */
-@Composable
-private fun CardView(card: MemberCard, actions: MemberCardActions, viewport: Dp) {
-    Box(Modifier.fillMaxWidth().heightIn(max = viewport).verticalScroll(rememberScrollState())) {
-        MemberCardLayout(
-            minHeight = viewport,
-            header = { MemberHeader(card, actions.onProfileClick) },
-            middle = {
-                if (!card.isActive) InactiveBanner()
-                if (card.qrText == null) {
-                    // Spec "Member without a member number": the legacy "no member data" text instead of the QR code.
-                    Text(
-                        stringResource(Res.string.error_no_member_data_found),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = Color.Black,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(vertical = 20.dp),
-                    )
-                }
-            },
-            qr = {
-                card.qrText?.let { qrText ->
-                    // A white quiet zone around the code, as the legacy QRGen (ZXing) bitmap had: scanners need it,
-                    // and the inactive banner sits right above. 10 % a side is about 4 modules for these URLs
-                    // (version 4, 33 modules, measured on the device).
-                    BoxWithConstraints(Modifier.fillMaxSize().background(Color.White)) {
-                        Image(
-                            painter = rememberQrCodePainter(qrText),
-                            contentDescription = stringResource(Res.string.member_card_qr),
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(maxWidth * QR_QUIET_ZONE)
-                                .testTag(MEMBER_CARD_QR_TAG)
-                                .semantics { memberCardQrText = qrText },
-                        )
-                    }
-                }
-            },
-            logo = {
-                val logo = painterResource(Res.drawable.img_logo_mes)
-                Image(
-                    painter = logo,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.aspectRatio(logo.intrinsicSize.width / logo.intrinsicSize.height),
-                )
-            },
-        )
-    }
-}
-
 /**
- * The legacy `LinearLayout` measuring of `view_member_login`: the header and the middle (banner, missing-number text)
- * at their size; the QR code (a square as wide as the card, at least 200 dp) and, 20 dp below, the logo (100 dp high:
- * `img_logo` is 288 × 100 dp) at their natural size when everything fits, otherwise both shrink by the excess in the
- * legacy weights 4 : 1. Centred vertically in [minHeight]; taller only when the QR code reaches its minimum, and then
- * the parent scrolls.
+ * The card, centred and without scrolling: the header and the middle (banner, missing-number text) at their size,
+ * the QR code filling the remaining height as a square (at most 400 dp), and the logo below it.
  */
 @Composable
-private fun MemberCardLayout(
-    minHeight: Dp,
-    header: @Composable () -> Unit,
-    middle: @Composable () -> Unit,
-    qr: @Composable () -> Unit,
-    logo: @Composable () -> Unit,
-) {
-    Layout(contents = listOf(header, middle, qr, logo)) { (headerM, middleM, qrM, logoM), constraints ->
-        val width = constraints.maxWidth
-        val loose = Constraints(maxWidth = width)
-        val headerP = headerM.map { it.measure(loose) }
-        val middleP = middleM.map { it.measure(Constraints(minWidth = width, maxWidth = width)) }
-        val fixed = headerP.sumOf { it.height } + middleP.sumOf { it.height }
-        val logoGap = 20.dp.roundToPx()
-        val qrMin = 200.dp.roundToPx()
-        val qrNatural = if (qrM.isEmpty()) 0 else width
-        val logoNatural = 100.dp.roundToPx()
-        val available = minHeight.roundToPx()
-        val excess = max(0, fixed + qrNatural + logoGap + logoNatural - available)
-        val qrSize = if (qrM.isEmpty()) 0 else max(qrMin, qrNatural - (excess * 4f / 5).roundToInt()).coerceAtMost(width)
-        val logoHeight = max(0, logoNatural - (excess / 5f).roundToInt())
-        val qrP = qrM.map { it.measure(Constraints.fixed(qrSize, qrSize)) }
-        val logoP = logoM.map { it.measure(Constraints(maxWidth = width, minHeight = logoHeight, maxHeight = logoHeight)) }
-        val total = fixed + qrSize + logoGap + logoHeight
-        val height = max(total, available)
-        layout(width, height) {
-            var y = (height - total) / 2
-            fun place(p: androidx.compose.ui.layout.Placeable) {
-                p.placeRelative((width - p.width) / 2, y)
-                y += p.height
+private fun CardView(card: MemberCard, actions: MemberCardActions) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        MemberHeader(card, actions.onProfileClick)
+        if (!card.isActive) InactiveBanner()
+        val qrText = card.qrText
+        if (qrText == null) {
+            // Spec "Member without a member number": the legacy "no member data" text instead of the QR code.
+            Text(
+                stringResource(Res.string.error_no_member_data_found),
+                style = MaterialTheme.typography.bodyLarge,
+                color = Color.Black,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(vertical = 20.dp),
+            )
+        } else {
+            // A white quiet zone around the code, as the legacy QRGen (ZXing) bitmap had: scanners need it,
+            // and the inactive banner sits right above. 10 % a side is about 4 modules for these URLs
+            // (version 4, 33 modules, measured on the device).
+            BoxWithConstraints(
+                Modifier
+                    .weight(1f, fill = false)
+                    .heightIn(max = 400.dp)
+                    .aspectRatio(1f)
+                    .background(Color.White),
+            ) {
+                Image(
+                    painter = rememberQrCodePainter(qrText),
+                    contentDescription = stringResource(Res.string.member_card_qr),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(maxWidth * QR_QUIET_ZONE)
+                        .testTag(MEMBER_CARD_QR_TAG)
+                        .semantics { memberCardQrText = qrText },
+                )
             }
-            headerP.forEach(::place)
-            middleP.forEach(::place)
-            qrP.forEach(::place)
-            y += logoGap
-            logoP.forEach(::place)
         }
+        Spacer(Modifier.height(20.dp))
+        val logo = painterResource(Res.drawable.img_logo_mes)
+        Image(
+            painter = logo,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .height(70.dp)
+                .aspectRatio(logo.intrinsicSize.width / logo.intrinsicSize.height),
+        )
     }
 }
 
@@ -303,7 +272,11 @@ private fun MemberHeader(card: MemberCard, onProfileClick: () -> Unit) {
             card.memberId?.let { memberId ->
                 Spacer(Modifier.height(5.dp))
                 // Legacy `grey` (3.95:1 on white): `GreyReadable` (doc 09).
-                Text(stringResource(Res.string.member_number, memberId), style = MaterialTheme.typography.bodyLarge, color = MesColors.GreyReadable)
+                Text(
+                    stringResource(Res.string.member_number, memberId),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MesColors.GreyReadable
+                )
             }
         }
     }
@@ -342,20 +315,38 @@ private var SemanticsPropertyReceiver.memberCardQrText by MemberCardQrTextKey
 @Preview
 @Composable
 private fun MemberCardLoggedOutPreview() {
-    AppTheme { MemberCardContent(MemberCardViewModel.UiState(content = Content.LoggedOut), MemberCardActions()) }
+    AppTheme {
+        MemberCardContent(
+            MemberCardViewModel.UiState(content = Content.LoggedOut),
+            MemberCardActions()
+        )
+    }
 }
 
 @Preview
 @Composable
 private fun MemberCardConsumerPreview() {
-    AppTheme { MemberCardContent(MemberCardViewModel.UiState(content = Content.Card(demoMemberCard)), MemberCardActions()) }
+    AppTheme {
+        MemberCardContent(
+            MemberCardViewModel.UiState(content = Content.Card(demoMemberCard)),
+            MemberCardActions()
+        )
+    }
 }
 
 @Preview
 @Composable
 private fun MemberCardIntercoopPreview() {
     AppTheme {
-        MemberCardContent(MemberCardViewModel.UiState(content = Content.Card(demoMemberCard.copy(type = MemberType.Intercoop))), MemberCardActions())
+        MemberCardContent(
+            MemberCardViewModel.UiState(
+                content = Content.Card(
+                    demoMemberCard.copy(
+                        type = MemberType.Intercoop
+                    )
+                )
+            ), MemberCardActions()
+        )
     }
 }
 
@@ -363,15 +354,29 @@ private fun MemberCardIntercoopPreview() {
 @Composable
 private fun MemberCardEntityPreview() {
     AppTheme {
-        val entity = demoMemberCard.copy(name = "La Comala, S.Coop.Mad.", type = MemberType.Provider)
-        MemberCardContent(MemberCardViewModel.UiState(content = Content.Card(entity)), MemberCardActions())
+        val entity =
+            demoMemberCard.copy(name = "La Comala, S.Coop.Mad.", type = MemberType.Provider)
+        MemberCardContent(
+            MemberCardViewModel.UiState(content = Content.Card(entity)),
+            MemberCardActions()
+        )
     }
 }
 
 @Preview
 @Composable
 private fun MemberCardInactivePreview() {
-    AppTheme { MemberCardContent(MemberCardViewModel.UiState(content = Content.Card(demoMemberCard.copy(isActive = false))), MemberCardActions()) }
+    AppTheme {
+        MemberCardContent(
+            MemberCardViewModel.UiState(
+                content = Content.Card(
+                    demoMemberCard.copy(
+                        isActive = false
+                    )
+                )
+            ), MemberCardActions()
+        )
+    }
 }
 
 @Preview
@@ -379,12 +384,22 @@ private fun MemberCardInactivePreview() {
 private fun MemberCardNoMemberIdPreview() {
     AppTheme {
         val card = demoMemberCard.copy(memberId = null, qrText = null)
-        MemberCardContent(MemberCardViewModel.UiState(content = Content.Card(card)), MemberCardActions())
+        MemberCardContent(
+            MemberCardViewModel.UiState(content = Content.Card(card)),
+            MemberCardActions()
+        )
     }
 }
 
 @Preview
 @Composable
 private fun MemberCardIntroPreview() {
-    AppTheme { MemberCardContent(MemberCardViewModel.UiState(content = Content.LoggedOut, showIntro = true), MemberCardActions()) }
+    AppTheme {
+        MemberCardContent(
+            MemberCardViewModel.UiState(
+                content = Content.LoggedOut,
+                showIntro = true
+            ), MemberCardActions()
+        )
+    }
 }
