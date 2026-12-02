@@ -1,5 +1,6 @@
 package net.mercadosocial.moneda.features.entities.ui
 
+import net.mercadosocial.moneda.features.push.ui.NotificationPermissionPrompt
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -106,6 +107,8 @@ fun EntitiesScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // The first screen after the intro: the notification permission is asked here (spec `push-notifications`).
+    NotificationPermissionPrompt()
     EntitiesContent(
         state = state,
         actions = EntitiesActions(

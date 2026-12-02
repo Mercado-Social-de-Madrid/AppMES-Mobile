@@ -62,5 +62,7 @@ class PushTopicsSync(
         }
         if (allSubscribed) resubscribedThisProcess = true
         Logger.i { "Push topics: $stored (wanted $wanted, cleanup done: ${localDS.isCleanupDone()})" }
+        // Debug aid for the Firebase console's "Send test message"; Debug is filtered out in release builds.
+        Logger.d { "FCM token: ${pushService.token()}" }
     }
 }

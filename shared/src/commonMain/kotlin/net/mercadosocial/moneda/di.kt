@@ -1,5 +1,6 @@
 package net.mercadosocial.moneda
 
+import net.mercadosocial.moneda.features.push.ui.NotificationPermissionViewModel
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -187,6 +188,7 @@ val viewModelsModule = module {
     viewModelOf(::NodeSelectionViewModel)
     viewModelOf(::NewsDetailViewModel)
     viewModelOf(::HighlightedViewModel)
+    viewModelOf(::NotificationPermissionViewModel)
     viewModelOf(::OfferDetailViewModel)
     viewModelOf(::ProfileViewModel)
 }
