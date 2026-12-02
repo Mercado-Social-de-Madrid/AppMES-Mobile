@@ -46,7 +46,6 @@ import mes_mobile_app.shared.generated.resources.go_to_profile
 import mes_mobile_app.shared.generated.resources.guest_account_info_format
 import mes_mobile_app.shared.generated.resources.mes_format
 import mes_mobile_app.shared.generated.resources.register
-import mes_mobile_app.shared.generated.resources.user_avatar
 import kotlinx.datetime.LocalDate
 import net.mercadosocial.moneda.features.auth.domain.Account
 import net.mercadosocial.moneda.features.auth.domain.AccountType
@@ -185,7 +184,7 @@ private fun HeaderAvatar(avatarUrl: String?) {
     } else {
         AsyncImage(
             model = avatarUrl,
-            contentDescription = stringResource(Res.string.user_avatar),
+            contentDescription = null, // the user's name is in the header
             placeholder = avatar,
             error = avatar,
             contentScale = ContentScale.Crop,

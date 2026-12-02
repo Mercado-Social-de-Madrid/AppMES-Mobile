@@ -47,9 +47,7 @@ import mes_mobile_app.shared.generated.resources.contact
 import mes_mobile_app.shared.generated.resources.dial_phone_entity
 import mes_mobile_app.shared.generated.resources.distintivo_info
 import mes_mobile_app.shared.generated.resources.entities_benefits
-import mes_mobile_app.shared.generated.resources.entity_image
 import mes_mobile_app.shared.generated.resources.entity_information
-import mes_mobile_app.shared.generated.resources.entity_logo
 import mes_mobile_app.shared.generated.resources.entity_map_location
 import mes_mobile_app.shared.generated.resources.entity_not_available
 import mes_mobile_app.shared.generated.resources.entity_offers
@@ -237,7 +235,7 @@ private fun LogoAndCategories(detail: ProviderDetail) {
         if (detail.logoUrl != null && !logoFailed) {
             AsyncImage(
                 model = detail.logoUrl,
-                contentDescription = stringResource(Res.string.entity_logo),
+                contentDescription = null, // the entity name is next to it
                 contentScale = ContentScale.Crop,
                 onError = { logoFailed = true },
                 modifier = Modifier
@@ -422,7 +420,7 @@ private fun OfferRow(offer: ProviderOffer, onClick: () -> Unit) {
     Column(modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)) {
         AsyncImage(
             model = offer.imageUrl,
-            contentDescription = stringResource(Res.string.entity_image),
+            contentDescription = null, // the row reads the offer title and date
             placeholder = banner,
             error = banner,
             fallback = banner,
