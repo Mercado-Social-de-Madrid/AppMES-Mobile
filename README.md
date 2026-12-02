@@ -85,7 +85,10 @@ copy their values into docs, issues or logs.
 | File (git-ignored) | Template | Contents |
 |---|---|---|
 | `instance.properties` (repository root) | `instance.properties.template` | `baseUrl` of the server the app talks to, `publicUrl` of the instance's public site (member card QR codes, App Links), and `mapStyleUrl`, the https URL of the entities map's MapLibre style (no API key). Gradle generates `InstanceConfig` and the manifest's App Link host from it |
-| `androidApp/google-services.json` | none (downloaded from the Firebase console) | The instance's Firebase project for push notifications (U17): Android apps `net.mercadosocial.moneda` (and `.debug` if used). The `com.google.gms.google-services` plugin reads it |
+| `androidApp/google-services.json` | none (downloaded from the Firebase console) | The instance's **production** Firebase project for push notifications (U17): Android app `net.mercadosocial.moneda`, used by release builds. The `com.google.gms.google-services` plugin reads it |
+| `androidApp/src/debug/google-services.json` | none (downloaded from the Firebase console) | The **dev** Firebase project: Android app `net.mercadosocial.moneda.debug`, used by debug builds |
+| `iosApp/Configuration/Release/GoogleService-Info.plist` | `GoogleService-Info-TEMPLATE.plist` next to it | The production project's iOS app `net.mercadosocial.etics` (Release builds) |
+| `iosApp/Configuration/Debug/GoogleService-Info.plist` | `GoogleService-Info-TEMPLATE.plist` next to it | The dev project's iOS app `net.mercadosocial.etics.Debug` (Debug builds). The "Firebase config" build phase copies the plist of the build's configuration into the app. Each iOS app, in both projects, needs the team's APNs auth key (`.p8`, Key ID, Team ID) in Firebase → Cloud Messaging |
 
 ```bash
 cp instance.properties.template instance.properties   # then fill in baseUrl, publicUrl and mapStyleUrl
@@ -95,8 +98,10 @@ cp instance.properties.template instance.properties   # then fill in baseUrl, pu
 the Android app → `google-services.json`), so a template would hold nothing worth copying. The Mercado Social
 instance's file comes from the legacy app's Firebase project (`app-mes`); a fork creates its own Firebase project
 and puts its file at `androidApp/google-services.json`. Without it the build stops with the google-services
-plugin's message, which names the missing file. Debug builds use the same Firebase project as releases, so never
-send test pushes to a topic: send them from the console to one device token (debug builds log it).
+plugin's message, which names the missing file. Debug builds (Android `.debug`, iOS `.Debug`) use a separate **dev**
+Firebase project, so pushes sent from it, topics included, can never reach store installs: test there, with the same
+topic names as production (`<node>_news_<lang>`, `<node>_offers_<lang>`; debug builds log their topics and FCM token).
+Never send test pushes from the production project.
 
 Checkouts from before the member check (U12) had `shared/src/.../InstanceConfig.kt`: copy its two values into
 `instance.properties` and delete it (the build fails while both exist).

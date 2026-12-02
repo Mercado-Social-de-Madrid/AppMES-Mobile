@@ -35,6 +35,10 @@ class KmpNotifierPushService(
     /** Registers the listeners once, right after `KMPNotifier.initialize`. */
     fun start() {
         KMPNotifier.addPushListener(object : PushListener {
+            // Debug aid: the token to target from the Firebase console's "Send test message". Kermit filters out
+            // Debug in release builds (min severity Warn).
+            override fun onNewToken(token: String) = Logger.d { "FCM token: $token" }
+
             override fun onPushNotificationWithPayloadData(title: String?, body: String?, data: PayloadData) =
                 onPushReceived(title, body, data)
         })

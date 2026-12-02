@@ -138,21 +138,21 @@ exist.
 
 ### Requirement: Notification permission
 
-On Android 13 and later, the app SHALL ask for the notification permission when the Highlighted tab is opened
-and the permission is not granted, as the legacy app did. When the system says a rationale should be shown, the
+On Android 13 and later, the app SHALL ask for the notification permission when the Entities tab is opened (the
+first screen after the intro) and the permission is not granted. The legacy app asked on its novelties tab. When the system says a rationale should be shown, the
 app SHALL first show the legacy dialog "Permiso de notificaciones" with its message and "Aceptar" / "Cancelar".
 "Aceptar" SHALL ask the system; "Cancelar" SHALL close it. Once the permission is denied for good, the app SHALL
 NOT ask again. Below Android 13 nothing SHALL be asked. On iOS, which has no rationale step, the system prompt
-SHALL be shown the first time the Highlighted tab opens, and never again once answered.
+SHALL be shown the first time the Entities tab opens, and never again once answered.
 
-#### Scenario: First Highlighted visit on Android 13+
+#### Scenario: First Entities visit on Android 13+
 
-- **WHEN** a user who never answered opens the Highlighted tab
+- **WHEN** a user who never answered opens the Entities tab, right after the intro screens
 - **THEN** the system asks for the notification permission
 
 #### Scenario: Asked again after a denial
 
-- **WHEN** the user denied once and opens the Highlighted tab again
+- **WHEN** the user denied once and opens the Entities tab again
 - **THEN** the "Permiso de notificaciones" dialog is shown, and "Aceptar" asks the system again
 
 ### Requirement: Legacy push preferences are dropped

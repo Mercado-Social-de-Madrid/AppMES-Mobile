@@ -6,7 +6,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
-    alias(libs.plugins.googleServices)      // google-services.json: git-ignored, one per instance (README, U17)
+    alias(libs.plugins.googleServices)      // google-services.json: git-ignored, per instance; debug builds use src/debug/ (README, U17)
 }
 
 kotlin {
@@ -54,6 +54,11 @@ android {
         }
     }
     buildTypes {
+        // Debug builds are a separate app on the dev Firebase project (androidApp/src/debug/google-services.json,
+        // README), so test pushes can never reach store installs. App Links do not verify for it.
+        debug {
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
