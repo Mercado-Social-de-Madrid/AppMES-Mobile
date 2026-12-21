@@ -20,6 +20,7 @@ import net.mercadosocial.moneda.features.entities.domain.BenefitLink
 import net.mercadosocial.moneda.features.entities.domain.ProviderDetail
 import net.mercadosocial.moneda.features.entities.domain.classifyBenefitLink
 import net.mercadosocial.moneda.features.entities.domain.currentOffers
+import net.mercadosocial.moneda.features.entities.domain.forVisitor
 import net.mercadosocial.moneda.features.nodes.data.NodesRepository
 import net.mercadosocial.moneda.shared.ui.UiError
 import net.mercadosocial.moneda.shared.ui.UserMessage
@@ -40,12 +41,15 @@ class EntityDetailViewModel(
     authRepository: AuthRepository,
 ) : ViewModel() {
 
-    /** The logged-in account, for the member number in the benefit mail's subject (spec `entity-detail`). */
+    /**
+     * The logged-in account, for the member number in the benefit mail's subject and the benefit's member-only
+     * parts, hidden without a session (spec `entity-detail`).
+     */
     private val account = authRepository.account.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     data class UiState(
         val loading: Boolean = false,
-        /** Its offers are already the current ones ([currentOffers]). */
+        /** Its offers are already the current ones ([currentOffers]); without a session, its benefit is [forVisitor]. */
         val detail: ProviderDetail? = null,
         /** The selected node's badge image; null → the app's default badge. */
         val balanceBadgeUrl: String? = null,
@@ -65,10 +69,15 @@ class EntityDetailViewModel(
     private val messages = MutableStateFlow<List<UserMessage>>(emptyList())
 
     val state: StateFlow<UiState> =
-        combine(providersRepository.observeProviderDetail(id), nodesRepository.selectedNode, messages) { detail, node, messages ->
+        combine(providersRepository.observeProviderDetail(id), nodesRepository.selectedNode, account, messages) { detail, node, account, messages ->
             UiState(
                 loading = false,
-                detail = detail?.let { it.copy(offers = currentOffers(it.offers, today = clock.todayIn(TimeZone.currentSystemDefault()))) },
+                detail = detail?.let {
+                    it.copy(
+                        offers = currentOffers(it.offers, today = clock.todayIn(TimeZone.currentSystemDefault())),
+                        benefit = if (account == null) it.benefit.forVisitor() else it.benefit,
+                    )
+                },
                 balanceBadgeUrl = node?.balanceBadgeUrl,
                 messages = messages,
             )

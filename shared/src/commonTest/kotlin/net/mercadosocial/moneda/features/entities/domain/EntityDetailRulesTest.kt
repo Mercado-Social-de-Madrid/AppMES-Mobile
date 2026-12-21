@@ -111,6 +111,27 @@ class EntityDetailRulesTest {
     }
 
     @Test
+    fun visitorLosesTheLinksAndTheCodeOnly() {
+        val full = BenefitInfo.Active(
+            texts = BenefitTexts("<p>10%</p>", "<p>20%</p>"),
+            inPerson = false,
+            online = true,
+            includesIntercoopMembers = false,
+            discountCode = "PROMOVIAJES",
+            linkText = "Solicitar descuento",
+            membersLink = "https://shop.example.org",
+            entitiesLink = "shop@example.org",
+        )
+        assertEquals(full.copy(membersLink = null, entitiesLink = null, discountCode = null), full.forVisitor())
+    }
+
+    @Test
+    fun visitorSeesNoneAndNotLoadedUnchanged() {
+        assertEquals(BenefitInfo.None, BenefitInfo.None.forVisitor())
+        assertEquals(BenefitInfo.NotLoaded, BenefitInfo.NotLoaded.forVisitor())
+    }
+
+    @Test
     fun locationNeedsBothNonZeroCoordinates() {
         assertEquals(GeoPoint(40.4669, -3.7240), geoPoint(40.4669, -3.7240))
         assertNull(geoPoint(null, -3.7240))

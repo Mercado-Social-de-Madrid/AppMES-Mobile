@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertTextEquals
 import net.mercadosocial.moneda.features.entities.domain.BenefitInfo
 import net.mercadosocial.moneda.features.entities.domain.BenefitTexts
 import net.mercadosocial.moneda.features.entities.domain.ProviderDetail
+import net.mercadosocial.moneda.features.entities.domain.forVisitor
 import net.mercadosocial.moneda.theme.AppTheme
 import net.mercadosocial.moneda.util.preview_demo_data.previewProviderDetail
 import net.mercadosocial.moneda.util.preview_demo_data.previewProviderDetailMinimal
@@ -133,6 +134,33 @@ class EntityDetailContentUiTest {
         buttons.assertCountEquals(2)
         buttons[1].performScrollTo().performClick()
         assertEquals(listOf("https://shop.example.org/entidades"), links)
+    }
+
+    @Test
+    fun visitorBenefitShowsItsPublicPartOnly() = runComposeUiTest {
+        show(previewProviderDetail.copy(benefit = previewProviderDetail.benefit.forVisitor()))
+
+        onNodeWithText("7% de descuento sin necesidad de pagar el capital social.").assertExists()
+        onNodeWithText("Ventajas para entidades").assertExists()
+        onNodeWithText("10% para entidades.").assertExists()
+        onNodeWithText("En persona").assertExists()
+        onNodeWithText("Online").assertExists()
+        onNodeWithText("Ventaja no disponible para socias de intercooperación").assertExists()
+        onNodeWithText("Solicitar descuento").assertDoesNotExist()
+        onNodeWithText("Código de ventaja/descuento: MES7").assertDoesNotExist()
+    }
+
+    @Test
+    fun visitorWithAnEntitiesLinkOnlyGetsNoEntitiesHeading() = runComposeUiTest {
+        val benefit = (previewProviderDetail.benefit as BenefitInfo.Active).copy(
+            texts = BenefitTexts("<p>7% de descuento</p>", null),        // same text for both
+            entitiesLink = "https://shop.example.org/entidades",
+        )
+        show(previewProviderDetail.copy(benefit = benefit.forVisitor()))
+
+        onNodeWithText("7% de descuento").assertExists()
+        onNodeWithText("Ventajas para entidades").assertDoesNotExist()
+        onNodeWithText("Solicitar descuento").assertDoesNotExist()
     }
 
     @Test

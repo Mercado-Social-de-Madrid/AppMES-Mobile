@@ -116,6 +116,70 @@ class EntityDetailViewModelTest : ViewModelTest() {
     }
 
     @Test
+    fun withoutASessionTheBenefitHasNoLinksAndNoCode() = runTest {
+        graph.providersRepository.syncProviders()
+
+        viewModel(idOf("ASEGURADOS")).state.test {
+            val benefit = assertIs<BenefitInfo.Active>(awaitLoaded().detail?.benefit)
+            assertNull(benefit.membersLink)
+            assertNull(benefit.entitiesLink)
+            assertNull(benefit.discountCode)
+            assertEquals("<p>10% descuento en seguros de viaje</p>", benefit.texts.forMembersHtml)
+            assertTrue(benefit.online)
+        }
+    }
+
+    @Test
+    fun aLoggedInPersonSeesTheFullBenefit() = runTest {
+        graph.providersRepository.syncProviders()
+        graph.env.handler = { respondJson(LOGIN_PERSON_JSON) }
+        graph.authRepository.login("persona@example.org", "secret")
+
+        viewModel(idOf("ASEGURADOS")).state.test {
+            assertFullAseguradosBenefit(awaitLoaded().detail?.benefit)
+        }
+    }
+
+    @Test
+    fun aLoggedInEntitySeesTheFullBenefit() = runTest {
+        graph.providersRepository.syncProviders()
+        graph.env.handler = { respondJson(LOGIN_ENTITY_JSON) }
+        graph.authRepository.login("entidad@example.org", "secret")
+
+        viewModel(idOf("ASEGURADOS")).state.test {
+            assertFullAseguradosBenefit(awaitLoaded().detail?.benefit)
+        }
+    }
+
+    @Test
+    fun theBenefitFollowsTheSessionWhileOpen() = runTest {
+        graph.providersRepository.syncProviders()
+        graph.env.handler = { respondJson(LOGIN_PERSON_JSON) }
+
+        viewModel(idOf("ASEGURADOS")).state.test {
+            assertNull(assertIs<BenefitInfo.Active>(awaitLoaded().detail?.benefit).discountCode)
+
+            graph.authRepository.login("persona@example.org", "secret")
+            var state = awaitItem()
+            while (assertIs<BenefitInfo.Active>(state.detail?.benefit).discountCode == null) state = awaitItem()
+            assertFullAseguradosBenefit(state.detail?.benefit)
+
+            graph.authRepository.logout()
+            state = awaitItem()
+            while (assertIs<BenefitInfo.Active>(state.detail?.benefit).discountCode != null) state = awaitItem()
+            assertNull(assertIs<BenefitInfo.Active>(state.detail?.benefit).membersLink)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private fun assertFullAseguradosBenefit(benefit: BenefitInfo?) {
+        val active = assertIs<BenefitInfo.Active>(benefit)
+        assertEquals("https://www.aseguradossolidarios.com/seguros-viaje/", active.membersLink)
+        assertEquals("seguros@example.org", active.entitiesLink)
+        assertEquals("PROMOVIAJES", active.discountCode)
+    }
+
+    @Test
     fun mapOpensInAMapsApp() = runTest {
         graph.providersRepository.syncProviders()
         val viewModel = viewModel(crudo)
@@ -149,6 +213,8 @@ class EntityDetailViewModelTest : ViewModelTest() {
     @Test
     fun webBenefitLinkOpens() = runTest {
         graph.providersRepository.syncProviders()
+        graph.env.handler = { respondJson(LOGIN_PERSON_JSON) }
+        graph.authRepository.login("persona@example.org", "secret")              // the links need a session
         val viewModel = viewModel(idOf("ASEGURADOS"))
 
         viewModel.state.test {
@@ -158,19 +224,6 @@ class EntityDetailViewModelTest : ViewModelTest() {
                 EntityDetailViewModel.UiAction.OpenLink("https://www.aseguradossolidarios.com/seguros-viaje/"),
                 viewModel.action.value,
             )
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun emailBenefitLinkOpensAMail() = runTest {
-        graph.providersRepository.syncProviders()
-        val viewModel = viewModel(crudo)
-
-        viewModel.state.test {
-            awaitLoaded()
-            viewModel.onBenefitLinkClick(" crudosostenible@gmail.com ")
-            assertEquals(EntityDetailViewModel.UiAction.OpenBenefitMail("crudosostenible@gmail.com"), viewModel.action.value)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -191,7 +244,7 @@ class EntityDetailViewModelTest : ViewModelTest() {
     }
 
     @Test
-    fun anEntityWithoutMemberIdSendsNoNumber() = runTest {
+    fun emailBenefitLinkOpensAMailWithoutANumberForAnEntity() = runTest {
         graph.providersRepository.syncProviders()
         graph.env.handler = { respondJson(LOGIN_ENTITY_JSON) }
         graph.authRepository.login("entidad@example.org", "secret")              // member_id null
@@ -199,7 +252,7 @@ class EntityDetailViewModelTest : ViewModelTest() {
 
         viewModel.state.test {
             awaitLoaded()
-            viewModel.onBenefitLinkClick("crudosostenible@gmail.com")
+            viewModel.onBenefitLinkClick(" crudosostenible@gmail.com ")
             assertEquals(EntityDetailViewModel.UiAction.OpenBenefitMail("crudosostenible@gmail.com", memberId = null), viewModel.action.value)
             cancelAndIgnoreRemainingEvents()
         }
@@ -215,6 +268,8 @@ class EntityDetailViewModelTest : ViewModelTest() {
     @Test
     fun invalidBenefitLinkShowsAMessage() = runTest {
         graph.providersRepository.syncProviders()
+        graph.env.handler = { respondJson(LOGIN_ENTITY_JSON) }
+        graph.authRepository.login("entidad@example.org", "secret")
         val viewModel = viewModel(idOf("Biolibere"))
 
         viewModel.state.test {

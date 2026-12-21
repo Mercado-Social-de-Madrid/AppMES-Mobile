@@ -57,6 +57,13 @@ fun benefitTexts(members: String?, entities: String?): BenefitTexts {
 
 private fun String.normalizedSpaces(): String = trim().replace(Regex("\\s+"), " ")
 
+/**
+ * What a user without a session sees of a benefit (spec `entity-detail`, "Member-only benefit parts"): its texts,
+ * marks and intercoop note, without the link buttons or the discount code, which only serve to claim it.
+ */
+fun BenefitInfo.forVisitor(): BenefitInfo =
+    if (this is BenefitInfo.Active) copy(membersLink = null, entitiesLink = null, discountCode = null) else this
+
 /** The location, when both coordinates are present and non-zero (legacy `latitude != 0 && longitude != 0`). */
 fun geoPoint(latitude: Double?, longitude: Double?): GeoPoint? =
     if (latitude != null && longitude != null && latitude != 0.0 && longitude != 0.0) GeoPoint(latitude, longitude)
