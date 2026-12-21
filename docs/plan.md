@@ -221,7 +221,7 @@ When every unit is done:
 5. Native review of the Basque strings written for the app rather than taken from the legacy app: the new
    U1 texts, `entity_image` (U3), U4's `entities_benefits`, `entity_not_available`, `previous_photo`,
    `next_photo` and `cancel`, U6's `offer_discount_x`, `offer_discounted_price_x` and `offer_not_available`, and
-   U7's `field_required` and `user_avatar`, and `ui-legacy-parity`'s `show_password`, `hide_password` and
+   U7's `field_required`, and `ui-legacy-parity`'s `show_password`, `hide_password` and
    `close_filter` (`dialog_back`, `published` and `change_social_market_warning` come from the legacy app); U12's `open_settings` ("Ezarpenak ireki"); U9's `take_photo` ("Argazkia atera") and `choose_from_gallery`
    ("Galeriatik aukeratu"), the profile's image-source dialog (the legacy system chooser had no texts). Also `cancel` ("Utzi", U4): the legacy app has "Ezeztatu".
    U18's update banner (the legacy library had no Basque): `new_version_available` ("Bertsio berria eskuragarri!"),

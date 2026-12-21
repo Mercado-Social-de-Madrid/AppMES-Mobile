@@ -48,7 +48,8 @@ class ProfileContentUiTest {
             }
         }
 
-        onNodeWithContentDescription("Imagen de perfil").assertIsDisplayed()
+        onNodeWithTag(PROFILE_IMAGE_TAG).assertIsDisplayed()
+        onNodeWithContentDescription("Imagen de perfil").assertDoesNotExist()        // decorative: the name is below
         onNodeWithText("Ana Pérez").assertIsDisplayed()
         onNodeWithText("Tipo").assertIsDisplayed()
         onNodeWithText("Consumidora").assertIsDisplayed()

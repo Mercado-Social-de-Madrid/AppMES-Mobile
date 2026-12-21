@@ -4,6 +4,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -68,7 +69,8 @@ class HighlightedContentUiTest {
 
         onAllNodesWithText("KUADERNOtaller").assertCountEquals(1)
         onAllNodesWithText("Válida hasta", substring = true).assertCountEquals(0)          // no end date
-        onAllNodesWithContentDescription("Imagen de la oferta o noticia").assertCountEquals(1)   // the default image
+        onAllNodesWithTag(HIGHLIGHTED_ROW_IMAGE_TAG, useUnmergedTree = true).assertCountEquals(1) // the default image (merged into the clickable row)
+        onAllNodesWithContentDescription("Imagen de la oferta o noticia").assertCountEquals(0)   // decorative: not announced
     }
 
     @Test

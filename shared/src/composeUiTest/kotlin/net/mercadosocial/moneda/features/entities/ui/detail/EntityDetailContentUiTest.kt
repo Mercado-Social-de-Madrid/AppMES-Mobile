@@ -2,6 +2,7 @@ package net.mercadosocial.moneda.features.entities.ui.detail
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -202,7 +203,8 @@ class EntityDetailContentUiTest {
         show(previewProviderDetailMinimal, EntityDetailActions(onPhotoClick = { opened = true }))
 
         onNodeWithTag(GALLERY_PAGE_LABEL_TAG).assertDoesNotExist()
-        onNodeWithContentDescription("Imagen de la entidad").performClick()
+        onNodeWithContentDescription("Imagen de la entidad").assertDoesNotExist()     // decorative: not announced
+        onNodeWithTag(GALLERY_PLACEHOLDER_TAG).assertHasNoClickAction().performClick()
         assertTrue(!opened)
     }
 }
