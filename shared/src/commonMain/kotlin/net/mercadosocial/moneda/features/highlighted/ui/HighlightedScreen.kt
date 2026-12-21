@@ -45,6 +45,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -147,6 +148,9 @@ fun OfferItem(offer: Offer, onClick: () -> Unit, modifier: Modifier = Modifier) 
 }
 
 /** Legacy `row_novelty`: padding 5, 2 dp apart, 5 dp corners; an 80 dp square image, then the texts. */
+/** Test tag of a row's image, which is decorative (the row reads the title) and has no description. */
+const val HIGHLIGHTED_ROW_IMAGE_TAG = "highlighted_row_image"
+
 @Composable
 private fun NoveltyRow(
     imageUrl: String?,
@@ -174,7 +178,7 @@ private fun NoveltyRow(
             error = defaultImage,
             fallback = defaultImage,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(80.dp),
+            modifier = Modifier.size(80.dp).testTag(HIGHLIGHTED_ROW_IMAGE_TAG),
         )
         Column(modifier = Modifier.weight(1f).padding(start = 8.dp)) {
             Text(

@@ -321,7 +321,7 @@ fun NewsItem(news: News, onClick: () -> Unit, modifier: Modifier = Modifier) {
         if (news.bannerUrl != null) {
             AsyncImage(
                 model = news.bannerUrl,
-                contentDescription = stringResource(Res.string.news_image),
+                contentDescription = null, // decorative: the title is right below
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxWidth().height(160.dp),
             )
@@ -443,7 +443,7 @@ fun NewsDetailContent(news: News, onMoreInfoClick: () -> Unit, modifier: Modifie
         if (news.bannerUrl != null) {
             AsyncImage(
                 model = news.bannerUrl,
-                contentDescription = stringResource(Res.string.news_image),
+                contentDescription = null, // decorative: the title is right below
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxWidth().height(220.dp),
             )

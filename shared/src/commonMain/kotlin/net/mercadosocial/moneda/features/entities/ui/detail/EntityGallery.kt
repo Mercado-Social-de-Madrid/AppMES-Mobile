@@ -54,6 +54,9 @@ import net.mercadosocial.moneda.theme.MesColors
 /** Test tag of the "n / total" label of a gallery pager. */
 const val GALLERY_PAGE_LABEL_TAG = "gallery_page_label"
 
+/** Test tag of the default banner shown without photos, which is decorative and has no description. */
+const val GALLERY_PLACEHOLDER_TAG = "gallery_placeholder"
+
 /**
  * The detail's gallery (legacy `GalleryPagerFragment`): swipe or use the arrows; tapping a photo opens it full
  * screen. Without photos, the default banner, which opens nothing.
@@ -64,7 +67,7 @@ fun EntityGalleryPager(photoUrls: List<String>, onPhotoClick: (page: Int) -> Uni
     val description = stringResource(Res.string.entity_image)
     if (photoUrls.isEmpty()) {
         // A placeholder without photos, opening nothing: decorative.
-        Image(banner, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier.fillMaxWidth().height(GALLERY_HEIGHT))
+        Image(banner, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier.fillMaxWidth().height(GALLERY_HEIGHT).testTag(GALLERY_PLACEHOLDER_TAG))
         return
     }
     val pagerState = rememberPagerState { photoUrls.size }
